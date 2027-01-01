@@ -5475,7 +5475,7 @@ fn komi_take_camera_share(peer_id: &str) -> bool {
     map.remove(peer_id).is_some()
 }
 
-impl Connection {
+impl Connection<'_> {
     async fn komi_camera_invite(&mut self, enable_camera: bool) {
         if !self.authorized {
             return;

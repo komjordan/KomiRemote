@@ -49,7 +49,13 @@ mod clipboard;
 #[cfg(not(any(target_os = "android", target_os = "ios")))]
 pub mod core_main;
 mod custom_server;
-#[cfg(any(windows, target_os = "macos", target_os = "ios"))]
+#[cfg(any(
+    windows,
+    target_os = "macos",
+    target_os = "ios",
+    target_os = "linux",
+    target_os = "android"
+))]
 mod komi_config;
 
 /// Read-only iOS name-dialing context. Uses the engine rendezvous server and

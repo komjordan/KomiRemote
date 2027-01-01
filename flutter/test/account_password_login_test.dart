@@ -10,6 +10,9 @@ import 'package:flutter_hbb/models/platform_model.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 class _Binding extends Fake implements RustdeskImpl {
+  @override
+  String mainGetAppNameSync({dynamic hint}) => 'KomiRemote';
+
   String hidePasswordLogin = '';
   String? authenticatedProvider;
   Future<String?>? loginOptionsResponse;

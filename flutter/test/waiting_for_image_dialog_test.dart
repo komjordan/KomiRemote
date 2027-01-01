@@ -7,6 +7,9 @@ import 'package:flutter_test/flutter_test.dart';
 
 class _Binding extends Fake implements RustdeskImpl {
   @override
+  String mainGetAppNameSync({dynamic hint}) => 'KomiRemote';
+
+  @override
   String translate(
           {required String name, required String locale, dynamic hint}) =>
       name;

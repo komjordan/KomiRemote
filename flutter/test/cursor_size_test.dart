@@ -63,6 +63,8 @@ class _Display extends Display {
 
 class _Peer extends Fake implements FfiModel {
   @override
+  final komiHostPriority = false.obs;
+  @override
   final pi = PeerInfo();
   @override
   bool get isPeerLinux => pi.platform == kPeerPlatformLinux;

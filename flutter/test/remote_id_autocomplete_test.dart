@@ -11,6 +11,9 @@ import 'package:provider/provider.dart';
 
 class _OutgoingClient extends Fake implements RustdeskImpl {
   @override
+  String mainGetAppNameSync({dynamic hint}) => 'KomiRemote';
+
+  @override
   bool isOutgoingOnly({dynamic hint}) => true;
   @override
   bool isDisableAb({dynamic hint}) => true;
