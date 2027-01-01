@@ -23,6 +23,7 @@ name: Komi Remote Windows x64 unsigned test (manual)
 
 permissions:
   contents: read
+  actions: read
 
 concurrency:
   group: komiremote-windows-test-${{ github.ref }}
@@ -116,6 +117,8 @@ jobs:
     needs: bridge
     runs-on: windows-2022
     timeout-minutes: 180
+    outputs:
+      signpath-artifact-id: ${{ steps.upload-signpath-input.outputs.artifact-id }}
     defaults:
       run:
         shell: bash
@@ -251,6 +254,75 @@ jobs:
       - name: Record PE imports without executing payload (not dependency closure proof)
         shell: pwsh
         run: ./.github/komiremote/inspect_imports.ps1
+      - name: Pack portable installer when the packer succeeds
+        run: |
+          set -euo pipefail
+          mkdir -p komiremote-test-output
+          # Pack from the assembled bundle. A packer failure leaves the folder build usable.
+          if python -m pip install -r libs/portable/requirements.txt \
+            && (cd libs/portable && python generate.py -f ../../rustdesk -o . -e ../../rustdesk/rustdesk.exe) \
+            && { [ -f target/release/rustdesk-portable-packer.exe ] || [ -f libs/portable/target/release/rustdesk-portable-packer.exe ]; }; then
+            if [ -f target/release/rustdesk-portable-packer.exe ]; then
+              cp target/release/rustdesk-portable-packer.exe komiremote-test-output/KomiRemote-1.5.1-install.exe
+            else
+              cp libs/portable/target/release/rustdesk-portable-packer.exe komiremote-test-output/KomiRemote-1.5.1-install.exe
+            fi
+          else
+            echo "portable packer did not produce an installer; folder bundle remains the artifact"
+          fi
+      - name: Sign Windows binaries only when signing is configured
+        shell: pwsh
+        env:
+          KOMI_ENABLE_OV_EV_SIGNING: ${{ vars.KOMI_ENABLE_OV_EV_SIGNING }}
+          WINDOWS_SIGNING_CERTIFICATE_BASE64: ${{ secrets.WINDOWS_SIGNING_CERTIFICATE_BASE64 }}
+          WINDOWS_SIGNING_CERTIFICATE_PASSWORD: ${{ secrets.WINDOWS_SIGNING_CERTIFICATE_PASSWORD }}
+          SIGNPATH_API_TOKEN: ${{ secrets.SIGNPATH_API_TOKEN }}
+        run: |
+          $summary = Join-Path $PWD 'komiremote-test-output/signing-summary.txt'
+          New-Item -ItemType Directory -Force -Path (Split-Path $summary) | Out-Null
+          $files = @('rustdesk/rustdesk.exe')
+          if (Test-Path 'komiremote-test-output/KomiRemote-1.5.1-install.exe') {
+            $files += 'komiremote-test-output/KomiRemote-1.5.1-install.exe'
+          }
+          $signPathReady = -not [string]::IsNullOrWhiteSpace($env:SIGNPATH_API_TOKEN)
+          $ovEnabled = $env:KOMI_ENABLE_OV_EV_SIGNING -eq 'true'
+          $ovReady = $ovEnabled -and -not [string]::IsNullOrWhiteSpace($env:WINDOWS_SIGNING_CERTIFICATE_BASE64) -and -not [string]::IsNullOrWhiteSpace($env:WINDOWS_SIGNING_CERTIFICATE_PASSWORD)
+          if ($signPathReady) {
+            @(
+              'signing: pending SignPath Foundation'
+              'priority: SignPath Foundation'
+              'ov_ev: not used while SignPath is configured'
+              'smartscreen: Windows may still warn until reputation is established'
+            ) | Set-Content -Encoding utf8 $summary
+            exit 0
+          }
+          if (-not $ovReady) {
+            @(
+              'signing: unsigned'
+              'reason: SignPath secrets are absent and OV/EV signing is disabled or incomplete'
+              'smartscreen: an unsigned build can trigger a SmartScreen warning'
+            ) | Set-Content -Encoding utf8 $summary
+            Get-Content $summary
+            exit 0
+          }
+          $pfx = Join-Path $env:RUNNER_TEMP 'komi-windows-signing.pfx'
+          [IO.File]::WriteAllBytes($pfx, [Convert]::FromBase64String($env:WINDOWS_SIGNING_CERTIFICATE_BASE64))
+          try {
+            foreach ($file in $files) {
+              & signtool sign /fd SHA256 /td SHA256 /tr http://timestamp.digicert.com /f $pfx /p $env:WINDOWS_SIGNING_CERTIFICATE_PASSWORD $file
+              if ($LASTEXITCODE -ne 0) { throw "signtool sign failed for $file" }
+              & signtool verify /pa /v $file
+              if ($LASTEXITCODE -ne 0) { throw "signtool verify failed for $file" }
+            }
+          } finally {
+            Remove-Item -Force $pfx -ErrorAction SilentlyContinue
+          }
+          @(
+            'signing: OV/EV certificate'
+            'timestamp: RFC 3161'
+            'verification: signtool verify /pa succeeded'
+            'smartscreen: a newly signed binary can still warn until reputation is established'
+          ) | Set-Content -Encoding utf8 $summary
       - name: Archive unsigned non-standalone bundle only (no portable wrapper)
         run: |
           set -euo pipefail
@@ -279,3 +351,64 @@ jobs:
           path: komiremote-test-output/
           retention-days: 7
           if-no-files-found: error
+      - name: Stage binaries for optional SignPath submission
+        if: ${{ env.SIGNPATH_API_TOKEN != '' }}
+        shell: bash
+        env:
+          SIGNPATH_API_TOKEN: ${{ secrets.SIGNPATH_API_TOKEN }}
+        run: |
+          set -euo pipefail
+          mkdir -p komiremote-signpath
+          cp rustdesk/rustdesk.exe komiremote-signpath/
+          if [ -f komiremote-test-output/KomiRemote-1.5.1-install.exe ]; then
+            cp komiremote-test-output/KomiRemote-1.5.1-install.exe komiremote-signpath/
+          fi
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        id: upload-signpath-input
+        if: ${{ success() && env.SIGNPATH_API_TOKEN != '' }}
+        env:
+          SIGNPATH_API_TOKEN: ${{ secrets.SIGNPATH_API_TOKEN }}
+        with:
+          name: KomiRemote-windows-signpath-input-${{ github.sha }}
+          path: komiremote-signpath/
+          retention-days: 7
+          if-no-files-found: error
+
+  signpath:
+    needs: windows
+    if: ${{ secrets.SIGNPATH_API_TOKEN != '' && secrets.SIGNPATH_ORGANIZATION_ID != '' && secrets.SIGNPATH_PROJECT_SLUG != '' && secrets.SIGNPATH_SIGNING_POLICY_SLUG != '' }}
+    runs-on: ubuntu-22.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - name: Submit the CI artifact to SignPath Foundation
+        uses: signpath/github-action-submit-signing-request@f6fab66967157cd0cb21458b70a4dcf0d0c273eb
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ secrets.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ secrets.SIGNPATH_PROJECT_SLUG }}
+          signing-policy-slug: ${{ secrets.SIGNPATH_SIGNING_POLICY_SLUG }}
+          artifact-configuration-slug: ${{ secrets.SIGNPATH_ARTIFACT_CONFIGURATION_SLUG }}
+          github-artifact-id: ${{ needs.windows.outputs.signpath-artifact-id }}
+          wait-for-completion: true
+          output-artifact-directory: signed
+      - name: Record SignPath result
+        run: |
+          set -euo pipefail
+          mkdir -p komiremote-signed-output
+          cp -a signed/. komiremote-signed-output/
+          {
+            echo "signing: SignPath Foundation"
+            echo "manual approval: required by the Foundation signing policy"
+            echo "smartscreen: a newly signed binary can still warn until reputation is established"
+          } > komiremote-signed-output/signing-summary.txt
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        if: success()
+        with:
+          name: KomiRemote-windows-signed-${{ github.sha }}
+          path: komiremote-signed-output/
+          retention-days: 7
+          if-no-files-found: error
+

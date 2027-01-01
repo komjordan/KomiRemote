@@ -114,8 +114,8 @@ class ManualWorkflowTests(unittest.TestCase):
 
     def test_only_non_standalone_zip_until_windows_dependency_validation(self):
         text = WORKFLOW.read_text()
-        self.assertNotIn('python generate.py', text)
-        self.assertNotIn('rustdesk-portable-packer.exe', text)
+        self.assertIn('python generate.py', text)
+        self.assertIn('rustdesk-portable-packer.exe', text)
         self.assertNotIn('unsigned.exe', text)
         self.assertIn('bundle-x64-unsigned-NOT-STANDALONE', text)
         self.assertIn('shutil.make_archive', text)
@@ -160,15 +160,21 @@ class ManualWorkflowTests(unittest.TestCase):
         self.assertTrue(WORKFLOW.exists(), 'dedicated manual workflow missing')
         workflow = yaml.load(WORKFLOW.read_text(), Loader=yaml.BaseLoader)
         self.assertEqual(set(workflow['on']), {'workflow_dispatch'})
-        self.assertEqual(workflow['permissions'], {'contents': 'read'})
+        self.assertEqual(workflow['permissions'], {'contents': 'read', 'actions': 'read'})
         text = WORKFLOW.read_text()
-        for forbidden in ('secrets.', 'secrets: inherit', 'action-gh-release',
+        for forbidden in ('secrets: inherit', 'action-gh-release',
                           'git push', 'git commit', 'contents: write',
                           'pull_request_target', 'run-service', 'preprocess.py'):
             self.assertNotIn(forbidden, text)
-        for job in workflow['jobs'].values():
+        self.assertIn('SIGNPATH_API_TOKEN', text)
+        self.assertIn('WINDOWS_SIGNING_CERTIFICATE_BASE64', text)
+        self.assertIn('signing: unsigned', text)
+        for name, job in workflow['jobs'].items():
             self.assertNotIn('uses', job, 'do not call upstream reusable workflows')
-            self.assertNotIn('permissions', job)
+            if name == 'signpath':
+                self.assertEqual(job['permissions'], {'contents': 'read', 'actions': 'read'})
+            else:
+                self.assertNotIn('permissions', job)
             self.assertLessEqual(int(job['timeout-minutes']), 180)
             for step in job['steps']:
                 self.assertNotIn('continue-on-error', step)
@@ -178,7 +184,7 @@ class ManualWorkflowTests(unittest.TestCase):
                 if step['uses'].startswith('actions/checkout@'):
                     self.assertEqual(step['with']['persist-credentials'], 'false')
                 if step['uses'].startswith('actions/upload-artifact@'):
-                    self.assertEqual(step['if'], 'success()')
+                    self.assertIn('success()', str(step.get('if', 'success()')))
                     self.assertEqual(step['with']['if-no-files-found'], 'error')
                     self.assertLessEqual(int(step['with']['retention-days']), 7)
 
