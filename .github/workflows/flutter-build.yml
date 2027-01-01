@@ -2393,13 +2393,13 @@ jobs:
             done
 
             # The rpm must carry libdrmtap, and must not inherit its glibc requirement: the spec
-            # excludes /usr/lib/rustdesk from auto-requires, so hosts whose glibc is older than the
+            # excludes /usr/lib/komiremote from auto-requires, so hosts whose glibc is older than the
             # runner's still install it. Everything else here is built against this container's
             # glibc 2.27 (the x86_64 Flutter engine needs 2.18), so on x86_64 any 2.28+ requirement
             # can only have come from libdrmtap; the aarch64 flutter-elinux engine is not measured.
             check_rpm_drm() {
-              if ! rpm -qlp "$1" | grep -qx /usr/lib/rustdesk/libdrmtap.so.0; then
-                echo "::error::$1 has no /usr/lib/rustdesk/libdrmtap.so.0"
+              if ! rpm -qlp "$1" | grep -qx /usr/lib/komiremote/libdrmtap.so.0; then
+                echo "::error::$1 has no /usr/lib/komiremote/libdrmtap.so.0"
                 exit 1
               fi
               if [[ "${{ matrix.job.arch }}" == "x86_64" ]] && rpm -qpR "$1" | grep -E 'GLIBC_2\.(2[89]|[3-9][0-9])'; then
@@ -2419,9 +2419,9 @@ jobs:
             HBB=`pwd` rpmbuild ./res/rpm-flutter.spec -bb
             pushd ~/rpmbuild/RPMS/${{ matrix.job.arch }}
             shopt -s nullglob
-            rpms=(rustdesk*.rpm)
+            rpms=(komi-remote*.rpm)
             if [ ${#rpms[@]} -eq 0 ]; then
-              echo "::error::rpmbuild did not produce a rustdesk rpm"
+              echo "::error::rpmbuild did not produce a komi-remote rpm"
               exit 1
             fi
             for name in "${rpms[@]}"; do
@@ -2440,9 +2440,9 @@ jobs:
             HBB=`pwd` rpmbuild ./res/rpm-flutter-suse.spec -bb
             pushd ~/rpmbuild/RPMS/${{ matrix.job.arch }}
             shopt -s nullglob
-            rpms=(rustdesk*.rpm)
+            rpms=(komi-remote*.rpm)
             if [ ${#rpms[@]} -eq 0 ]; then
-              echo "::error::rpmbuild did not produce a suse rpm"
+              echo "::error::rpmbuild did not produce a komi-remote suse rpm"
               exit 1
             fi
             for name in "${rpms[@]}"; do
@@ -2466,16 +2466,16 @@ jobs:
           fi
           deb="${debs[0]}"
           contents="$(dpkg -c "$deb")"
-          if [[ ! "$contents" =~ usr/lib/rustdesk/libdrmtap\.so\.0\.[0-9]+\.[0-9]+ ]]; then
+          if [[ ! "$contents" =~ usr/lib/komiremote/libdrmtap\.so\.0\.[0-9]+\.[0-9]+ ]]; then
             echo "::error::$deb has no versioned libdrmtap.so.0.x.y"
             exit 1
           fi
-          if [[ "$contents" != *"usr/lib/rustdesk/libdrmtap.so.0 ->"* ]]; then
+          if [[ "$contents" != *"usr/lib/komiremote/libdrmtap.so.0 ->"* ]]; then
             echo "::error::$deb has no libdrmtap.so.0 soname symlink"
             exit 1
           fi
           rm -rf /tmp/deb && dpkg-deb -R "$deb" /tmp/deb
-          if ! grep -qF /usr/lib/rustdesk/libdrmtap.so.0 /tmp/deb/usr/share/rustdesk/lib/librustdesk.so; then
+          if ! grep -qF /usr/lib/komiremote/libdrmtap.so.0 /tmp/deb/usr/share/komiremote/lib/librustdesk.so; then
             echo "::error::$deb was not built with the drm feature"
             exit 1
           fi
@@ -2490,7 +2490,7 @@ jobs:
           fail_on_unmatched_files: true
           files: |
             komi-remote-*.deb
-            rustdesk-*.rpm
+            komi-remote-*.rpm
 
       # x86_64 also uploads on a PR (upload-artifact false), where it is the only way to get at the
       # deb that was just built. The file name comes from Cargo.toml, not env.VERSION.
@@ -2527,15 +2527,15 @@ jobs:
         run: |
           set -euo pipefail
           shopt -s nullglob
-          pkgs=(res/rustdesk-${{ env.VERSION }}*.zst)
+          pkgs=(res/komi-remote-*.pkg.tar.zst)
           if [ "${#pkgs[@]}" -eq 0 ]; then
             echo "::error::no archlinux package was built"
             exit 1
           fi
           for pkg in "${pkgs[@]}"; do
             contents="$(tar --zstd -tf "$pkg")"
-            if ! grep -qx 'usr/lib/rustdesk/libdrmtap.so.0' <<<"$contents"; then
-              echo "::error::$pkg has no /usr/lib/rustdesk/libdrmtap.so.0"
+            if ! grep -qx 'usr/lib/komiremote/libdrmtap.so.0' <<<"$contents"; then
+              echo "::error::$pkg has no /usr/lib/komiremote/libdrmtap.so.0"
               exit 1
             fi
           done
@@ -2549,7 +2549,7 @@ jobs:
           tag_name: ${{ env.TAG_NAME }}
           fail_on_unmatched_files: true
           files: |
-            res/rustdesk-${{ env.VERSION }}*.zst
+            res/komi-remote-*.pkg.tar.zst
 
   # Cross-built on x86_64 against Ubuntu 24.04's riscv64 ports archive, with Flutter 3.44 (the
   # Windows/macOS arm64 source patches, lock diff and bridge) and rustdesk-org's riscv64 engine.
@@ -2807,8 +2807,8 @@ jobs:
           echo "DEB=$deb" >> "$GITHUB_ENV"
           [ "$(dpkg-deb -f "$deb" Architecture)" = riscv64 ]
           rm -rf /tmp/deb && dpkg-deb -R "$deb" /tmp/deb
-          for f in rustdesk lib/librustdesk.so lib/libflutter_linux_gtk.so lib/libapp.so; do
-            [ -f "/tmp/deb/usr/share/rustdesk/$f" ] || { echo "::error::$deb has no $f"; exit 1; }
+          for f in komiremote lib/librustdesk.so lib/libflutter_linux_gtk.so lib/libapp.so; do
+            [ -f "/tmp/deb/usr/share/komiremote/$f" ] || { echo "::error::$deb has no $f"; exit 1; }
           done
           # Every ELF in the package, Flutter engine and plugins included, must be riscv64.
           # Tab-separated so the test sees file's description, never the path.
@@ -2822,14 +2822,14 @@ jobs:
           fi
           # The deb must carry libdrmtap and a binary that dlopens it, as build-rustdesk-linux checks.
           contents=$(dpkg -c "$deb")
-          grep -qE 'usr/lib/rustdesk/libdrmtap\.so\.0\.[0-9]+\.[0-9]+' <<< "$contents" ||
+          grep -qE 'usr/lib/komiremote/libdrmtap\.so\.0\.[0-9]+\.[0-9]+' <<< "$contents" ||
             { echo "::error::$deb has no versioned libdrmtap.so.0.x.y"; exit 1; }
-          grep -qF 'usr/lib/rustdesk/libdrmtap.so.0 ->' <<< "$contents" ||
+          grep -qF 'usr/lib/komiremote/libdrmtap.so.0 ->' <<< "$contents" ||
             { echo "::error::$deb has no libdrmtap.so.0 soname symlink"; exit 1; }
-          grep -qF /usr/lib/rustdesk/libdrmtap.so.0 /tmp/deb/usr/share/rustdesk/lib/librustdesk.so ||
+          grep -qF /usr/lib/komiremote/libdrmtap.so.0 /tmp/deb/usr/share/komiremote/lib/librustdesk.so ||
             { echo "::error::$deb was not built with the drm feature"; exit 1; }
           # libvpx and libaom are linked in, so nothing may need their distribution sonames.
-          needed=$(riscv64-linux-gnu-readelf -d /tmp/deb/usr/share/rustdesk/lib/librustdesk.so | grep NEEDED)
+          needed=$(riscv64-linux-gnu-readelf -d /tmp/deb/usr/share/komiremote/lib/librustdesk.so | grep NEEDED)
           echo "$needed"
           if grep -E 'lib(vpx|aom)\.so' <<< "$needed"; then
             echo "::error::$deb links libvpx or libaom dynamically"
@@ -3253,8 +3253,8 @@ jobs:
             echo "::error::expected one komi-remote deb for flatpak, found ${#debs[@]}: ${debs[*]-none}"
             exit 1
           fi
-          # The manifest still unpacks this staged name; the deb inside is komi-remote.
-          mv "${debs[0]}" flatpak/rustdesk.deb
+          # The manifest unpacks this staged name.
+          mv "${debs[0]}" flatpak/komi-remote.deb
 
       - uses: rustdesk-org/run-on-arch-action@d3fcfbb632b84cf7f6bc772bfaaa2c2f4f8789a8 # no release tag; commit 2026-05-26
         name: Build rustdesk flatpak package for ${{ matrix.job.arch }}
@@ -3281,16 +3281,19 @@ jobs:
             pushd flatpak
             git clone https://github.com/flathub/shared-modules.git
             git -C shared-modules checkout 34add58f536223b780a3c9f077980cdaa51fc81f || exit 1
+            set -euo pipefail
             flatpak-builder --user --install-deps-from=flathub -y --force-clean --repo=repo ./build ./rustdesk.json
-            flatpak build-bundle ./repo rustdesk-${{ env.VERSION }}-${{ matrix.job.arch }}${{ matrix.job.suffix }}.flatpak com.rustdesk.RustDesk
+            flatpak build-bundle ./repo komi-remote-${{ env.VERSION }}-${{ matrix.job.arch }}${{ matrix.job.suffix }}.flatpak fr.komjordan.komiremote
+            test -s komi-remote-${{ env.VERSION }}-${{ matrix.job.arch }}${{ matrix.job.suffix }}.flatpak
 
       - name: Publish flatpak package
         uses: softprops/action-gh-release@de2c0eb89ae2a093876385947365aca7b0e5f844 # v1
         with:
           prerelease: true
           tag_name: ${{ env.TAG_NAME }}
+          fail_on_unmatched_files: true
           files: |
-            flatpak/rustdesk-${{ env.VERSION }}-${{ matrix.job.arch }}${{ matrix.job.suffix }}.flatpak
+            flatpak/komi-remote-${{ env.VERSION }}-${{ matrix.job.arch }}${{ matrix.job.suffix }}.flatpak
 
   build-rustdesk-web:
     if: False

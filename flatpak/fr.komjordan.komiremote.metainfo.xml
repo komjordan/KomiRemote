@@ -1,17 +1,17 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <component type="desktop-application">
-  <id>com.rustdesk.RustDesk</id>
-  <developer id="com.rustdesk">
-    <name>RustDesk</name>
+  <id>fr.komjordan.komiremote</id>
+  <developer id="fr.komjordan">
+    <name>Komi Remote</name>
   </developer>
-  <launchable type="desktop-id">com.rustdesk.RustDesk.desktop</launchable>
+  <launchable type="desktop-id">fr.komjordan.komiremote.desktop</launchable>
   <metadata_license>CC0-1.0</metadata_license>
   <project_license>AGPL-3.0-only</project_license>
-  <name>RustDesk</name>
-  <summary>Secure remote desktop access</summary>
+  <name>Komi Remote</name>
+  <summary>Remote desktop, modified from RustDesk</summary>
   <description>
     <p>
-        RustDesk is a full-featured open source remote control alternative for self-hosting and security with minimal configuration.
+        Komi Remote is a modified RustDesk client. It coexists with an installed RustDesk.
     </p>
     <ul>
       <li> Works on Windows, macOS, Linux, iOS, Android, Web. </li>

@@ -766,6 +766,13 @@ def build_deb_from_folder(version, binary_folder):
     system2('rm tmpdeb/usr/bin/komiremote || true')
     system2(
         f'cp -r ../{binary_folder}/* tmpdeb/usr/share/komiremote/')
+    # Sciter `--package` stages the cargo binary as `rustdesk`. postinst and the
+    # unit file launch `/usr/share/komiremote/komiremote`. A Flutter bundle already
+    # has that name, so rename only when it is missing.
+    staged_bin = 'tmpdeb/usr/share/komiremote/rustdesk'
+    staged_komi = 'tmpdeb/usr/share/komiremote/komiremote'
+    if os.path.isfile(staged_bin) and not os.path.exists(staged_komi):
+        os.rename(staged_bin, staged_komi)
     system2(
         'cp ../res/komiremote.service tmpdeb/usr/share/komiremote/files/systemd/')
     system2(
@@ -972,9 +979,9 @@ def main():
             system2('strip target/release/rustdesk')
             system2('ln -s res/pacman_install && ln -s res/PKGBUILD')
             system2('HBB=`pwd` makepkg -f')
-        system2('mv rustdesk-%s-0-x86_64.pkg.tar.zst rustdesk-%s-manjaro-arch.pkg.tar.zst' % (
+        system2('mv komi-remote-%s-0-x86_64.pkg.tar.zst komi-remote-%s-manjaro-arch.pkg.tar.zst' % (
             version, version))
-        # pacman -U ./rustdesk.pkg.tar.zst
+        # pacman -U ./komi-remote.pkg.tar.zst
     elif os.path.isfile('/usr/bin/yum'):
         system2('cargo build --locked --release --features ' + features)
         system2('strip target/release/rustdesk')
@@ -982,9 +989,9 @@ def main():
             "sed -i 's/Version:    .*/Version:    %s/g' res/rpm.spec" % version)
         system2('HBB=`pwd` rpmbuild -ba res/rpm.spec')
         system2(
-            'mv $HOME/rpmbuild/RPMS/x86_64/rustdesk-%s-0.x86_64.rpm ./rustdesk-%s-fedora28-centos8.rpm' % (
+            'mv $HOME/rpmbuild/RPMS/x86_64/komi-remote-%s-0.x86_64.rpm ./komi-remote-%s-fedora28-centos8.rpm' % (
                 version, version))
-        # yum localinstall rustdesk.rpm
+        # yum localinstall komi-remote.rpm
     elif os.path.isfile('/usr/bin/zypper'):
         system2('cargo build --locked --release --features ' + features)
         system2('strip target/release/rustdesk')
@@ -992,9 +999,9 @@ def main():
             "sed -i 's/Version:    .*/Version:    %s/g' res/rpm-suse.spec" % version)
         system2('HBB=`pwd` rpmbuild -ba res/rpm-suse.spec')
         system2(
-            'mv $HOME/rpmbuild/RPMS/x86_64/rustdesk-%s-0.x86_64.rpm ./rustdesk-%s-suse.rpm' % (
+            'mv $HOME/rpmbuild/RPMS/x86_64/komi-remote-%s-0.x86_64.rpm ./komi-remote-%s-suse.rpm' % (
                 version, version))
-        # yum localinstall rustdesk.rpm
+        # zypper install komi-remote.rpm
     else:
         if flutter:
             if osx:
@@ -1046,31 +1053,18 @@ def main():
                 else:
                     print('Not signed')
             else:
-                # build deb package
+                # cargo-bundle still emits a rustdesk-named deb. Restage it through
+                # the Komi layout so the package does not install over RustDesk.
+                system2('rm -rf sciter-stage && mkdir -p sciter-stage')
                 system2(
                     'mv target/release/bundle/deb/rustdesk*.deb ./rustdesk.deb')
                 system2('dpkg-deb -R rustdesk.deb tmpdeb')
-                system2('mkdir -p tmpdeb/usr/share/rustdesk/files/systemd/')
-                system2('mkdir -p tmpdeb/usr/share/icons/hicolor/256x256/apps/')
-                system2('mkdir -p tmpdeb/usr/share/icons/hicolor/scalable/apps/')
-                system2(
-                    'cp res/rustdesk.service tmpdeb/usr/share/rustdesk/files/systemd/')
-                system2(
-                    'cp res/128x128@2x.png tmpdeb/usr/share/icons/hicolor/256x256/apps/rustdesk.png')
-                system2(
-                    'cp res/scalable.svg tmpdeb/usr/share/icons/hicolor/scalable/apps/rustdesk.svg')
-                system2(
-                    'cp res/rustdesk.desktop tmpdeb/usr/share/applications/rustdesk.desktop')
-                system2(
-                    'cp res/rustdesk-link.desktop tmpdeb/usr/share/applications/rustdesk-link.desktop')
-                os.system('cp -a DEBIAN/* tmpdeb/DEBIAN/')
                 system2('strip tmpdeb/usr/bin/rustdesk')
-                system2('mkdir -p tmpdeb/usr/share/rustdesk')
-                system2('mv tmpdeb/usr/bin/rustdesk tmpdeb/usr/share/rustdesk/')
-                system2('cp libsciter-gtk.so tmpdeb/usr/share/rustdesk/')
-                md5_file_folder("tmpdeb/")
-                system2('dpkg-deb -b tmpdeb rustdesk.deb; /bin/rm -rf tmpdeb/')
-                os.rename('rustdesk.deb', 'rustdesk-%s.deb' % version)
+                system2('mv tmpdeb/usr/bin/rustdesk sciter-stage/rustdesk')
+                system2('cp libsciter-gtk.so sciter-stage/')
+                system2('rm -rf tmpdeb rustdesk.deb')
+                build_deb_from_folder(version, 'sciter-stage')
+                system2('rm -rf sciter-stage')
 
 
 def md5_file(fn):

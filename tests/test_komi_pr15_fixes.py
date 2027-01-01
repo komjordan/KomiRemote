@@ -103,17 +103,92 @@ class LinuxPackageNames(unittest.TestCase):
         self.assertIn("appimage-builder did not produce a komi-remote AppImage", workflow)
         self.assertIn("./appimage/komi-remote-*.AppImage", workflow)
         self.assertIn("expected one komi-remote deb for flatpak", workflow)
-        self.assertIn("rpmbuild did not produce a rustdesk rpm", workflow)
-        self.assertIn("rpmbuild did not produce a suse rpm", workflow)
-        # RPM and Arch filenames still follow their spec/PKGBUILD Name until those files change.
-        self.assertIn("files: |\n            komi-remote-*.deb\n            rustdesk-*.rpm", workflow)
+        self.assertIn("rpmbuild did not produce a komi-remote rpm", workflow)
+        self.assertIn("rpmbuild did not produce a komi-remote suse rpm", workflow)
+        self.assertIn("files: |\n            komi-remote-*.deb\n            komi-remote-*.rpm", workflow)
+        self.assertIn("res/komi-remote-*.pkg.tar.zst", workflow)
+        self.assertIn("flatpak/komi-remote-${{ env.VERSION }}-${{ matrix.job.arch }}${{ matrix.job.suffix }}.flatpak", workflow)
+        self.assertNotIn("rustdesk-*.rpm", workflow)
+        self.assertNotIn("/usr/lib/rustdesk/libdrmtap.so.0", workflow)
+        self.assertNotIn("/usr/share/rustdesk/", workflow)
 
     def test_appimage_recipes_open_the_komi_deb_and_pin_the_filename(self):
         for arch in ("x86_64", "aarch64"):
             recipe = text(f"appimage/AppImageBuilder-{arch}.yml")
             self.assertIn("bsdtar -zxvf komi-remote.deb", recipe)
             self.assertIn(f"file_name: komi-remote-1.5.1-{arch}.AppImage", recipe)
+            self.assertIn("exec: usr/share/komiremote/komiremote", recipe)
+            self.assertIn("$APPDIR/usr/share/komiremote/lib", recipe)
             self.assertNotIn("bsdtar -zxvf rustdesk.deb", recipe)
+            self.assertNotIn("usr/share/rustdesk", recipe)
+
+
+class LinuxInstallPaths(unittest.TestCase):
+    def test_packages_install_beside_rustdesk(self):
+        specs = [
+            "res/rpm-flutter.spec",
+            "res/rpm-flutter-suse.spec",
+            "res/rpm.spec",
+            "res/rpm-suse.spec",
+        ]
+        for rel in specs:
+            body = text(rel)
+            self.assertIn("Name:       komi-remote", body, rel)
+            self.assertIn("/usr/share/komiremote", body, rel)
+            self.assertIn("/usr/bin/komiremote", body, rel)
+            self.assertNotIn("/usr/lib/rustdesk", body, rel)
+            self.assertNotIn("/etc/rustdesk", body, rel)
+            for line in body.splitlines():
+                if "/usr/share/rustdesk" in line or "/usr/bin/rustdesk" in line:
+                    self.assertTrue(line.strip().startswith("#"), f"{rel}: {line}")
+        for rel in ("res/rpm-flutter.spec", "res/rpm-flutter-suse.spec"):
+            body = text(rel)
+            self.assertIn("/usr/lib/komiremote/libdrmtap.so.0", body)
+            self.assertIn("%global __requires_exclude_from ^/usr/lib/komiremote/.*$", body)
+            self.assertIn("%global __provides_exclude_from ^/usr/lib/komiremote/.*$", body)
+        pkgbuild = text("res/PKGBUILD")
+        self.assertIn("pkgname=komi-remote", pkgbuild)
+        self.assertIn('"${pkgdir}/usr/lib/komiremote/libdrmtap.so.0"', pkgbuild)
+        self.assertIn("/usr/share/komiremote/komiremote", pkgbuild)
+        self.assertNotIn("/usr/lib/rustdesk", pkgbuild)
+        self.assertNotIn("/usr/share/rustdesk", pkgbuild)
+        pacman = text("res/pacman_install")
+        self.assertIn("/etc/systemd/system/komiremote.service", pacman)
+        self.assertNotIn("rustdesk", pacman)
+        ui = text("src/ui.rs")
+        self.assertIn('"/usr/share/komiremote/libsciter-gtk.so"', ui)
+        self.assertLess(ui.index('"", "/usr", "komiremote"'), ui.index('"", "/usr", "rustdesk"'))
+        drm = text("libs/scrap/src/common/drmtap_dl.rs")
+        self.assertIn("/usr/lib/komiremote", drm)
+        self.assertNotIn("/usr/lib/rustdesk", drm)
+        build = text("build.py")
+        self.assertNotIn("/usr/share/rustdesk", build)
+        self.assertIn(
+            "mv komi-remote-%s-0-x86_64.pkg.tar.zst komi-remote-%s-manjaro-arch.pkg.tar.zst",
+            build,
+        )
+        self.assertIn(
+            "komi-remote-%s-0.x86_64.rpm ./komi-remote-%s-fedora28-centos8.rpm",
+            build,
+        )
+        self.assertIn("komi-remote-%s-0.x86_64.rpm ./komi-remote-%s-suse.rpm", build)
+        self.assertIn("build_deb_from_folder(version, 'sciter-stage')", build)
+        self.assertIn("os.rename(staged_bin, staged_komi)", build)
+        manifest = text("flatpak/rustdesk.json")
+        self.assertIn('"id": "fr.komjordan.komiremote"', manifest)
+        self.assertIn('"command": "komiremote"', manifest)
+        self.assertIn("bsdtar -Oxf komi-remote.deb", manifest)
+        self.assertIn("/app/share/komiremote/komiremote", manifest)
+        self.assertNotIn("com.rustdesk.RustDesk", manifest)
+        self.assertNotIn("share/rustdesk", manifest)
+        meta = text("flatpak/fr.komjordan.komiremote.metainfo.xml")
+        self.assertIn("<id>fr.komjordan.komiremote</id>", meta)
+        workflow = text(".github/workflows/flutter-build.yml")
+        self.assertIn("flatpak/komi-remote.deb", workflow)
+        self.assertIn("fr.komjordan.komiremote", workflow)
+        self.assertIn("grep -qx /usr/lib/komiremote/libdrmtap.so.0", workflow)
+        self.assertIn('for f in komiremote lib/librustdesk.so', workflow)
+        self.assertIn("/tmp/deb/usr/share/komiremote/$f", workflow)
 
 
 if __name__ == "__main__":
