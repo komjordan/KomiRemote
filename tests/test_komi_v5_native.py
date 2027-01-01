@@ -33,7 +33,10 @@ class NativePolicyTests(unittest.TestCase):
         self.assertIn('get_uninstall(false, false)?', install)
         self.assertIn('get_uninstall(kill_self, true)?', win)  # explicit uninstall retained
         self.assertIn('if app_name == "KomiRemote" {\n        return String::new();', win)
-        self.assertIn('if app_name == "KomiRemote" { None } else { Some(reg_value_printer) }', win)
+        self.assertIn(
+            'if app_name == "KomiRemote" {\n            None\n        } else {\n            Some(reg_value_printer)\n        }',
+            win,
+        )
         update = win.split('pub fn update_me(debug:', 1)[1].split('pub fn ', 1)[0]
         self.assertIn('let is_printer_installed = app_name != "KomiRemote"\n        && remote_printer::is_rd_printer_installed', update)
         self.assertIn('let (uninstall_printer_cmd, install_printer_cmd) = if is_printer_installed {', update)
@@ -55,9 +58,9 @@ class NativePolicyTests(unittest.TestCase):
         self.assertIn('"RustDesk Connection"', auth)
         self.assertIn('Some(totp_issuer(&crate::get_app_name()).to_owned())', auth)
         stored = auth[auth.index('    pub fn into_string'):auth.index('\npub fn generate2fa')]
-        telegram = auth[auth.index('#[derive(Debug, Clone, Default, Serialize, Deserialize)]\npub struct TelegramBot'):]
+        telegram = auth[auth.index('#[derive(Clone, Default, Serialize, Deserialize)]\npub struct TelegramBot'):]
         self.assertEqual(digest(stored), '5e294e069a0f5c9c43b3adc9be64861c8c3cdbc4d99a808817d6308fd47ab59b')
-        self.assertEqual(digest(telegram), '72244def7aae807de6ee0c05ca9e8f20384237c6d40df864ff7bb95e8f98963d')
+        self.assertEqual(digest(telegram), '18684d584eff7dbcaf588246ce96500dbb560ea092a66d22198c1ffaf3cb7896')
 
     def test_advertisement_ignores_legacy_option(self):
         conn = source('src/server/connection.rs')
