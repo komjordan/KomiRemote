@@ -62,5 +62,42 @@ class SciterPillCfg(unittest.TestCase):
         self.assertNotIn('feature = "flutter"', close)
 
 
+class LinuxPackageNames(unittest.TestCase):
+    def test_flutter_build_looks_for_the_deb_build_py_writes(self):
+        build = text("build.py")
+        self.assertIn("dpkg-deb -b tmpdeb komi-remote.deb;", build)
+        self.assertIn("os.rename('komi-remote.deb', '../komi-remote-%s.deb' % version)", build)
+        workflow = text(".github/workflows/flutter-build.yml")
+        self.assertNotIn("rustdesk*??.deb", workflow)
+        self.assertNotIn("rustdesk-*-${{ matrix.job.arch }}.deb", workflow)
+        self.assertNotIn("rustdesk-*-riscv64.deb", workflow)
+        self.assertNotIn("appimage/rustdesk.deb", workflow)
+        self.assertIn("debs=(komi-remote*.deb)", workflow)
+        self.assertIn("build.py did not produce a komi-remote deb", workflow)
+        self.assertIn("build.py --package did not produce a komi-remote deb", workflow)
+        self.assertIn("expected one komi-remote-*-${{ matrix.job.arch }}.deb", workflow)
+        self.assertIn("debs=(komi-remote-*-riscv64.deb)", workflow)
+        self.assertIn("if-no-files-found: error", workflow)
+        self.assertIn("fail_on_unmatched_files: true", workflow)
+        self.assertIn("name: komi-remote-${{ matrix.job.arch }}.deb", workflow)
+        self.assertIn("path: komi-remote-*-${{ matrix.job.arch }}.deb", workflow)
+        self.assertIn("komi-remote-*-${{ matrix.job.arch }}-sciter.deb", workflow)
+        self.assertIn("appimage/komi-remote.deb", workflow)
+        self.assertIn("appimage-builder did not produce a komi-remote AppImage", workflow)
+        self.assertIn("./appimage/komi-remote-*.AppImage", workflow)
+        self.assertIn("expected one komi-remote deb for flatpak", workflow)
+        self.assertIn("rpmbuild did not produce a rustdesk rpm", workflow)
+        self.assertIn("rpmbuild did not produce a suse rpm", workflow)
+        # RPM and Arch filenames still follow their spec/PKGBUILD Name until those files change.
+        self.assertIn("files: |\n            komi-remote-*.deb\n            rustdesk-*.rpm", workflow)
+
+    def test_appimage_recipes_open_the_komi_deb_and_pin_the_filename(self):
+        for arch in ("x86_64", "aarch64"):
+            recipe = text(f"appimage/AppImageBuilder-{arch}.yml")
+            self.assertIn("bsdtar -zxvf komi-remote.deb", recipe)
+            self.assertIn(f"file_name: komi-remote-1.5.1-{arch}.AppImage", recipe)
+            self.assertNotIn("bsdtar -zxvf rustdesk.deb", recipe)
+
+
 if __name__ == "__main__":
     unittest.main()

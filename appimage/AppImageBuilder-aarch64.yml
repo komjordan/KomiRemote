@@ -2,7 +2,7 @@
 version: 1
 script:
  - rm -rf ./AppDir || true
- - bsdtar -zxvf rustdesk.deb
+ - bsdtar -zxvf komi-remote.deb
  - tar -xvf ./data.tar.xz
  - mkdir ./AppDir
  - mv ./usr ./AppDir/usr
@@ -105,5 +105,6 @@ AppDir:
       command: ./AppRun
 AppImage:
   arch: aarch64
+  file_name: komi-remote-1.5.1-aarch64.AppImage
   update-information: guess
   comp: gzip

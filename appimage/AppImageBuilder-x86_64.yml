@@ -110,5 +110,7 @@ AppDir:
       command: ./AppRun
 AppImage:
   arch: x86_64
+  # app_info.name is "Komi Remote" (a space). Pin the file the CI publishes.
+  file_name: komi-remote-1.5.1-x86_64.AppImage
   update-information: guess
   comp: gzip
