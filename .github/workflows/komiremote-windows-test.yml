@@ -332,18 +332,14 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p komiremote-test-output
-          # Pack from the assembled bundle. A packer failure leaves the folder build usable.
-          if python -m pip install -r libs/portable/requirements.txt \
-            && (cd libs/portable && python generate.py -f ../../rustdesk -o . -e ../../rustdesk/rustdesk.exe) \
-            && { [ -f target/release/rustdesk-portable-packer.exe ] || [ -f libs/portable/target/release/rustdesk-portable-packer.exe ]; }; then
-            if [ -f target/release/rustdesk-portable-packer.exe ]; then
-              cp target/release/rustdesk-portable-packer.exe komiremote-test-output/KomiRemote-1.5.1-install.exe
-            else
-              cp libs/portable/target/release/rustdesk-portable-packer.exe komiremote-test-output/KomiRemote-1.5.1-install.exe
-            fi
+          python -m pip install -r libs/portable/requirements.txt
+          (cd libs/portable && python generate.py -f ../../rustdesk -o . -e ../../rustdesk/rustdesk.exe)
+          if [ -f target/release/rustdesk-portable-packer.exe ]; then
+            cp target/release/rustdesk-portable-packer.exe komiremote-test-output/KomiRemote-1.5.1-install.exe
           else
-            echo "portable packer did not produce an installer; folder bundle remains the artifact"
+            cp libs/portable/target/release/rustdesk-portable-packer.exe komiremote-test-output/KomiRemote-1.5.1-install.exe
           fi
+          test -s komiremote-test-output/KomiRemote-1.5.1-install.exe
       - name: Sign the portable installer after it is built
         if: ${{ steps.signpath-ready.outputs.ready != 'true' }}
         shell: pwsh
@@ -353,7 +349,7 @@ jobs:
           WINDOWS_SIGNING_CERTIFICATE_PASSWORD: ${{ secrets.WINDOWS_SIGNING_CERTIFICATE_PASSWORD }}
         run: |
           $installer = 'komiremote-test-output/KomiRemote-1.5.1-install.exe'
-          if (-not (Test-Path $installer)) { exit 0 }
+          if (-not (Test-Path $installer)) { throw "missing $installer" }
           $ovEnabled = $env:KOMI_ENABLE_OV_EV_SIGNING -eq 'true'
           $ovReady = $ovEnabled -and -not [string]::IsNullOrWhiteSpace($env:WINDOWS_SIGNING_CERTIFICATE_BASE64) -and -not [string]::IsNullOrWhiteSpace($env:WINDOWS_SIGNING_CERTIFICATE_PASSWORD)
           if (-not $ovReady) { exit 0 }
@@ -369,8 +365,15 @@ jobs:
           }
           Add-Content -Encoding utf8 'komiremote-test-output/signing-summary.txt' 'pass: installer signed after rustdesk.exe'
       - name: Archive unsigned non-standalone bundle only (no portable wrapper)
+        env:
+          SIGNPATH_READY: ${{ steps.signpath-ready.outputs.ready }}
         run: |
           set -euo pipefail
+          # SignPath builds the installer in a later job. This unsigned path must
+          # already have copied it beside the folder zip.
+          if [ "${SIGNPATH_READY}" != "true" ]; then
+            test -s komiremote-test-output/KomiRemote-1.5.1-install.exe
+          fi
           cp docs/komiremote/NOT-STANDALONE.txt rustdesk/
           cp LICENCE rustdesk/
           python - <<'PY'
@@ -389,6 +392,9 @@ jobs:
           files = {p.relative_to(root).as_posix(): hashlib.sha256(p.read_bytes()).hexdigest() for p in sorted(root.rglob('*')) if p.is_file()}
           (root / 'sha256.json').write_text(json.dumps(files, indent=2))
           PY
+          if [ "${SIGNPATH_READY}" != "true" ]; then
+            python -c 'import json; from pathlib import Path; files=json.loads(Path("komiremote-test-output/sha256.json").read_text()); assert "KomiRemote-1.5.1-install.exe" in files, "unsigned artifact is missing KomiRemote-1.5.1-install.exe"'
+          fi
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
         if: success()
         with:

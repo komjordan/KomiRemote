@@ -123,6 +123,24 @@ class LinuxPackageNames(unittest.TestCase):
             self.assertNotIn("usr/share/rustdesk", recipe)
 
 
+class WindowsInstallerRequired(unittest.TestCase):
+    def test_unsigned_job_fails_when_the_portable_installer_is_missing(self):
+        workflow = text(".github/workflows/komiremote-windows-test.yml")
+        platforms = text("docs/komiremote/PLATFORMS.md")
+        self.assertNotIn("portable packer did not produce an installer", workflow)
+        self.assertNotIn("if (-not (Test-Path $installer)) { exit 0 }", workflow)
+        self.assertIn('if (-not (Test-Path $installer)) { throw "missing $installer" }', workflow)
+        self.assertIn("test -s komiremote-test-output/KomiRemote-1.5.1-install.exe", workflow)
+        self.assertIn("test -s komiremote-signpath-installer/KomiRemote-1.5.1-install.exe", workflow)
+        self.assertIn('assert "KomiRemote-1.5.1-install.exe" in files', workflow)
+        self.assertIn("base_dir='rustdesk'", workflow)
+        self.assertIn("Le job échoue si `KomiRemote-1.5.1-install.exe` n’est pas produit.", platforms)
+        pack = workflow.split("Pack portable installer after rustdesk.exe signing", 1)[1]
+        pack = pack.split("- name:", 1)[0]
+        self.assertIn("test -s komiremote-test-output/KomiRemote-1.5.1-install.exe", pack)
+        self.assertNotIn("exit 0", pack)
+
+
 class LinuxInstallPaths(unittest.TestCase):
     def test_packages_install_beside_rustdesk(self):
         specs = [

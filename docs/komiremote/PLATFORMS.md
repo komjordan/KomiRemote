@@ -10,7 +10,7 @@ Ne pas lancer `flutter-build.yml`, `flutter-tag.yml` ou `flutter-nightly.yml` en
 
 Workflow : `.github/workflows/komiremote-windows-test.yml`.
 
-Le bundle de test reste non autonome. L’exe du bundle est `rustdesk.exe`. Si le packer réussit, l’installeur portable est copié sous `KomiRemote-1.5.1-install.exe`.
+Le bundle de test reste non autonome. L’exe du bundle est `rustdesk.exe`. Le job échoue si `KomiRemote-1.5.1-install.exe` n’est pas produit. Hors SignPath, cet installeur est dans le répertoire d’artefact `komiremote-test-output/`, à côté du ZIP. Le ZIP lui-même reste le dossier `rustdesk/`, sans le wrapper.
 
 Signature, dans cet ordre :
 
