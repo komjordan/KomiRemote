@@ -410,5 +410,268 @@ class FlatpakMetainfoUrls(unittest.TestCase):
             self.assertNotIn("rustdesk.service", body, rel)
 
 
+# cfg(not(target_os = "ios")) and cfg(not(any(..., target_os = "ios", ...))).
+_IOS_EXCLUDED_CFG = re.compile(
+    r'cfg\s*\(\s*not\s*\(\s*(?:any\s*\(\s*)?(?:[^()]*,\s*)*target_os\s*=\s*"ios"'
+)
+
+
+def _skip_gap(src, i):
+    n = len(src)
+    while i < n:
+        if src[i] in " \t\r\n":
+            i += 1
+            continue
+        if src.startswith("//", i):
+            nl = src.find("\n", i)
+            i = n if nl < 0 else nl + 1
+            continue
+        if src.startswith("/*", i):
+            end = src.find("*/", i + 2)
+            i = n if end < 0 else end + 2
+            continue
+        break
+    return i
+
+
+def _skip_string(src, i):
+    """Return the index after a string starting at i, or None."""
+    n = len(src)
+    j = i
+    if src.startswith(("br", "cr"), j):
+        j += 2
+    elif j < n and src[j] in "bcr":
+        j += 1
+    if j != i and (j >= n or src[j] not in "\"#"):
+        return None
+    if j == i and (i >= n or src[i] != '"'):
+        return None
+    hashes = 0
+    if j < n and src[j] == "r":
+        j += 1
+    while j < n and src[j] == "#":
+        hashes += 1
+        j += 1
+    if j >= n or src[j] != '"':
+        return None
+    j += 1
+    closer = '"' + ("#" * hashes)
+    end = src.find(closer, j)
+    if end < 0:
+        return n
+    return end + len(closer)
+
+
+def _skip_tick(src, i):
+    """Char literal or lifetime. Lifetimes consume only the quote."""
+    if i >= len(src) or src[i] != "'":
+        return None
+    n = len(src)
+    nxt = i + 1
+    if nxt >= n:
+        return n
+    if src[nxt] == "\\":
+        j = nxt + 1
+        if j < n and src[j] == "u" and j + 1 < n and src[j + 1] == "{":
+            end = src.find("}", j)
+            j = n if end < 0 else end + 1
+        else:
+            j = min(n, nxt + 2)
+        if j < n and src[j] == "'":
+            return j + 1
+        return j
+    if nxt + 1 < n and src[nxt + 1] == "'":
+        return nxt + 2
+    return nxt
+
+
+def _skip_trivia(src, i):
+    n = len(src)
+    if i >= n:
+        return None
+    if src.startswith("//", i) or src.startswith("/*", i):
+        return _skip_gap(src, i)
+    skipped = _skip_string(src, i)
+    if skipped is not None:
+        return skipped
+    return _skip_tick(src, i)
+
+
+def _parse_attribute(src, i):
+    depth = 0
+    j = i
+    n = len(src)
+    while j < n:
+        skipped = _skip_trivia(src, j)
+        if skipped is not None:
+            j = skipped
+            continue
+        ch = src[j]
+        if ch == "[":
+            depth += 1
+        elif ch == "]":
+            depth -= 1
+            if depth == 0:
+                return src[i : j + 1], j + 1
+        j += 1
+    return src[i:], n
+
+
+def _end_of_item(src, i):
+    """End of the item that follows a cfg attribute (function, field, statement, if)."""
+    i = _skip_gap(src, i)
+    n = len(src)
+    paren = brace = bracket = angle = 0
+    seen_brace = False
+    while i < n:
+        skipped = _skip_trivia(src, i)
+        if skipped is not None:
+            i = skipped
+            continue
+        ch = src[i]
+        if ch == "(":
+            paren += 1
+        elif ch == ")":
+            paren -= 1
+        elif ch == "[":
+            bracket += 1
+        elif ch == "]":
+            bracket -= 1
+        elif ch == "<" and paren == 0 and brace == 0 and bracket == 0:
+            angle += 1
+        elif ch == ">" and paren == 0 and brace == 0 and bracket == 0 and angle > 0:
+            angle -= 1
+        elif ch == "{":
+            brace += 1
+            seen_brace = True
+        elif ch == "}":
+            brace -= 1
+            if brace == 0 and paren == 0 and bracket == 0 and seen_brace:
+                nxt = _skip_gap(src, i + 1)
+                if src.startswith("else", nxt) and not (
+                    nxt + 4 < n and (src[nxt + 4].isalnum() or src[nxt + 4] == "_")
+                ):
+                    i = nxt
+                    continue
+                return i + 1
+        elif ch == ";" and paren == brace == bracket == angle == 0:
+            return i + 1
+        elif (
+            ch == ","
+            and paren == brace == bracket == angle == 0
+            and not seen_brace
+        ):
+            return i + 1
+        i += 1
+    return i
+
+
+def ios_excluded_mask(src):
+    """True for source positions removed when target_os is ios."""
+    n = len(src)
+    mask = bytearray(n)
+    i = 0
+    while i < n:
+        skipped = _skip_trivia(src, i)
+        if skipped is not None:
+            i = skipped
+            continue
+        if src.startswith("#[", i):
+            attr, end = _parse_attribute(src, i)
+            if _IOS_EXCLUDED_CFG.search(attr):
+                item_end = _end_of_item(src, end)
+                mask[i:item_end] = b"\x01" * (item_end - i)
+                i = item_end
+                continue
+            i = end
+            continue
+        i += 1
+    return mask
+
+
+def ios_visible_lines(source, needle):
+    mask = ios_excluded_mask(source)
+    lines = []
+    start = 0
+    while True:
+        at = source.find(needle, start)
+        if at < 0:
+            break
+        if not mask[at]:
+            lines.append(source.count("\n", 0, at) + 1)
+        start = at + len(needle)
+    return lines
+
+
+def compiled_on_ios(source, decl):
+    at = source.find(decl)
+    if at < 0:
+        raise AssertionError(f"missing {decl}")
+    return not ios_excluded_mask(source)[at]
+
+
+class IosControllerCompilePaths(unittest.TestCase):
+    def test_scanner_keeps_only_ios_compiled_references(self):
+        import textwrap
+
+        sample = textwrap.dedent(
+            """\
+            fn live() {
+                let _ = crate::ipc::Data;
+            }
+            #[cfg(not(target_os = "ios"))]
+            pub(crate) fn hidden() {
+                let _ = format!("host-{id}");
+                crate::audio_service::set();
+                crate::ipc::Data;
+            }
+            struct Runtime {
+                #[cfg(not(target_os = "ios"))]
+                cm: Option<UnboundedSender<crate::ipc::Data>>,
+                ui: crate::ipc::Data,
+            }
+            #[cfg(not(any(target_os = "ios")))]
+            /// cbindgen:ignore
+            mod server;
+            pub mod client;
+            #[cfg(not(any(target_os = "android", target_os = "ios")))]
+            fn both() { crate::ipc::Data; }
+            """
+        )
+        lines = sample.splitlines()
+        shown = [lines[n - 1].strip() for n in ios_visible_lines(sample, "crate::ipc")]
+        self.assertEqual(
+            shown,
+            ["let _ = crate::ipc::Data;", "ui: crate::ipc::Data,"],
+        )
+        self.assertEqual(ios_visible_lines(sample, "crate::audio_service"), [])
+        self.assertFalse(compiled_on_ios(sample, "mod server;"))
+        self.assertTrue(compiled_on_ios(sample, "pub mod client;"))
+
+    def test_ipc_and_audio_service_refs_stay_off_ios(self):
+        lib = text("src/lib.rs")
+        self.assertFalse(compiled_on_ios(lib, "mod server;"))
+        self.assertFalse(compiled_on_ios(lib, "pub mod ipc;"))
+        files = {
+            "src/client/io_loop.rs": text("src/client/io_loop.rs"),
+            "src/komi_video_call.rs": text("src/komi_video_call.rs"),
+        }
+        joined = "\n".join(files.values())
+        # Desktop behavior stays: the calls are gated, not deleted.
+        self.assertIn("crate::audio_service::set_voice_call_input_device", joined)
+        self.assertIn("crate::ipc::Data", joined)
+        # server (audio_service) and ipc are not in the iOS controller build.
+        if not compiled_on_ios(lib, "mod server;"):
+            for rel, source in files.items():
+                self.assertEqual(
+                    ios_visible_lines(source, "crate::audio_service"),
+                    [],
+                    rel,
+                )
+        if not compiled_on_ios(lib, "pub mod ipc;"):
+            for rel, source in files.items():
+                self.assertEqual(ios_visible_lines(source, "crate::ipc"), [], rel)
+
+
 if __name__ == "__main__":
     unittest.main()

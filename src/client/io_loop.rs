@@ -2,11 +2,12 @@
 use crate::clipboard::{clipboard_listener, update_clipboard, ClipboardSide};
 #[cfg(not(any(target_os = "ios")))]
 use crate::{audio_service, clipboard::CLIPBOARD_INTERVAL, ConnInner, CLIENT_SERVER};
+#[cfg(not(target_os = "ios"))]
+use crate::common::get_default_sound_input;
 use crate::{
     client::{
         self, Client, Data, Interface, MediaData, MediaSender, QualityStatus, MILLI1, SEC30,
     },
-    common::get_default_sound_input,
     ui_session_interface::{InvokeUiSession, Session},
 };
 
@@ -39,8 +40,11 @@ pub(crate) fn komi_voice_cancel(timestamp: i64) -> Message {
 // The input device is process-global, but capture owners are per connection.
 // Serialize acquire/release so an exiting worker cannot reset a new sender.
 // Transfers do not acquire or release a lease.
+// iOS does not build audio_service; the desktop server and start_voice_call are the callers.
+#[cfg(not(target_os = "ios"))]
 static KOMI_MICROPHONE_USERS: std::sync::Mutex<usize> = std::sync::Mutex::new(0);
 
+#[cfg(not(target_os = "ios"))]
 pub(crate) fn komi_acquire_microphone() {
     let mut users = KOMI_MICROPHONE_USERS.lock().unwrap();
     if *users == 0 {
@@ -49,6 +53,7 @@ pub(crate) fn komi_acquire_microphone() {
     *users += 1;
 }
 
+#[cfg(not(target_os = "ios"))]
 pub(crate) fn komi_release_microphone() {
     let mut users = KOMI_MICROPHONE_USERS.lock().unwrap();
     if *users == 0 {

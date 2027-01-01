@@ -584,6 +584,8 @@ struct Runtime {
     machine: Machine,
     signal_tx: Option<Outgoing>,
     video_tx: Option<Outgoing>,
+    // Desktop connection manager. ipc is not part of the iOS controller build.
+    #[cfg(not(target_os = "ios"))]
     cm: Option<hbb_common::tokio::sync::mpsc::UnboundedSender<crate::ipc::Data>>,
     ui: Option<hbb_common::tokio::sync::mpsc::UnboundedSender<crate::client::Data>>,
     stream_id: u32,
@@ -628,6 +630,7 @@ fn send_signal(rt: &Runtime, sig: &Signal) {
     }
 }
 
+#[cfg(not(target_os = "ios"))]
 fn publish_cm(rt: &Runtime) {
     let Some(cm) = &rt.cm else {
         return;
@@ -736,6 +739,7 @@ fn ensure_capture(rt: &Runtime) {
             if preview_stop.load(Ordering::SeqCst) || !rt.machine.local_camera {
                 return;
             }
+            #[cfg(not(target_os = "ios"))]
             if let Some(cm) = &rt.cm {
                 let _ = cm.send(crate::ipc::Data::KomiCallCameraJpeg {
                     conn_id: 0,
@@ -779,10 +783,12 @@ fn after_local_change(rt: &mut Runtime) {
     } else {
         ensure_capture(rt);
     }
+    #[cfg(not(target_os = "ios"))]
     publish_cm(rt);
     publish_ui(rt);
 }
 
+#[cfg(not(target_os = "ios"))]
 pub fn host_bind(
     conn_id: i32,
     signal_tx: Outgoing,
@@ -939,6 +945,7 @@ pub fn host_on_call(conn_id: i32, call: &KomiVideoCall) {
     after_local_change(rt);
 }
 
+#[cfg(not(target_os = "ios"))]
 pub fn host_on_frame(conn_id: i32, mut frame: KomiCallCameraFrame) {
     let (allow, cm, key, busy) = {
         let mut hosts = HOSTS.lock().unwrap();
@@ -1005,6 +1012,7 @@ pub fn host_stop(conn_id: i32) {
         stop_local_camera(&rt.machine.call_id);
         remove_previews(&rt.preview_key);
         rt.machine = Machine::new();
+        #[cfg(not(target_os = "ios"))]
         publish_cm(&rt);
     }
 }
@@ -1060,6 +1068,7 @@ pub fn controller_bind(
         machine: Machine::new(),
         signal_tx: None,
         video_tx: None,
+        #[cfg(not(target_os = "ios"))]
         cm: None,
         ui: None,
         stream_id: STREAM_CONTROLLER,
@@ -1207,6 +1216,7 @@ fn fresh_remote(rt: &mut Runtime, seq: u32) -> bool {
     true
 }
 
+#[cfg(not(target_os = "ios"))]
 fn decode_and_forward(
     conn_id: i32,
     key: String,
