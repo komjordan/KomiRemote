@@ -134,7 +134,7 @@ class KomiV15Update(unittest.TestCase):
         build = re.search(r"kKomiCurrentBuild = (\d+);", logic).group(1)
         self.assertRegex(read("flutter/pubspec.yaml"), rf"(?m)^version: {re.escape(version)}\+{build}$")
         self.assertEqual(version, "1.5.1")
-        self.assertGreaterEqual(int(build), 71)
+        self.assertGreaterEqual(int(build), 89)
 
 
 class KomiV15Logos(unittest.TestCase):
