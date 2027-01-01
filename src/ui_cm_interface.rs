@@ -1977,7 +1977,14 @@ pub fn komi_camera_invite(id: i32, enable_camera: bool) {
     };
 }
 
-#[cfg(any(target_os = "android", target_os = "ios", feature = "flutter"))]
+// Windows Sciter (no `flutter` feature) still runs `komi_pills`, which sends the
+// same IPC. Flutter and mobile keep this exact body.
+#[cfg(any(
+    target_os = "android",
+    target_os = "ios",
+    target_os = "windows",
+    feature = "flutter"
+))]
 #[inline]
 pub fn komi_video_call(id: i32, cmd: &str, enabled: bool) {
     if let Some(client) = CLIENTS.read().unwrap().get(&id) {
@@ -1991,13 +1998,17 @@ pub fn komi_video_call(id: i32, cmd: &str, enabled: bool) {
 
 #[cfg(target_os = "windows")]
 pub fn komi_video_call_hangup(id: i32) {
-    #[cfg(any(target_os = "android", target_os = "ios", feature = "flutter"))]
     komi_video_call(id, "hangup", false);
-    #[cfg(not(any(target_os = "android", target_os = "ios", feature = "flutter")))]
-    let _ = id;
 }
 
-#[cfg(any(target_os = "android", target_os = "ios", feature = "flutter"))]
+// Same availability as `komi_video_call`: the Windows pill hang-up is compiled
+// into the Sciter CM, and the Flutter body is unchanged.
+#[cfg(any(
+    target_os = "android",
+    target_os = "ios",
+    target_os = "windows",
+    feature = "flutter"
+))]
 #[inline]
 pub fn close_voice_call(id: i32) {
     if let Some(client) = CLIENTS.read().unwrap().get(&id) {
