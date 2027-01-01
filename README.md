@@ -29,7 +29,7 @@
 
 ## Présentation
 
-KomiRemote reprend le moteur de bureau à distance de RustDesk OSS (base 1.5.0) et y ajoute une interface simplifiée en français pour un usage personnel sous Windows :
+KomiRemote reprend le moteur de bureau à distance de RustDesk OSS (base upstream 1.5.5) et y ajoute une interface simplifiée en français pour un usage personnel sous Windows :
 
 - identité visuelle KomiRemote (icônes, logos, nom d’application `KomiRemote` séparé de RustDesk) ;
 - barre de session repliable, en mode minimal ou complet ;

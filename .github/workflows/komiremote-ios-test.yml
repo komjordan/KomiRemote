@@ -57,7 +57,7 @@ jobs:
           p = Path('flutter/pubspec.yaml')
           text = p.read_text()
           assert text.count('extended_text: 14.0.0') == 1
-          assert 'version: 1.5.1+92' in text
+          assert 'version: 1.5.1+93' in text
           p.write_text(text.replace('extended_text: 14.0.0', 'extended_text: 13.0.0'))
           PY
           (cd flutter && flutter pub get)
@@ -125,7 +125,7 @@ jobs:
         run: |
           set -euo pipefail
           python3 tests/test_ios_controller_bounds.py
-          test "$(sed -n 's/^version: *//p' flutter/pubspec.yaml)" = "1.5.1+92"
+          test "$(sed -n 's/^version: *//p' flutter/pubspec.yaml)" = "1.5.1+93"
           test ! -f flutter/ios/Runner/bridge_generated.h || test -s flutter/ios/Runner/bridge_generated.h
       - name: Name-resolution unit test
         working-directory: flutter
@@ -171,16 +171,16 @@ jobs:
           set -euo pipefail
           app=flutter/build/ios/iphoneos/Runner.app
           mkdir -p komiremote-ios-output
-          ditto -c -k --keepParent "$app" komiremote-ios-output/KomiRemote-1.5.1-92-iphoneos-arm64-UNSIGNED.zip
+          ditto -c -k --keepParent "$app" komiremote-ios-output/KomiRemote-1.5.1-93-iphoneos-arm64-UNSIGNED.zip
           {
             echo "artifact: unsigned iphoneos arm64 .app inside the zip"
             echo "installable_on_iphone: no — no Apple Developer signature, no provisioning profile"
             echo "role: controller only; iPhone screen sharing and accessibility are not included"
             echo "camera_microphone_emission: not included"
-            echo "version_expected: 1.5.1+92"
-            shasum -a 256 komiremote-ios-output/KomiRemote-1.5.1-92-iphoneos-arm64-UNSIGNED.zip
+            echo "version_expected: 1.5.1+93"
+            shasum -a 256 komiremote-ios-output/KomiRemote-1.5.1-93-iphoneos-arm64-UNSIGNED.zip
             shasum -a 256 "$app/Runner" target/aarch64-apple-ios/release/liblibrustdesk.a
-            stat -f 'zip_bytes: %z' komiremote-ios-output/KomiRemote-1.5.1-92-iphoneos-arm64-UNSIGNED.zip
+            stat -f 'zip_bytes: %z' komiremote-ios-output/KomiRemote-1.5.1-93-iphoneos-arm64-UNSIGNED.zip
             stat -f 'runner_bytes: %z' "$app/Runner"
             echo "commit: $GITHUB_SHA run: $GITHUB_RUN_ID/$GITHUB_RUN_ATTEMPT image: ${ImageOS:-} ${ImageVersion:-}"
             for k in CFBundleDisplayName CFBundleName CFBundleIdentifier CFBundleShortVersionString CFBundleVersion; do
@@ -198,7 +198,7 @@ jobs:
           cp LICENCE komiremote-ios-output/
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
         with:
-          name: KomiRemote-1.5.1-92-iphoneos-arm64-UNSIGNED-${{ github.sha }}
+          name: KomiRemote-1.5.1-93-iphoneos-arm64-UNSIGNED-${{ github.sha }}
           path: komiremote-ios-output/
           retention-days: 7
           if-no-files-found: error
