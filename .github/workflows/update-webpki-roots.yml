@@ -11,8 +11,6 @@ name: Update webpki-roots
 # branch, to run CI on it.
 
 on:
-  schedule:
-    - cron: "0 3 * * 1"
   workflow_dispatch:
 
 # A manual dispatch overlapping the weekly run would race it force-pushing
@@ -69,7 +67,11 @@ jobs:
           git commit -m "chore: update webpki-roots to latest Mozilla root store"
           git push -f origin "$BRANCH"
           if [ -z "$(gh pr list --head "$BRANCH" --state open --json number --jq '.[].number')" ]; then
-            gh pr create \
+            if ! gh pr create \
               --title "chore: update webpki-roots to latest Mozilla root store" \
-              --body "Automated weekly refresh of the compiled-in TLS root certificates (webpki-roots). Please review the added/removed roots. CI does not run automatically on PRs created by GITHUB_TOKEN; close and reopen this PR to trigger it."
+              --body "Automated weekly refresh of the compiled-in TLS root certificates (webpki-roots). Please review the added/removed roots. CI does not run automatically on PRs created by GITHUB_TOKEN; close and reopen this PR to trigger it."; then
+              echo "The lockfile branch was pushed, but GitHub Actions cannot create pull requests on this repository."
+              echo "Open a pull request from ${BRANCH} by hand, or enable Settings → Actions → General → Workflow permissions → Allow GitHub Actions to create and approve pull requests."
+              exit 1
+            fi
           fi
