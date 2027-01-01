@@ -1,7 +1,7 @@
 # Komi Remote — première tranche locale
 
 Fork indépendant de [RustDesk](https://github.com/rustdesk/rustdesk), base
-`fada664df7a294d1d1a9ca3e7cd3637069122f17` (1.5.0).
+`c8fcee54fa301850cbe22190e0c2dc38ba4f67bf` (1.5.5).
 Cette tranche est du **code source expérimental**, pas une distribution Windows validée.
 Aucun push, release ou dispatch ; aucun serveur de production ou service persistant modifié.
 

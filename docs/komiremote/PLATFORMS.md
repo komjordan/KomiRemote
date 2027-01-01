@@ -1,0 +1,98 @@
+# Plateformes Komi Remote
+
+Base upstream : RustDesk 1.5.5 (`c8fcee54`). Version Komi : 1.5.1+93, identique sur toutes les plateformes.
+
+Les workflows ci-dessous sont manuels. Ils publient des artefacts de test. Ils ne créent ni release, ni tag, ni publication Play Store ou App Store.
+
+Ne pas lancer `flutter-build.yml`, `flutter-tag.yml` ou `flutter-nightly.yml` en mode publication.
+
+## Windows
+
+Workflow : `.github/workflows/komiremote-windows-test.yml`.
+
+Le bundle de test reste non autonome. L’exe du bundle est `rustdesk.exe`. Si le packer réussit, l’installeur portable est copié sous `KomiRemote-1.5.1-install.exe`.
+
+Signature, dans cet ordre :
+
+1. SignPath Foundation, seulement si ces secrets existent : `SIGNPATH_API_TOKEN`, `SIGNPATH_ORGANIZATION_ID`, `SIGNPATH_PROJECT_SLUG`, `SIGNPATH_SIGNING_POLICY_SLUG`. `SIGNPATH_ARTIFACT_CONFIGURATION_SLUG` est optionnel.
+2. Sinon, variante OV/EV seulement si la variable `KOMI_ENABLE_OV_EV_SIGNING` vaut `true` et si `WINDOWS_SIGNING_CERTIFICATE_BASE64` et `WINDOWS_SIGNING_CERTIFICATE_PASSWORD` existent.
+3. Sinon, le build reste non signé et `signing-summary.txt` l’indique.
+
+SmartScreen peut encore avertir tant que la réputation du fichier ou du certificat ne s’est pas construite.
+
+### Ce qu’Axel doit faire pour SignPath Foundation
+
+Aucun compte n’a été créé et aucune demande n’a été envoyée.
+
+1. Demander un certificat Open Source sur https://signpath.org/ pour le dépôt `komjordan/KomiRemote`.
+2. Installer l’application GitHub SignPath sur ce dépôt.
+3. Créer un projet SignPath, une politique de signature avec approbation manuelle, et une configuration d’artefact qui signe `rustdesk.exe` et, s’il est présent, `KomiRemote-1.5.1-install.exe`.
+4. Publier la politique de signature du projet.
+5. Enregistrer les secrets GitHub nommés ci-dessus. Ne pas committer de certificat ni de jeton.
+6. Relancer le workflow Windows et approuver manuellement la demande de signature.
+
+## Linux
+
+Workflow : `.github/workflows/komiremote-linux-test.yml`.
+
+Le paquet s’appelle `komi-remote`. Le binaire, le service et les fichiers desktop s’appellent `komiremote`. Les chemins `/usr/bin/rustdesk` et `/usr/share/rustdesk` ne sont pas utilisés, pour coexister avec un RustDesk installé.
+
+Le workflow tente un `.deb` amd64 et arm64, un démarrage sous Xvfb, et une AppImage x86_64 si `appimage-builder` fonctionne. Le Flatpak n’est pas produit : le runtime et le bac à sable de capture d’écran demandent une validation séparée. Les métadonnées Flatpak upstream restent dans `flatpak/` et ne sont pas le paquet Komi.
+
+Wayland n’est pas exercé sur le runner Xvfb.
+
+## Android
+
+Workflow : `.github/workflows/komiremote-android-test.yml`.
+
+- `applicationId` : `fr.komjordan.komiremote`
+- libellé : Komi Remote
+- schéma : `komiremote`, avec `rustdesk` encore accepté
+- rôles : contrôleur et hôte
+
+Secrets attendus, uniquement s’il faut un APK release signé :
+
+- `ANDROID_KEYSTORE_BASE64`
+- `ANDROID_KEY_ALIAS`
+- `ANDROID_KEYSTORE_PASSWORD`
+- `ANDROID_KEY_PASSWORD`
+
+Sans ces secrets, les APK sont signés debug et nommés `DEBUG-SIGNED`. Le keystore et `key.properties` ne doivent jamais être committés. Pas de publication Google Play.
+
+## macOS
+
+Workflow : `.github/workflows/komiremote-macos-test.yml`.
+
+Deux DMG, Apple Silicon et Intel. Signature ad hoc. Le correctif de lancement arm64 et l’entitlement `disable-library-validation` restent en place.
+
+Secrets Apple, ignorés tant qu’ils sont absents :
+
+- `MACOS_DEVELOPER_ID_CERTIFICATE_BASE64`
+- `MACOS_DEVELOPER_ID_CERTIFICATE_PASSWORD`
+- `MACOS_DEVELOPER_ID_IDENTITY`
+- `MACOS_NOTARY_KEY_BASE64`
+- `MACOS_NOTARY_KEY_ID`
+- `MACOS_NOTARY_ISSUER_ID`
+
+Sans compte Apple Developer, ne pas créer ces secrets. Le build reste ad hoc et non notarisé.
+
+## iOS
+
+Workflow : `.github/workflows/komiremote-ios-test.yml`.
+
+Contrôleur seulement. Build `--no-codesign`. L’artefact ne s’installe pas sur un iPhone.
+
+Secrets Apple, ignorés tant qu’ils sont absents :
+
+- `IOS_DISTRIBUTION_CERTIFICATE_BASE64`
+- `IOS_DISTRIBUTION_CERTIFICATE_PASSWORD`
+- `IOS_PROVISIONING_PROFILE_BASE64`
+- `APP_STORE_CONNECT_KEY_BASE64`
+- `APP_STORE_CONNECT_KEY_ID`
+- `APP_STORE_CONNECT_ISSUER_ID`
+
+Depuis le 28 avril 2026, un envoi App Store Connect exige Xcode 26 et le SDK iOS 26. À partir d’avril 2027, Apple demandera le SDK iOS 27. Le workflow actuel utilise Flutter 3.24.5, qui ne vise pas ces SDK. Une mise à jour de Flutter sera nécessaire avant tout envoi App Store ou TestFlight. Ce dépôt ne fait pas cet envoi.
+
+## CI planifiée
+
+`flutter-nightly.yml` et `update-webpki-roots.yml` n’ont plus de déclencheur `schedule`. Un lancement manuel de `update-webpki-roots.yml` ne peut toujours pas créer de pull request tant que le réglage GitHub « Allow GitHub Actions to create and approve pull requests » reste désactivé.

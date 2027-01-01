@@ -60,9 +60,13 @@ La version portable publiée correspond au tag [`v1.5.1-komi.71`](https://github
 
 ## État des plateformes
 
-- **Windows :** le portable publié reste le tag ci-dessus. Les captures récentes montrent la barre de session et l’appel vidéo.
-- **macOS :** build de test 1.5.1+85, [Apple Silicon et Intel](https://github.com/komjordan/KomiRemote/actions/runs/41680507345). Signature ad hoc, sans Developer ID ni notarisation.
-- **Linux, Android et iOS :** développements en cours.
+Base upstream : RustDesk **1.5.5**. Numérotation Komi : **1.5.1+93**. Les procédures de build et les noms de secrets sont dans [docs/komiremote/PLATFORMS.md](docs/komiremote/PLATFORMS.md).
+
+- **Windows :** identité KomiRemote, défauts Komi, pastilles, appel vidéo et priorité hôte conservés. Le workflow manuel produit un bundle de test. La signature SignPath Foundation est préparée et reste inactive tant que ses secrets sont absents. La variante OV/EV est secondaire et désactivée.
+- **macOS :** builds de test Apple Silicon et Intel, signature ad hoc, sans notarisation. Les étapes Developer ID et notarisation restent en place et sont ignorées sans secrets Apple.
+- **Linux :** paquet `komi-remote`, binaire `komiremote`, fichiers desktop et service distincts de RustDesk. Workflow manuel pour le `.deb` et, si les outils sont disponibles, l’AppImage x86_64.
+- **Android :** contrôleur et hôte, `applicationId` `fr.komjordan.komiremote`, APK de téléchargement direct. Signature release seulement si le keystore est fourni par secrets GitHub.
+- **iOS :** contrôleur seulement, build non signé. Signature et TestFlight restent ignorés sans secrets Apple.
 
 ## Captures
 
