@@ -118,7 +118,7 @@ architectures, les signatures et leurs caches partagés.
    (condition GitHub pour la disponibilité de `workflow_dispatch`), choisir
    explicitement une ref revue. Contrôler son SHA dans le run. Ne pas lancer
    `Flutter Tag Build`, `Flutter Nightly Build`, `playground` ni les workflows stock.
-4. Saisir les quatre digests de 64 caractères hexadécimaux. Les champs entrent via
+4. Saisir les deux digests de 64 caractères hexadécimaux. Les champs entrent via
    `env` et ne sont jamais interpolés comme code shell. La validation précède tous
    les jobs de compilation ; la vérification SHA précède toute extraction.
 5. Les artefacts sont des **tests non signés**, potentiellement téléchargeables par
@@ -131,8 +131,6 @@ architectures, les signatures et leurs caches partagés.
 |---|---|
 | `engine_sha256` | `https://github.com/rustdesk/engine/releases/download/main/windows-x64-release.zip` |
 | `usbmmidd_sha256` | `https://github.com/rustdesk-org/rdev/releases/download/usbmmidd_v2/usbmmidd_v2.zip` |
-| `printer_sha256` | `https://github.com/rustdesk/hbb_common/releases/download/driver/rustdesk_printer_driver_v4-1.4.zip` |
-| `adapter_sha256` | `https://github.com/rustdesk/hbb_common/releases/download/driver/printer_driver_adapter.zip` |
 
 Ces tags/assets restent mutables ; tout changement de contenu provoquera un échec
 avec les digests approuvés. Si l'ancien asset disparaît, le run échouera : pas de
@@ -171,8 +169,8 @@ confiance à auditer. Aucun client ou installateur du payload n'est exécuté.
    `771c238ddb17c98d5736ccaba4ade1d1601d896f09e588489cb43a4f6381bc0ae14d1869f5316fe94f847f54867e65cf12665529b1e7ad88e5e7d3e162719a4f`.
    Source/version/hash et octets de l'archive ont été comparés réellement sous Linux ;
    l'exécution de NASM et l'export du PATH restent à exercer sur Windows.
-   Ce pin d'outil n'est pas une approbation des quatre payloads natifs.
-3. Téléchargement des quatre assets approuvés ; remplacement du moteur release
+   Ce pin d'outil n'est pas une approbation des deux payloads natifs.
+3. Téléchargement des deux assets approuvés ; remplacement du moteur release
    x64 dans le SDK, puis patch SDK upstream
    `flutter_3.24.4_dropdown_menu_enableFilter.diff` avec contrôle `git apply --check`.
 4. Construction `WindowInjection.dll` par MSBuild Release/x64/Windows10 depuis
@@ -189,18 +187,18 @@ confiance à auditer. Aucun client ou installateur du payload n'est exécuté.
    Flutter ; chaque fichier du vrai `flutter/build/windows/x64/install_manifest.txt`
    doit être non vide dans le bundle, dont les plugins/CRT installés par CMake.
    Un manifeste incomplet, sans plugin ou hors `runner/Release` échoue.
-   Les INF **consommés par le runtime** sont requis : `usbmmidd_v2/usbmmIdd.inf`
-   (casse Windows) et `drivers/RustDeskPrinterDriver/RustDeskPrinterDriver.inf`.
-   Leurs CatalogFile et SourceDisksFiles doivent référencer des fichiers présents.
+   L’INF **consommé par le runtime** est requis : `usbmmidd_v2/usbmmIdd.inf`
+   (casse Windows). CatalogFile et SourceDisksFiles doivent référencer des
+   fichiers présents. Komi n’embarque pas l’imprimante : le bundle doit
+   refuser `drivers/RustDeskPrinterDriver` et `printer_driver_adapter.dll`.
    Le validateur est volontairement conservateur, pas un moteur SetupAPI :
    formes indirectes/localisées non reconnues, layout modifié ou dépendance après
-   retrait Win32/helpers = échec à revoir, jamais un fallback silencieux. Aucun
-   layout des quatre ZIP natifs n'a été validé sur leurs octets ici (B1 non levé).
+   retrait Win32/helpers = échec à revoir, jamais un fallback silencieux.
 7. **Aucun renommage** (révision Phase 2) : `assemble.py` n'est plus appelé par le
    workflow. Après `build.py`, le dossier `Release` devient `rustdesk/` comme dans
-   `flutter-build.yml` upstream, puis reçoit le même payload (usbmmidd_v2 sans
-   Win32/installeurs, `drivers/RustDeskPrinterDriver`, `printer_driver_adapter.dll`,
-   `WindowInjection.dll`) depuis les téléchargements vérifiés SHA256. `rustdesk.exe`,
+   `flutter-build.yml` upstream, puis reçoit le payload Komi (usbmmidd_v2 sans
+   Win32/installeurs, `WindowInjection.dll`) depuis les téléchargements vérifiés
+   SHA256. L’imprimante upstream n’est pas copiée. `rustdesk.exe`,
    `librustdesk.dll` et `%APPDATA%\RustDesk` restent ceux d'upstream. Le ZIP contient
    `rustdesk/` avec le payload, `LICENCE` et `NOT-STANDALONE.txt`.
 8. `inspect_imports.ps1` trouve dumpbin x64 de VS via vswhere et conserve `/HEADERS`,

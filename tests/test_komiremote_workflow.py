@@ -24,7 +24,7 @@ class ManualWorkflowTests(unittest.TestCase):
         self.assertEqual(w['jobs']['bridge']['needs'], 'validate')
         self.assertEqual(w['jobs']['windows']['needs'], 'bridge')
         inputs = w['on']['workflow_dispatch']['inputs']
-        self.assertEqual(set(inputs), {'engine_sha256', 'usbmmidd_sha256', 'printer_sha256', 'adapter_sha256'})
+        self.assertEqual(set(inputs), {'engine_sha256', 'usbmmidd_sha256'})
         self.assertTrue(all(v['required'] == 'true' for v in inputs.values()))
         bridge = w['jobs']['bridge']['steps']
         windows = w['jobs']['windows']['steps']
@@ -152,9 +152,12 @@ class ManualWorkflowTests(unittest.TestCase):
         build = next(s['run'] for s in w['jobs']['windows']['steps']
                      if 'build.py' in s.get('run', ''))
         self.assertIn('mv flutter/build/windows/x64/runner/Release rustdesk', build)
-        for payload in ('usbmmidd_v2', 'drivers/RustDeskPrinterDriver', 'printer_driver_adapter.dll',
-                        'WindowInjection.dll', 'librustdesk.dll', 'dylib_virtual_display.dll'):
+        for payload in ('usbmmidd_v2', 'WindowInjection.dll', 'librustdesk.dll', 'dylib_virtual_display.dll'):
             self.assertIn(payload, build)
+        self.assertNotIn('printer_driver_adapter.dll', build.replace('test ! -e rustdesk/printer_driver_adapter.dll', ''))
+        self.assertNotIn('drivers/RustDeskPrinterDriver', build.replace('test ! -e rustdesk/drivers/RustDeskPrinterDriver', ''))
+        self.assertIn('test ! -e rustdesk/printer_driver_adapter.dll', build)
+        self.assertIn('test ! -e rustdesk/drivers/RustDeskPrinterDriver', build)
 
     def test_manual_readonly_artifacts_only(self):
         self.assertTrue(WORKFLOW.exists(), 'dedicated manual workflow missing')
@@ -171,7 +174,7 @@ class ManualWorkflowTests(unittest.TestCase):
         self.assertIn('signing: unsigned', text)
         for name, job in workflow['jobs'].items():
             self.assertNotIn('uses', job, 'do not call upstream reusable workflows')
-            if name == 'signpath':
+            if name in ('signpath-exe', 'signpath-installer'):
                 self.assertEqual(job['permissions'], {'contents': 'read', 'actions': 'read'})
             else:
                 self.assertNotIn('permissions', job)
