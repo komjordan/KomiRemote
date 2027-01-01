@@ -80,7 +80,6 @@
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="komiremote" />
-                <data android:scheme="rustdesk" />
             </intent-filter>
         </activity>
 

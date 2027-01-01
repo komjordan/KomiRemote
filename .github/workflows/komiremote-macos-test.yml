@@ -3,7 +3,10 @@ name: KomiRemote macOS unsigned test (manual)
 # Manual test build only: no release, no tag. Apple secrets are optional and
 # referenced only by name. Never call flutter-build.yml (its upload flag also
 # publishes releases). GitHub rejects the secrets context inside if expressions,
-# so presence is copied into job env first.
+# so a dedicated step records only ready=true/false. Secrets stay on signing steps.
+# macOS arm64 uses Flutter 3.44.9, as upstream 1.5.5, because 3.24.5 crashes in
+# attributedSubstringForProposedRange (RustDesk #16817, Flutter #153157).
+# The Komi 89 launch fix does not cover that crash. x86_64 stays on 3.24.5.
 "on":
   workflow_dispatch:
 
@@ -20,6 +23,7 @@ env:
   VCPKG_COMMIT_ID: 9e593bb18ea69cc5095e012465dcd675a822ed0d
   MAC_RUST_VERSION: "1.81" # upstream flutter-build.yml (cidre needs 1.81)
   FLUTTER_VERSION: "3.24.5"
+  FLUTTER_MACOS_ARM_VERSION: "3.44.9"
   NASM_URL: https://www.nasm.us/pub/nasm/releasebuilds/2.16.03/macosx/nasm-2.16.03-macosx.zip
   # nasm.us publishes no checksum file; pinned from the archive fetched 2026-11-02.
   NASM_SHA256: 0d29bcd8a5fc617333f4549c7c1f93d1866a4a0915c40359e0a8585bb1a5aa75
@@ -53,14 +57,9 @@ jobs:
           set -euo pipefail
           cargo install cargo-expand --version 1.0.95 --locked
           cargo install flutter_rust_bridge_codegen --version 1.80.1 --features uuid --locked
-          python3 - <<'PY'
-          from pathlib import Path
-          p = Path('flutter/pubspec.yaml')
-          text = p.read_text()
-          assert text.count('extended_text: 14.0.0') == 1
-          p.write_text(text.replace('extended_text: 14.0.0', 'extended_text: 13.0.0'))
-          PY
-          (cd flutter && flutter pub get)
+          sed -i -e 's/extended_text: 14.0.0/extended_text: 13.0.0/g' flutter/pubspec.yaml
+          git apply .github/patches/flutter_3.22_bridge_pubspec.lock.diff
+          (cd flutter && flutter pub get --enforce-lockfile)
           flutter_rust_bridge_codegen --rust-input ./src/flutter_ffi.rs --dart-output ./flutter/lib/generated_bridge.dart --c-output ./flutter/macos/Runner/bridge_generated.h
           cp flutter/macos/Runner/bridge_generated.h flutter/ios/Runner/bridge_generated.h
           git restore flutter/pubspec.yaml flutter/pubspec.lock
@@ -80,9 +79,58 @@ jobs:
             flutter/macos/Runner/bridge_generated.h
             flutter/ios/Runner/bridge_generated.h
 
+  bridge-arm64:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+        with:
+          submodules: recursive
+          persist-credentials: false
+      - name: Linux generation prerequisites (upstream bridge.yml)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ca-certificates clang cmake curl gcc git g++ libclang-dev libgtk-3-dev llvm-dev nasm ninja-build pkg-config wget
+      - uses: dtolnay/rust-toolchain@e97e2d8cc328f1b50210efc529dca0028893a2d9
+        with:
+          toolchain: 1.75.0
+          targets: x86_64-unknown-linux-gnu
+          components: rustfmt
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2
+        with:
+          channel: stable
+          flutter-version: 3.44.9
+          cache: false
+      - name: Generate arm64 bridge with Flutter 3.44.9
+        shell: bash
+        run: |
+          set -euo pipefail
+          cargo install cargo-expand --version 1.0.95 --locked
+          cargo install flutter_rust_bridge_codegen --version 1.80.1 --features uuid --locked
+          bash .github/patches/apply_flutter_3.44_source_patches.sh
+          (cd flutter && flutter pub get --enforce-lockfile)
+          flutter_rust_bridge_codegen --rust-input ./src/flutter_ffi.rs --dart-output ./flutter/lib/generated_bridge.dart --c-output ./flutter/macos/Runner/bridge_generated.h
+          cp flutter/macos/Runner/bridge_generated.h flutter/ios/Runner/bridge_generated.h
+          git restore flutter/pubspec.yaml flutter/pubspec.lock
+          for f in src/bridge_generated.rs src/bridge_generated.io.rs flutter/lib/generated_bridge.dart flutter/lib/generated_bridge.freezed.dart flutter/macos/Runner/bridge_generated.h flutter/ios/Runner/bridge_generated.h; do
+            test -s "$f"
+          done
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: komiremote-macos-bridge-3.44
+          retention-days: 3
+          if-no-files-found: error
+          path: |
+            src/bridge_generated.rs
+            src/bridge_generated.io.rs
+            flutter/lib/generated_bridge.dart
+            flutter/lib/generated_bridge.freezed.dart
+            flutter/macos/Runner/bridge_generated.h
+            flutter/ios/Runner/bridge_generated.h
+
   macos:
     name: macos-${{ matrix.job.arch }}
-    needs: bridge
+    needs: [bridge, bridge-arm64]
     runs-on: ${{ matrix.job.os }}
     timeout-minutes: 240
     strategy:
@@ -94,13 +142,6 @@ jobs:
     defaults:
       run:
         shell: bash
-    env:
-      MACOS_DEVELOPER_ID_CERTIFICATE_BASE64: ${{ secrets.MACOS_DEVELOPER_ID_CERTIFICATE_BASE64 }}
-      MACOS_DEVELOPER_ID_CERTIFICATE_PASSWORD: ${{ secrets.MACOS_DEVELOPER_ID_CERTIFICATE_PASSWORD }}
-      MACOS_DEVELOPER_ID_IDENTITY: ${{ secrets.MACOS_DEVELOPER_ID_IDENTITY }}
-      MACOS_NOTARY_KEY_BASE64: ${{ secrets.MACOS_NOTARY_KEY_BASE64 }}
-      MACOS_NOTARY_KEY_ID: ${{ secrets.MACOS_NOTARY_KEY_ID }}
-      MACOS_NOTARY_ISSUER_ID: ${{ secrets.MACOS_NOTARY_ISSUER_ID }}
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
         with:
@@ -108,7 +149,7 @@ jobs:
           persist-credentials: false
       - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c
         with:
-          name: komiremote-macos-bridge
+          name: ${{ matrix.job.arch == 'arm64' && 'komiremote-macos-bridge-3.44' || 'komiremote-macos-bridge' }}
           path: .
       - name: Install build runtime (as upstream)
         run: |
@@ -126,15 +167,26 @@ jobs:
       - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2
         with:
           channel: stable
-          flutter-version: ${{ env.FLUTTER_VERSION }}
+          flutter-version: ${{ matrix.job.arch == 'arm64' && env.FLUTTER_MACOS_ARM_VERSION || env.FLUTTER_VERSION }}
           cache: false
+      - name: Keep CocoaPods for Flutter 3.44 (arm64)
+        if: ${{ matrix.job.arch == 'arm64' }}
+        run: flutter config --no-enable-swift-package-manager
       - name: Patch Flutter (as upstream)
+        if: ${{ matrix.job.arch == 'x86_64' }}
         run: |
           set -euo pipefail
           sdk="$(dirname "$(dirname "$(which flutter)")")"
           git -C "$sdk" apply "$GITHUB_WORKSPACE/.github/patches/flutter_3.24.4_dropdown_menu_enableFilter.diff"
           sed -i -e 's/_setFramesEnabledState(false);/\/\/_setFramesEnabledState(false);/g' "$sdk/packages/flutter/lib/src/scheduler/binding.dart"
           grep -n '_setFramesEnabledState(false);' "$sdk/packages/flutter/lib/src/scheduler/binding.dart"
+      - name: Patch RustDesk sources for Flutter 3.44 (arm64)
+        if: ${{ matrix.job.arch == 'arm64' }}
+        run: |
+          set -euo pipefail
+          brew install gnu-sed
+          export PATH="$(brew --prefix gnu-sed)/libexec/gnubin:$PATH"
+          bash .github/patches/apply_flutter_3.44_source_patches.sh
       - uses: dtolnay/rust-toolchain@e97e2d8cc328f1b50210efc529dca0028893a2d9
         with:
           toolchain: ${{ env.MAC_RUST_VERSION }}
@@ -169,6 +221,27 @@ jobs:
         run: |
           flutter pub get --enforce-lockfile
           flutter test --timeout 60s test/komi_update_logic_test.dart --plain-name "macOS reads optional mac_* fields"
+      - name: Record whether Apple signing is configured
+        id: apple-ready
+        env:
+          MACOS_DEVELOPER_ID_CERTIFICATE_BASE64: ${{ secrets.MACOS_DEVELOPER_ID_CERTIFICATE_BASE64 }}
+          MACOS_DEVELOPER_ID_CERTIFICATE_PASSWORD: ${{ secrets.MACOS_DEVELOPER_ID_CERTIFICATE_PASSWORD }}
+          MACOS_DEVELOPER_ID_IDENTITY: ${{ secrets.MACOS_DEVELOPER_ID_IDENTITY }}
+          MACOS_NOTARY_KEY_BASE64: ${{ secrets.MACOS_NOTARY_KEY_BASE64 }}
+          MACOS_NOTARY_KEY_ID: ${{ secrets.MACOS_NOTARY_KEY_ID }}
+          MACOS_NOTARY_ISSUER_ID: ${{ secrets.MACOS_NOTARY_ISSUER_ID }}
+        run: |
+          set -euo pipefail
+          if [ -n "${MACOS_DEVELOPER_ID_CERTIFICATE_BASE64}" ] && [ -n "${MACOS_DEVELOPER_ID_CERTIFICATE_PASSWORD}" ] && [ -n "${MACOS_DEVELOPER_ID_IDENTITY}" ]; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          fi
+          if [ -n "${MACOS_NOTARY_KEY_BASE64}" ] && [ -n "${MACOS_NOTARY_KEY_ID}" ] && [ -n "${MACOS_NOTARY_ISSUER_ID}" ]; then
+            echo "notary_ready=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "notary_ready=false" >> "$GITHUB_OUTPUT"
+          fi
       - name: Build KomiRemote.app with official build.py
         run: |
           set -euo pipefail
@@ -180,24 +253,32 @@ jobs:
             sed -i -e "s/MACOSX_DEPLOYMENT_TARGET = [0-9]*.[0-9]*;/MACOSX_DEPLOYMENT_TARGET = ${MIN_MACOS_VERSION};/" flutter/macos/Runner.xcodeproj/project.pbxproj
           fi
           ./build.py --flutter --hwcodec --unix-file-copy-paste ${{ matrix.job.extra-build-args }}
-          git diff --exit-code -- Cargo.lock flutter/pubspec.lock flutter/pubspec.yaml
+          if [ "${{ matrix.job.arch }}" = "arm64" ]; then
+            git diff --exit-code -- Cargo.lock
+          else
+            git diff --exit-code -- Cargo.lock flutter/pubspec.lock flutter/pubspec.yaml
+          fi
           app=flutter/build/macos/Build/Products/Release/KomiRemote.app
           test -d "$app"
           test -s "$app/Contents/MacOS/KomiRemote"
           test -s "$app/Contents/MacOS/service"
       - name: Ad-hoc sign (codesign -s -), no Developer ID, no notarization
-        if: ${{ env.MACOS_DEVELOPER_ID_CERTIFICATE_BASE64 == '' }}
+        if: ${{ steps.apple-ready.outputs.ready != 'true' }}
         run: |
           set -euo pipefail
           app=flutter/build/macos/Build/Products/Release/KomiRemote.app
           bash ./.github/scripts/sign-macos-app.sh "$app" - ./flutter/macos/Runner/Release.entitlements
       - name: Developer ID signing and notarization stay skipped without Apple secrets
-        if: ${{ env.MACOS_DEVELOPER_ID_CERTIFICATE_BASE64 == '' || env.MACOS_NOTARY_KEY_BASE64 == '' }}
+        if: ${{ steps.apple-ready.outputs.ready != 'true' || steps.apple-ready.outputs.notary_ready != 'true' }}
         run: |
           echo "Developer ID signing and notarization skipped: Apple secrets are absent."
           echo "This build stays ad hoc signed. No notarization is attempted."
       - name: Developer ID sign when Apple secrets exist
-        if: ${{ env.MACOS_DEVELOPER_ID_CERTIFICATE_BASE64 != '' && env.MACOS_DEVELOPER_ID_CERTIFICATE_PASSWORD != '' && env.MACOS_DEVELOPER_ID_IDENTITY != '' }}
+        if: ${{ steps.apple-ready.outputs.ready == 'true' }}
+        env:
+          MACOS_DEVELOPER_ID_CERTIFICATE_BASE64: ${{ secrets.MACOS_DEVELOPER_ID_CERTIFICATE_BASE64 }}
+          MACOS_DEVELOPER_ID_CERTIFICATE_PASSWORD: ${{ secrets.MACOS_DEVELOPER_ID_CERTIFICATE_PASSWORD }}
+          MACOS_DEVELOPER_ID_IDENTITY: ${{ secrets.MACOS_DEVELOPER_ID_IDENTITY }}
         run: |
           set -euo pipefail
           cert="$RUNNER_TEMP/komi-developer-id.p12"
@@ -209,7 +290,11 @@ jobs:
           bash ./.github/scripts/sign-macos-app.sh "$app" "$MACOS_DEVELOPER_ID_IDENTITY" ./flutter/macos/Runner/Release.entitlements
           rm -f "$cert"
       - name: Notarize when Apple notary secrets exist
-        if: ${{ env.MACOS_NOTARY_KEY_BASE64 != '' && env.MACOS_NOTARY_KEY_ID != '' && env.MACOS_NOTARY_ISSUER_ID != '' }}
+        if: ${{ steps.apple-ready.outputs.ready == 'true' && steps.apple-ready.outputs.notary_ready == 'true' }}
+        env:
+          MACOS_NOTARY_KEY_BASE64: ${{ secrets.MACOS_NOTARY_KEY_BASE64 }}
+          MACOS_NOTARY_KEY_ID: ${{ secrets.MACOS_NOTARY_KEY_ID }}
+          MACOS_NOTARY_ISSUER_ID: ${{ secrets.MACOS_NOTARY_ISSUER_ID }}
         run: |
           set -euo pipefail
           key="$RUNNER_TEMP/AuthKey.p8"

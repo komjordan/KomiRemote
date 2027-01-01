@@ -44,14 +44,9 @@ jobs:
           set -euo pipefail
           cargo install cargo-expand --version 1.0.95 --locked
           cargo install flutter_rust_bridge_codegen --version 1.80.1 --features uuid --locked
-          python3 - <<'PY'
-          from pathlib import Path
-          p = Path('flutter/pubspec.yaml')
-          text = p.read_text()
-          assert text.count('extended_text: 14.0.0') == 1
-          p.write_text(text.replace('extended_text: 14.0.0', 'extended_text: 13.0.0'))
-          PY
-          (cd flutter && flutter pub get)
+          sed -i -e 's/extended_text: 14.0.0/extended_text: 13.0.0/g' flutter/pubspec.yaml
+          git apply .github/patches/flutter_3.22_bridge_pubspec.lock.diff
+          (cd flutter && flutter pub get --enforce-lockfile)
           flutter_rust_bridge_codegen --rust-input ./src/flutter_ffi.rs --dart-output ./flutter/lib/generated_bridge.dart --c-output ./flutter/macos/Runner/bridge_generated.h
           cp flutter/macos/Runner/bridge_generated.h flutter/ios/Runner/bridge_generated.h
           git restore flutter/pubspec.yaml flutter/pubspec.lock
@@ -100,7 +95,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@e97e2d8cc328f1b50210efc529dca0028893a2d9
         with:
           toolchain: 1.75.0
-      - name: Build native libraries and APKs
+      - name: Build native libraries
         env:
           ANDROID_NDK_HOME: ${{ steps.setup-ndk.outputs.ndk-path }}
           ANDROID_NDK_ROOT: ${{ steps.setup-ndk.outputs.ndk-path }}
@@ -124,8 +119,7 @@ jobs:
           cp "$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/sysroot/usr/lib/aarch64-linux-android/libc++_shared.so" flutter/android/app/src/main/jniLibs/arm64-v8a/
           cp "$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/sysroot/usr/lib/arm-linux-androideabi/libc++_shared.so" flutter/android/app/src/main/jniLibs/armeabi-v7a/
           cp "$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/sysroot/usr/lib/x86_64-linux-android/libc++_shared.so" flutter/android/app/src/main/jniLibs/x86_64/
-          (cd flutter && flutter pub get --enforce-lockfile && flutter build apk --release --split-per-abi && flutter build apk --release)
-      - name: Sign or label APKs
+      - name: Build APKs once, signing when secrets exist
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
@@ -133,17 +127,17 @@ jobs:
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
           set -euo pipefail
+          trap 'rm -f flutter/android/key.properties "$RUNNER_TEMP/komi-android.jks"' EXIT
           mkdir -p komiremote-android-output
           signed=DEBUG-SIGNED
           if [ -n "${ANDROID_KEYSTORE_BASE64}" ] && [ -n "${ANDROID_KEY_ALIAS}" ] && [ -n "${ANDROID_KEYSTORE_PASSWORD}" ] && [ -n "${ANDROID_KEY_PASSWORD}" ]; then
             printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/komi-android.jks"
             python3 .github/komiremote/write-android-key-properties.py
-            (cd flutter && flutter build apk --release --split-per-abi && flutter build apk --release)
             signed=SIGNED
-            rm -f flutter/android/key.properties "$RUNNER_TEMP/komi-android.jks"
           else
             echo "Android signing secrets absent: APKs stay debug-signed and are named DEBUG-SIGNED."
           fi
+          (cd flutter && flutter pub get --enforce-lockfile && flutter build apk --release --split-per-abi && flutter build apk --release)
           cp flutter/build/app/outputs/flutter-apk/app-release.apk "komiremote-android-output/KomiRemote-1.5.1-93-universal-${signed}.apk"
           for abi in arm64-v8a armeabi-v7a x86_64; do
             cp "flutter/build/app/outputs/flutter-apk/app-${abi}-release.apk" "komiremote-android-output/KomiRemote-1.5.1-93-${abi}-${signed}.apk"
@@ -154,6 +148,9 @@ jobs:
             echo "signing: ${signed}"
             echo "roles: controller and host"
           } > komiremote-android-output/build-summary.txt
+      - name: Remove Android signing material
+        if: always()
+        run: rm -f flutter/android/key.properties "$RUNNER_TEMP/komi-android.jks"
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
         with:
           name: KomiRemote-android-1.5.1-93-${{ github.sha }}

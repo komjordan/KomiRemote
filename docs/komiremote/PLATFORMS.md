@@ -14,9 +14,11 @@ Le bundle de test reste non autonome. L’exe du bundle est `rustdesk.exe`. Si l
 
 Signature, dans cet ordre :
 
-1. SignPath Foundation, seulement si ces secrets existent : `SIGNPATH_API_TOKEN`, `SIGNPATH_ORGANIZATION_ID`, `SIGNPATH_PROJECT_SLUG`, `SIGNPATH_SIGNING_POLICY_SLUG`. `SIGNPATH_ARTIFACT_CONFIGURATION_SLUG` est optionnel.
-2. Sinon, variante OV/EV seulement si la variable `KOMI_ENABLE_OV_EV_SIGNING` vaut `true` et si `WINDOWS_SIGNING_CERTIFICATE_BASE64` et `WINDOWS_SIGNING_CERTIFICATE_PASSWORD` existent.
+1. SignPath Foundation, seulement si les cinq secrets existent : `SIGNPATH_API_TOKEN`, `SIGNPATH_ORGANIZATION_ID`, `SIGNPATH_PROJECT_SLUG`, `SIGNPATH_SIGNING_POLICY_SLUG`, `SIGNPATH_ARTIFACT_CONFIGURATION_SLUG`. `rustdesk.exe` est signé d’abord. L’installeur `KomiRemote-1.5.1-install.exe` est construit ensuite à partir de cet exe signé, puis signé à son tour.
+2. Sinon, variante OV/EV seulement si la variable `KOMI_ENABLE_OV_EV_SIGNING` vaut `true` et si `WINDOWS_SIGNING_CERTIFICATE_BASE64` et `WINDOWS_SIGNING_CERTIFICATE_PASSWORD` existent. `rustdesk.exe` est signé avant le packer, puis l’installeur est signé.
 3. Sinon, le build reste non signé et `signing-summary.txt` l’indique.
+
+Le paquet de test n’embarque ni `rustdesk_printer_driver_v4-1.4` ni `printer_driver_adapter.dll`. Komi n’installe pas l’imprimante. `printer_service` charge cette DLL à l’exécution ; si elle manque, l’initialisation échoue, le serveur journalise l’erreur et continue. Le chargement du processus n’exige pas la DLL. Le crate `remote_printer` reste, parce que le code Windows l’appelle encore.
 
 SmartScreen peut encore avertir tant que la réputation du fichier ou du certificat ne s’est pas construite.
 
@@ -26,7 +28,7 @@ Aucun compte n’a été créé et aucune demande n’a été envoyée.
 
 1. Demander un certificat Open Source sur https://signpath.org/ pour le dépôt `komjordan/KomiRemote`.
 2. Installer l’application GitHub SignPath sur ce dépôt.
-3. Créer un projet SignPath, une politique de signature avec approbation manuelle, et une configuration d’artefact qui signe `rustdesk.exe` et, s’il est présent, `KomiRemote-1.5.1-install.exe`.
+3. Créer un projet SignPath, une politique de signature avec approbation manuelle, et une configuration d’artefact qui signe un exe. Le workflow soumet `rustdesk.exe`, puis l’installeur, en deux demandes.
 4. Publier la politique de signature du projet.
 5. Enregistrer les secrets GitHub nommés ci-dessus. Ne pas committer de certificat ni de jeton.
 6. Relancer le workflow Windows et approuver manuellement la demande de signature.
@@ -37,7 +39,7 @@ Workflow : `.github/workflows/komiremote-linux-test.yml`.
 
 Le paquet s’appelle `komi-remote`. Le binaire, le service et les fichiers desktop s’appellent `komiremote`. Les chemins `/usr/bin/rustdesk` et `/usr/share/rustdesk` ne sont pas utilisés, pour coexister avec un RustDesk installé.
 
-Le workflow tente un `.deb` amd64 et arm64, un démarrage sous Xvfb, et une AppImage x86_64 si `appimage-builder` fonctionne. Le Flatpak n’est pas produit : le runtime et le bac à sable de capture d’écran demandent une validation séparée. Les métadonnées Flatpak upstream restent dans `flatpak/` et ne sont pas le paquet Komi.
+Le workflow produit un `.deb` amd64 et arm64, tente un démarrage sous Xvfb, et construit une AppImage x86_64. `appimage-builder-1.1.0-x86_64.AppImage` est téléchargé puis vérifié par SHA256 avant exécution. Une AppImage absente fait échouer le job. Le Flatpak n’est pas produit : le runtime et le bac à sable de capture d’écran demandent une validation séparée. Les métadonnées Flatpak upstream restent dans `flatpak/` et ne sont pas le paquet Komi.
 
 Wayland n’est pas exercé sur le runner Xvfb.
 
@@ -47,7 +49,7 @@ Workflow : `.github/workflows/komiremote-android-test.yml`.
 
 - `applicationId` : `fr.komjordan.komiremote`
 - libellé : Komi Remote
-- schéma : `komiremote`, avec `rustdesk` encore accepté
+- schéma : `komiremote`
 - rôles : contrôleur et hôte
 
 Secrets attendus, uniquement s’il faut un APK release signé :
@@ -64,6 +66,8 @@ Sans ces secrets, les APK sont signés debug et nommés `DEBUG-SIGNED`. Le keyst
 Workflow : `.github/workflows/komiremote-macos-test.yml`.
 
 Deux DMG, Apple Silicon et Intel. Signature ad hoc. Le correctif de lancement arm64 et l’entitlement `disable-library-validation` restent en place.
+
+Apple Silicon compile avec Flutter 3.44.9, comme upstream 1.5.5. Flutter 3.24.5 plante dans `attributedSubstringForProposedRange` (RustDesk #16817, Flutter #153157). Le correctif Komi 89 traite le lancement ad hoc et `disable-library-validation`, pas ce crash. Intel reste sur Flutter 3.24.5.
 
 Secrets Apple, ignorés tant qu’ils sont absents :
 

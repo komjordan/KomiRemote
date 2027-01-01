@@ -3,6 +3,9 @@ name: KomiRemote iOS unsigned controller test (manual)
 # Manual unsigned iphoneos build only. No release, no tag, no publication.
 # Apple signing and TestFlight steps stay in the workflow and are skipped while
 # the Apple secrets are absent. The unsigned .app cannot be installed on an iPhone.
+# Flutter stays on 3.24.5. Since 28 April 2026, App Store Connect uploads need
+# Xcode 26 and the iOS 26 SDK, which Flutter 3.24.5 does not target. This
+# workflow does not upload.
 "on":
   workflow_dispatch:
 
@@ -51,15 +54,10 @@ jobs:
           set -euo pipefail
           cargo install cargo-expand --version 1.0.95 --locked
           cargo install flutter_rust_bridge_codegen --version 1.80.1 --features uuid --locked
-          python3 - <<'PY'
-          from pathlib import Path
-          p = Path('flutter/pubspec.yaml')
-          text = p.read_text()
-          assert text.count('extended_text: 14.0.0') == 1
-          assert 'version: 1.5.1+93' in text
-          p.write_text(text.replace('extended_text: 14.0.0', 'extended_text: 13.0.0'))
-          PY
-          (cd flutter && flutter pub get)
+          grep -q 'version: 1.5.1+93' flutter/pubspec.yaml
+          sed -i -e 's/extended_text: 14.0.0/extended_text: 13.0.0/g' flutter/pubspec.yaml
+          git apply .github/patches/flutter_3.22_bridge_pubspec.lock.diff
+          (cd flutter && flutter pub get --enforce-lockfile)
           flutter_rust_bridge_codegen --rust-input ./src/flutter_ffi.rs --dart-output ./flutter/lib/generated_bridge.dart --c-output ./flutter/macos/Runner/bridge_generated.h
           cp flutter/macos/Runner/bridge_generated.h flutter/ios/Runner/bridge_generated.h
           git restore flutter/pubspec.yaml flutter/pubspec.lock
@@ -87,14 +85,6 @@ jobs:
     defaults:
       run:
         shell: bash
-    env:
-      # secrets cannot appear in if expressions on this repository.
-      IOS_DISTRIBUTION_CERTIFICATE_BASE64: ${{ secrets.IOS_DISTRIBUTION_CERTIFICATE_BASE64 }}
-      IOS_DISTRIBUTION_CERTIFICATE_PASSWORD: ${{ secrets.IOS_DISTRIBUTION_CERTIFICATE_PASSWORD }}
-      IOS_PROVISIONING_PROFILE_BASE64: ${{ secrets.IOS_PROVISIONING_PROFILE_BASE64 }}
-      APP_STORE_CONNECT_KEY_BASE64: ${{ secrets.APP_STORE_CONNECT_KEY_BASE64 }}
-      APP_STORE_CONNECT_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
-      APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
         with:
@@ -173,14 +163,37 @@ jobs:
           test -d "$app"
           test -s "$app/Runner"
           test ! -f "$app/embedded.mobileprovision"
+      - name: Record whether Apple signing is configured
+        id: apple-ready
+        env:
+          IOS_DISTRIBUTION_CERTIFICATE_BASE64: ${{ secrets.IOS_DISTRIBUTION_CERTIFICATE_BASE64 }}
+          IOS_DISTRIBUTION_CERTIFICATE_PASSWORD: ${{ secrets.IOS_DISTRIBUTION_CERTIFICATE_PASSWORD }}
+          IOS_PROVISIONING_PROFILE_BASE64: ${{ secrets.IOS_PROVISIONING_PROFILE_BASE64 }}
+          APP_STORE_CONNECT_KEY_BASE64: ${{ secrets.APP_STORE_CONNECT_KEY_BASE64 }}
+          APP_STORE_CONNECT_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
+          APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+        run: |
+          set -euo pipefail
+          if [ -n "${IOS_DISTRIBUTION_CERTIFICATE_BASE64}" ] && [ -n "${IOS_DISTRIBUTION_CERTIFICATE_PASSWORD}" ] && [ -n "${IOS_PROVISIONING_PROFILE_BASE64}" ] && [ -n "${APP_STORE_CONNECT_KEY_BASE64}" ] && [ -n "${APP_STORE_CONNECT_KEY_ID}" ] && [ -n "${APP_STORE_CONNECT_ISSUER_ID}" ]; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          fi
       - name: Apple signing and TestFlight stay skipped without Apple secrets
-        if: ${{ env.IOS_DISTRIBUTION_CERTIFICATE_BASE64 == '' || env.IOS_PROVISIONING_PROFILE_BASE64 == '' }}
+        if: ${{ steps.apple-ready.outputs.ready != 'true' }}
         run: |
           echo "iOS signing skipped: Apple secrets are absent."
           echo "TestFlight upload skipped: no App Store Connect key is configured."
           echo "The artifact remains an unsigned controller build."
       - name: Sign and upload to TestFlight when Apple secrets exist
-        if: ${{ env.IOS_DISTRIBUTION_CERTIFICATE_BASE64 != '' && env.IOS_DISTRIBUTION_CERTIFICATE_PASSWORD != '' && env.IOS_PROVISIONING_PROFILE_BASE64 != '' && env.APP_STORE_CONNECT_KEY_BASE64 != '' && env.APP_STORE_CONNECT_KEY_ID != '' && env.APP_STORE_CONNECT_ISSUER_ID != '' }}
+        if: ${{ steps.apple-ready.outputs.ready == 'true' }}
+        env:
+          IOS_DISTRIBUTION_CERTIFICATE_BASE64: ${{ secrets.IOS_DISTRIBUTION_CERTIFICATE_BASE64 }}
+          IOS_DISTRIBUTION_CERTIFICATE_PASSWORD: ${{ secrets.IOS_DISTRIBUTION_CERTIFICATE_PASSWORD }}
+          IOS_PROVISIONING_PROFILE_BASE64: ${{ secrets.IOS_PROVISIONING_PROFILE_BASE64 }}
+          APP_STORE_CONNECT_KEY_BASE64: ${{ secrets.APP_STORE_CONNECT_KEY_BASE64 }}
+          APP_STORE_CONNECT_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
+          APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
         run: |
           set -euo pipefail
           echo "Apple secrets are present, but this workflow still publishes the unsigned artifact."

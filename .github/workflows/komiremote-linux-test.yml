@@ -37,14 +37,9 @@ jobs:
           set -euo pipefail
           cargo install cargo-expand --version 1.0.95 --locked
           cargo install flutter_rust_bridge_codegen --version 1.80.1 --features uuid --locked
-          python3 - <<'PY'
-          from pathlib import Path
-          p = Path('flutter/pubspec.yaml')
-          text = p.read_text()
-          assert text.count('extended_text: 14.0.0') == 1
-          p.write_text(text.replace('extended_text: 14.0.0', 'extended_text: 13.0.0'))
-          PY
-          (cd flutter && flutter pub get)
+          sed -i -e 's/extended_text: 14.0.0/extended_text: 13.0.0/g' flutter/pubspec.yaml
+          git apply .github/patches/flutter_3.22_bridge_pubspec.lock.diff
+          (cd flutter && flutter pub get --enforce-lockfile)
           flutter_rust_bridge_codegen --rust-input ./src/flutter_ffi.rs --dart-output ./flutter/lib/generated_bridge.dart --c-output ./flutter/macos/Runner/bridge_generated.h
           git restore flutter/pubspec.yaml flutter/pubspec.lock
           test -s src/bridge_generated.rs
@@ -138,22 +133,23 @@ jobs:
         with:
           name: KomiRemote-linux-amd64-${{ github.sha }}
           path: dist
-      - name: Build x86_64 AppImage when the packaging tools are available
-        continue-on-error: true
+      - name: Build x86_64 AppImage from the pinned appimage-builder
         run: |
           set -euo pipefail
           sudo apt-get update
           sudo apt-get install -y wget binwalk
           wget -q https://github.com/AppImageCrafters/appimage-builder/releases/download/v1.1.0/appimage-builder-1.1.0-x86_64.AppImage
+          echo "4b4f99cae9291d78ba12dbdabca7c0a67c72aa61eb2e5d424089171a9485e96f  appimage-builder-1.1.0-x86_64.AppImage" | sha256sum -c -
           chmod +x appimage-builder-1.1.0-x86_64.AppImage
           cp dist/komi-remote-*.deb appimage/komi-remote.deb
           (cd appimage && ../appimage-builder-1.1.0-x86_64.AppImage --recipe AppImageBuilder-x86_64.yml)
           mkdir -p komiremote-linux-output
           cp appimage/*.AppImage komiremote-linux-output/
+          test -n "$(find komiremote-linux-output -name '*.AppImage' -print -quit)"
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
         if: success()
         with:
           name: KomiRemote-linux-appimage-${{ github.sha }}
           path: komiremote-linux-output/
           retention-days: 7
-          if-no-files-found: warn
+          if-no-files-found: error
