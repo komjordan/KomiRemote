@@ -80,7 +80,10 @@ jobs:
   ios:
     name: iphoneos-arm64-unsigned
     needs: bridge
-    runs-on: macos-14
+    # macos-14-arm64 is no longer offered ("not supported"). Same Apple Silicon
+    # image as the Komi macOS arm64 job. NASM 2.16.03, vcpkg arm64-ios and
+    # Flutter 3.24.5 are unchanged.
+    runs-on: macos-15
     timeout-minutes: 360
     defaults:
       run:

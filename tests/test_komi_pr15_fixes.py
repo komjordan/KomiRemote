@@ -62,6 +62,23 @@ class SciterPillCfg(unittest.TestCase):
         self.assertNotIn('feature = "flutter"', close)
 
 
+class IosRunner(unittest.TestCase):
+    def test_ios_job_uses_macos_15_and_keeps_its_toolchain(self):
+        workflow = text(".github/workflows/komiremote-ios-test.yml")
+        macos = text(".github/workflows/komiremote-macos-test.yml")
+        self.assertNotIn("runs-on: macos-14", workflow)
+        self.assertIn("runs-on: macos-15\n", workflow)
+        self.assertIn("macos-14-arm64 is no longer offered", workflow)
+        self.assertIn("os: macos-15,", macos)
+        self.assertIn('FLUTTER_VERSION: "3.24.5"', workflow)
+        self.assertIn("flutter-version: ${{ env.FLUTTER_VERSION }}", workflow)
+        self.assertIn("nasm-2.16.03-macosx.zip", workflow)
+        self.assertIn("nasm-2.16.03/nasm", workflow)
+        self.assertIn("--triplet arm64-ios", workflow)
+        self.assertIn('VCPKG_COMMIT_ID: 9e593bb18ea69cc5095e012465dcd675a822ed0d', workflow)
+        self.assertIn('VCPKG_COMMIT_ID: 9e593bb18ea69cc5095e012465dcd675a822ed0d', macos)
+
+
 class LinuxPackageNames(unittest.TestCase):
     def test_flutter_build_looks_for_the_deb_build_py_writes(self):
         build = text("build.py")
