@@ -47,6 +47,19 @@ class LinuxAndroidIdentity(unittest.TestCase):
         self.assertIn("if (isAndroid && !bind.isOutgoingOnly())", home)
         self.assertIn("ServerPage()", home)
 
+    def test_komi_workflows_do_not_put_secrets_in_if(self):
+        workflows = sorted((ROOT / ".github/workflows").glob("komiremote-*.yml"))
+        self.assertGreaterEqual(len(workflows), 5)
+        for path in workflows:
+            for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+                stripped = line.strip()
+                if stripped.startswith("if:") or stripped.startswith("- if:"):
+                    self.assertNotIn(
+                        "secrets.",
+                        stripped,
+                        f"{path.name}:{number} uses secrets in if; GitHub rejects that expression",
+                    )
+
     def test_defaults_include_linux_and_android(self):
         common = text("src/common.rs")
         self.assertIn('target_os = "linux"', common)
