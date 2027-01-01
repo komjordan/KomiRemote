@@ -6,10 +6,12 @@
   `/home/hermes/projects/komiremote-ci-review.md` lu avant modifications.
   Sources workflow/helpers/packer/FFI/CMake et routes INF relues ; sources publiques
   NASM/vcpkg et WindowInjection consultées au SHA exact (pas de `latest`).
-- **B1 maintenu** : quatre SHA256 approuvés exigés avant téléchargement/extraction.
-  Engine/USB sans digest officiel dans l'instantané de revue : décision humaine
-  documentée indispensable. Les digests officiels printer/adapter ne sont pas une
-  approbation indépendante. Aucun input par défaut, checksum inventé ou dérogation.
+- **B1 maintenu, deux entrées** : `engine_sha256` et `usbmmidd_sha256` exigés
+  avant téléchargement/extraction. Engine/USB sans digest officiel dans
+  l'instantané de revue : décision humaine documentée indispensable. Les digests
+  officiels printer/adapter, comparés en octobre 2026, ne sont pas une
+  approbation indépendante et ne sont plus utilisés : plus d'input, plus de
+  téléchargement, plus de payload. Aucun input par défaut, checksum inventé ou dérogation.
 - **B2 corrigé dans la recette, non exécuté sous Windows** : NASM 3.01 provisionné
   explicitement, SHA512 issu de vcpkg épinglé, extraction après vérification,
   version contrôlée par chemin absolu, export `GITHUB_PATH`, vérification `samefile`

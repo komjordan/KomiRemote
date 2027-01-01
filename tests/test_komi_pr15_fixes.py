@@ -123,6 +123,30 @@ class LinuxPackageNames(unittest.TestCase):
             self.assertNotIn("usr/share/rustdesk", recipe)
 
 
+class WindowsFingerprintDocs(unittest.TestCase):
+    def test_windows_ci_docs_require_two_fingerprints(self):
+        ci = text("docs/komiremote/CI-WINDOWS-TEST.md")
+        build = text("docs/komiremote/BUILD.md")
+        validation = text("docs/komiremote/VALIDATION.md")
+        self.assertIn("## Contrat actuel des empreintes", ci)
+        self.assertIn("`engine_sha256` et `usbmmidd_sha256`", ci)
+        self.assertIn("`printer_sha256`", ci)
+        self.assertIn("`adapter_sha256` ne sont plus des inputs", ci)
+        self.assertIn("deux archives (engine et USB)", ci)
+        self.assertIn("deux digests approuvés requis (engine et USB)", ci)
+        self.assertIn("portait encore sur quatre archives", ci)
+        self.assertIn("quatre motifs de versions", ci)
+        self.assertNotIn("SHA256 approuvés des **quatre** archives", ci)
+        self.assertNotIn("quatre digests approuvés requis et provenance", ci)
+        self.assertIn("`engine_sha256`, `usbmmidd_sha256`", build)
+        self.assertIn("printer et adapter ne sont", build)
+        self.assertNotIn("quatre empreintes approuvées", build)
+        self.assertIn("**B1 maintenu, deux entrées**", validation)
+        self.assertIn("ne sont plus utilisés", validation)
+        self.assertNotIn("quatre SHA256 approuvés exigés", validation)
+        self.assertIn("quatre ICO intégrés", validation)
+
+
 class WindowsInstallerRequired(unittest.TestCase):
     def test_unsigned_job_fails_when_the_portable_installer_is_missing(self):
         workflow = text(".github/workflows/komiremote-windows-test.yml")

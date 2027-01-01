@@ -14,8 +14,9 @@ Les références exactes sont les fichiers upstream conservés :
 `vcpkg.json`, `res/msi/README.md`. Aucun workflow upstream modifié ou lancé.
 Un essai **manuel uniquement**, sans release ni secrets, est maintenant préparé dans
 `.github/workflows/komiremote-windows-test.yml` : voir
-[CI-WINDOWS-TEST.md](CI-WINDOWS-TEST.md) pour les quatre empreintes approuvées
-obligatoires, le bundle ZIP **non autonome**, les tests locaux et les risques des CI upstream.
+[CI-WINDOWS-TEST.md](CI-WINDOWS-TEST.md) pour les deux empreintes approuvées
+obligatoires (`engine_sha256`, `usbmmidd_sha256` ; printer et adapter ne sont
+plus utilisés), le bundle ZIP **non autonome**, les tests locaux et les risques des CI upstream.
 Il n'a pas été exécuté : aucun résultat Windows ne peut en être déduit.
 Les commandes suivantes sont une recette de préparation **non exécutée ici**,
 à utiliser dans une copie jetable sur un runner Windows explicitement autorisé.
@@ -98,12 +99,13 @@ Capturer les logs, outils réellement utilisés et empreintes du bundle.
 
 ### Packaging : restant à adapter, pas un livrable
 
-Le workflow ajoute pilotes/usbmmidd/WindowInjection.dll, contrôle les fichiers
-consommés et le manifeste CMake, renomme le runner assemblé `KomiRemote.exe`
-sans changer `librustdesk.dll`/FFI, puis ne produit qu'un ZIP **NOT-STANDALONE**.
-Il n'appelle plus `libs/portable/generate.py` : CRT/fermeture DLL de WindowInjection
-et validation Windows restent bloquants. Voir CI-WINDOWS-TEST.md pour NASM 3.01
-vérifié par SHA512 avant vcpkg, rapports PE préparés et critères VM propre.
+Le workflow ajoute usbmmidd et `WindowInjection.dll`, contrôle les fichiers
+consommés et le manifeste CMake, garde `rustdesk.exe` et `librustdesk.dll`,
+produit le ZIP **NOT-STANDALONE** du dossier, puis appelle
+`libs/portable/generate.py`. L'absence de `KomiRemote-1.5.1-install.exe` fait
+échouer le job. L'imprimante n'est pas embarquée. CRT/fermeture DLL de
+WindowInjection et validation Windows restent bloquants. Voir CI-WINDOWS-TEST.md
+pour NASM 3.01 vérifié par SHA512 avant vcpkg, rapports PE préparés et critères VM propre.
 Un renommage testé en fixture n'est pas une preuve de fonctionnement Windows.
 
 **Ne pas générer/distribuer un MSI Komi avec la recette stock.**

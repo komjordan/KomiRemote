@@ -1,5 +1,18 @@
 # Essai Windows x64 manuel — sécurité, recette et limites
 
+## Contrat actuel des empreintes
+
+Le workflow `.github/workflows/komiremote-windows-test.yml` demande exactement
+deux entrées : `engine_sha256` et `usbmmidd_sha256`. `printer_sha256` et
+`adapter_sha256` ne sont plus des inputs. Le job ne télécharge plus
+`rustdesk_printer_driver_v4-1.4` ni `printer_driver_adapter.dll`, et le bundle
+ne doit pas les contenir. Le crate `remote_printer` reste, parce que le code
+Windows l'appelle encore.
+
+L'autorisation du 18 octobre 2026, ci-dessous, portait encore sur quatre archives.
+Elle est conservée comme historique. Printer et adapter y ont été comparés aux
+digests éditeur ; ils ne sont plus utilisés par le workflow.
+
 ## Autorisation bootstrap et baseline du 18 octobre 2026
 
 L'utilisateur autorise explicitement le téléchargement des quatre assets officiels,
@@ -11,10 +24,12 @@ Cette décision remplace le prérequis historique B1 d'« approbation indépenda
 ci-dessous : il s'agit d'une **baseline de provenance autorisée, pas d'un audit
 indépendant**, d'une signature ou d'une validation de sûreté.
 
-Voir [NATIVE-ASSET-BASELINE.json](NATIVE-ASSET-BASELINE.json) pour les quatre SHA256,
-IDs API, URLs officielles, dates UTC et tailles réellement téléchargées. Les deux
+Voir [NATIVE-ASSET-BASELINE.json](NATIVE-ASSET-BASELINE.json) pour la baseline
+historique : quatre SHA256 (engine, USB, printer, adapter), IDs API, URLs
+officielles, dates UTC et tailles réellement téléchargées. Les deux
 digests éditeur disponibles (printer/adapter) ont été comparés aux octets avec
-succès ; engine/USB restent explicitement sans digest éditeur. Aucun binaire de
+succès ; engine/USB restent explicitement sans digest éditeur. Printer et
+adapter ne sont plus des entrées du workflow et ne sont plus embarqués. Aucun binaire de
 ces archives n'a été exécuté. Après vérification SHA, extraction en scratch et
 contrôle de présence des routes INF/catalogue/sources USB/imprimante effectués ;
 USB a aussi été contrôlé après retrait des helpers/Win32. Un bug réel du helper
@@ -86,7 +101,9 @@ architectures, les signatures et leurs caches partagés.
 - Pas de commit, push, release, signature, MSI, installateur exécuté, lancement du
   client compilé, service lancé/installé, accès VPS/Proxmox ou secrets locaux.
   `git restore` et la modification temporaire du manifeste Dart ont lieu uniquement
-  dans les checkouts jetables du runner. Aucun packer ni patch du manifest DPI.
+  dans les checkouts jetables du runner. Le packer portable produit
+  `KomiRemote-1.5.1-install.exe` ; cet installeur n'est pas exécuté. Pas de
+  patch du manifest DPI.
 - Les compilateurs, scripts de build des dépendances et actions exécutent du code :
   ceci n'est pas un sandbox hostile. Utiliser uniquement les runners GitHub hébergés
   nommés, jamais un runner de production/self-hosted avec identifiants.
@@ -103,17 +120,20 @@ architectures, les signatures et leurs caches partagés.
 1. Revoir le diff/commit exact et les workflows upstream conservés (risques ci-dessous).
    Rien dans cette tranche n'autorise un push, merge, modification de paramètres
    GitHub ou un lancement effectif. Ne pas utiliser un push de tag pour tester.
-2. Obtenir par revue indépendante les SHA256 approuvés des **quatre** archives
-   listées ci-dessous. Les valeurs ne sont pas préremplies ni inventées. Un digest
-   calculé sur un téléchargement du même run ou sur `sha256sums` du même tag mutable
-   ne constitue pas une approbation indépendante. Conserver l'origine et la revue
-   des digests hors de la simple saisie Actions.
-   **Blocage B1 maintenu** : selon la revue, engine (asset `210168939`) et USB
-   (`180784412`) ont un digest API `null`. Printer (`276730335`) et adapter
-   (`328545268`) ont des digests officiels, pas une approbation indépendante.
-   Aucun des quatre inputs n'est prérempli. Une décision humaine documentée sur
-   les quatre assets et une méthode acceptable pour les deux absents restent requises.
-   Le préflight 64-hex ne prouve jamais cette décision.
+2. Obtenir par revue indépendante les SHA256 approuvés des **deux** archives
+   encore demandées : engine et USB, listées ci-dessous. Les valeurs ne sont pas
+   préremplies ni inventées. Un digest calculé sur un téléchargement du même run
+   ou sur `sha256sums` du même tag mutable ne constitue pas une approbation
+   indépendante. Conserver l'origine et la revue des digests hors de la simple
+   saisie Actions.
+   **Blocage B1, réduit à deux entrées** : selon la revue d'octobre 2026, engine
+   (asset `210168939`) et USB (`180784412`) ont un digest API `null`. Printer
+   (`276730335`) et adapter (`328545268`) avaient des digests officiels, comparés
+   alors, pas une approbation indépendante. Ils ne sont plus utilisés : plus
+   d'input `printer_sha256` ni `adapter_sha256`, plus de téléchargement, plus de
+   payload. Aucun des deux inputs n'est prérempli. Une décision humaine
+   documentée sur engine et USB reste requise. Le préflight 64-hex ne prouve
+   jamais cette décision.
 3. Après autorisation et mise à disposition du workflow sur la branche par défaut
    (condition GitHub pour la disponibilité de `workflow_dispatch`), choisir
    explicitement une ref revue. Contrôler son SHA dans le run. Ne pas lancer
@@ -208,7 +228,8 @@ confiance à auditer. Aucun client ou installateur du payload n'est exécuté.
    d'architecture/ABI compatible ou de chargement des DLL dynamiques.
 9. L'upload contient `KomiRemote-bundle-x64-unsigned-NOT-STANDALONE.zip`, rapports PE,
    `LICENCE`, inventaire Python/outils/vcpkg, `nasm.json`, commit/gitlink/image/run,
-   URLs/SHA256 vérifiés des quatre archives, `sha256.json` des autres fichiers.
+   URLs/SHA256 vérifiés des deux archives (engine et USB), `sha256.json` des autres fichiers.
+   Printer et adapter ne font plus partie de cet inventaire.
 
 ### Blocage CRT / critères avant tout portable autonome
 
@@ -224,21 +245,26 @@ propre sans environnement VS et coexistence avec RustDesk. Le bundle n'inclut pa
 les CRT tierces par supposition ; il peut nécessiter un redistribuable externe.
 Un simple build réussi ne lève aucun de ces critères.
 
-**Aucun auto-extractible autonome, MSI, signature ni exécution du client.** Le flag
-upstream `--portable --skip-portable-pack` prépare le runner sans appeler le packer.
+**Aucun MSI ni exécution du client.** `build.py` est appelé avec
+`--skip-portable-pack` : il prépare le runner sans packer. Une étape suivante
+appelle `generate.py`. Le job échoue si `KomiRemote-1.5.1-install.exe` manque.
+Le ZIP du dossier ne contient pas ce wrapper.
 `Runner.res` n'est plus copié : cette copie ne prouvait pas les ressources du wrapper.
 
 ## Reproductibilité : amélioration, pas garantie binaire
 
 - Pins upstream conservés, actions SHA, aucun cache partagé, `Cargo.lock` et
-  lock Dart contrôlés, quatre digests approuvés requis et provenance enregistrée.
+  lock Dart contrôlés, deux digests approuvés requis (engine et USB) et provenance enregistrée.
+  Printer et adapter ne sont plus exigés.
 - Images GitHub, paquets APT/SDK/MSVC/CMake et téléchargements transitifs
   vcpkg ne sont pas tous immuables. La bootstrap vcpkg et les actions requièrent le
   réseau ; l'approvisionnement de leurs outils n'est pas une chaîne hermétique.
 - La génération bridge change temporairement la résolution Dart (upstream) ; le
   lock généré n'est pas réutilisé par Windows. Un conflit réel Rust/MSRV/codegen
   ou lock Dart est un **échec à diagnostiquer**, pas une permission de mettre à jour.
-- Le packer/brotli ne sont plus utilisés. Le setup Python et les distributions
+- Le packer portable est exigé : l'absence de `KomiRemote-1.5.1-install.exe`
+  fait échouer le job. Le ZIP reste le dossier non autonome, sans le wrapper.
+  Le setup Python et les distributions
   Flutter/LLVM héritent de leurs téléchargements. NASM possède un SHA512 épinglé,
   ce qui vérifie l'identité des octets, pas un audit de l'outil.
 - Le build génère des dates/ressources ; l'ordre des fichiers, les timestamps du ZIP
