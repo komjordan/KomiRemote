@@ -338,5 +338,77 @@ class WindowsSciterUnzip(unittest.TestCase):
                 self.assertLess(step_lines[0], invocations[0], f"{path.name}:{name}")
 
 
+class FlatpakMetainfoUrls(unittest.TestCase):
+    def test_metainfo_uses_komi_urls_and_drops_rustdesk_links(self):
+        import xml.dom.minidom as m
+
+        meta_path = ROOT / "flatpak/fr.komjordan.komiremote.metainfo.xml"
+        meta = text("flatpak/fr.komjordan.komiremote.metainfo.xml")
+        m.parse(str(meta_path))
+        self.assertIn('url="https://komjordan.fr/komi.html"', text("res/PKGBUILD"))
+        self.assertIn('<url type="homepage">https://komjordan.fr/komi.html</url>', meta)
+        self.assertIn(
+            '<url type="bugtracker">https://github.com/komjordan/KomiRemote/issues</url>',
+            meta,
+        )
+        self.assertIn(
+            '<url type="vcs-browser">https://github.com/komjordan/KomiRemote</url>',
+            meta,
+        )
+        for kind in ("donation", "faq", "help", "translate", "contribute", "contact"):
+            self.assertNotIn(f'type="{kind}"', meta)
+        for leftover in (
+            "https://rustdesk.com",
+            "github.com/rustdesk/rustdesk",
+            "https://ko-fi.com/rustdesk",
+        ):
+            self.assertNotIn(leftover, meta)
+        # No Komi page in the repo replaces faq, help, donation, translate,
+        # contribute or contact. privacy.html and the update manifest stay out.
+        self.assertNotIn("privacy.html", meta)
+        self.assertNotIn("komi-version.json", meta)
+
+    def test_packaged_desktop_and_icons_stay_komi_beside_rustdesk(self):
+        desktop = text("res/komiremote.desktop")
+        self.assertIn("Name=Komi Remote", desktop)
+        self.assertIn("Exec=komiremote %u", desktop)
+        self.assertIn("Icon=komiremote", desktop)
+        self.assertNotIn("rustdesk", desktop)
+        link = text("res/komiremote-link.desktop")
+        self.assertIn("Name=Komi Remote", link)
+        self.assertIn("Exec=komiremote %u", link)
+        self.assertIn("Icon=komiremote", link)
+        self.assertIn("x-scheme-handler/komiremote", link)
+        self.assertIn("x-scheme-handler/rustdesk", link)
+        self.assertNotIn("Exec=rustdesk", link)
+        self.assertNotIn("TryExec=rustdesk", link)
+        manifest = text("flatpak/rustdesk.json")
+        self.assertIn('"rename-desktop-file": "komiremote.desktop"', manifest)
+        self.assertIn('"rename-icon": "komiremote"', manifest)
+        self.assertNotIn("rustdesk.desktop", manifest)
+        self.assertNotIn("com.rustdesk.RustDesk", manifest)
+        for arch in ("x86_64", "aarch64"):
+            recipe = text(f"appimage/AppImageBuilder-{arch}.yml")
+            self.assertIn("name: Komi Remote", recipe)
+            self.assertIn("icon: komiremote", recipe)
+            self.assertIn("apps/komiremote.png", recipe)
+            self.assertIn("apps/komiremote.svg", recipe)
+            self.assertNotIn("apps/rustdesk.png", recipe)
+            self.assertNotIn("rustdesk.desktop", recipe)
+        for rel in (
+            "res/PKGBUILD",
+            "res/rpm.spec",
+            "res/rpm-suse.spec",
+            "res/rpm-flutter.spec",
+            "res/rpm-flutter-suse.spec",
+            "res/pacman_install",
+            "build.py",
+        ):
+            body = text(rel)
+            self.assertIn("komiremote.desktop", body, rel)
+            self.assertNotIn("rustdesk.desktop", body, rel)
+            self.assertNotIn("rustdesk.service", body, rel)
+
+
 if __name__ == "__main__":
     unittest.main()
