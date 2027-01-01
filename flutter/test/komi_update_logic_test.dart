@@ -25,15 +25,15 @@ void main() {
   });
 
   test('only a newer valid manifest is announced', () {
-    expect(komiNewerUpdate(manifest()), isNull);
-    expect(komiNewerUpdate(manifest(build: 69)), isNull);
-    final info = komiNewerUpdate(manifest(build: 71));
+    expect(komiNewerUpdate(manifest(build: kKomiCurrentBuild)), isNull);
+    expect(komiNewerUpdate(manifest(build: kKomiCurrentBuild - 1)), isNull);
+    final info = komiNewerUpdate(manifest(build: kKomiCurrentBuild + 1));
     expect(info, isNotNull);
     expect(info!.version, '1.5.1');
     expect(info.url.toString(), 'https://komjordan.fr/komi.html');
     expect(komiNewerUpdate(manifest(version: '1.6.0', build: 1))!.version, '1.6.0');
-    expect(komiNewerUpdate(manifest(build: 71, url: 'https://evil.example/x.exe')), isNull);
-    expect(komiNewerUpdate(manifest(build: 71, url: 'http://komjordan.fr/komi.html')), isNull);
+    expect(komiNewerUpdate(manifest(build: kKomiCurrentBuild + 1, url: 'https://evil.example/x.exe')), isNull);
+    expect(komiNewerUpdate(manifest(build: kKomiCurrentBuild + 1, url: 'http://komjordan.fr/komi.html')), isNull);
     expect(komiNewerUpdate('not json'), isNull);
     expect(komiNewerUpdate('[]'), isNull);
     expect(komiNewerUpdate('{"version":"1.6.0","build":"1","url":"https://komjordan.fr/"}'), isNull);
