@@ -241,6 +241,28 @@ jobs:
         with:
           version: ${{ env.LLVM_VERSION }}
 
+      - name: Ensure unzip is on PATH for flutter-action
+        shell: bash
+        run: |
+          set -euo pipefail
+          git_unzip="/c/Program Files/Git/usr/bin"
+          if ! command -v unzip >/dev/null 2>&1 && [ -x "$git_unzip/unzip.exe" ]; then
+            echo "$git_unzip" >> "$GITHUB_PATH"
+            export PATH="$git_unzip:$PATH"
+          fi
+          if ! command -v unzip >/dev/null 2>&1; then
+            if command -v choco >/dev/null 2>&1; then
+              choco install unzip -y --no-progress
+              echo "/c/ProgramData/chocolatey/bin" >> "$GITHUB_PATH"
+              export PATH="/c/ProgramData/chocolatey/bin:$PATH"
+            else
+              echo "unzip is required by flutter-action and is not available" >&2
+              exit 1
+            fi
+          fi
+          command -v unzip
+          unzip -v | head -n 1
+
       - name: Install flutter
         id: flutter
         # arm64 builds with FLUTTER_WINDOWS_ARM_VERSION (>=3.44); x64 stays on FLUTTER_VERSION.
