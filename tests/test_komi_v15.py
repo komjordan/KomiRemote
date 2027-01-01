@@ -53,12 +53,16 @@ class KomiV15About(unittest.TestCase):
     def test_source_and_legal_links_use_published_tag(self):
         urls = about_urls()
         self.assertEqual(urls["kKomiWindowsSourceUrl"], f"https://github.com/komjordan/KomiRemote/tree/{TAG}")
-        self.assertEqual(urls["kKomiMacSourceUrl"], "https://github.com/komjordan/KomiRemote/tree/komiremote-macos")
+        self.assertEqual(urls["kKomiMacSourceUrl"], f"https://github.com/komjordan/KomiRemote/tree/{TAG}")
         settings = read("flutter/lib/desktop/pages/desktop_setting_page.dart")
         self.assertIn("Platform.isMacOS ? kKomiMacSourceUrl : kKomiWindowsSourceUrl", settings)
+        self.assertNotIn("tree/komiremote-macos", settings)
         workflow = read(".github/workflows/komiremote-macos-test.yml")
         self.assertIn("assert t.count(old) == 1", workflow)
         self.assertIn("os.environ['GITHUB_SHA']", workflow)
+        self.assertIn("const String kKomiMacSourceUrl =", workflow)
+        self.assertIn(f"tree/{TAG}", workflow)
+        self.assertNotIn("tree/komiremote-macos", workflow)
         self.assertEqual(
             urls["kKomiLegalNoticesUrl"],
             f"https://github.com/komjordan/KomiRemote/blob/{TAG}/docs/komiremote/LEGAL-NOTICES-KOMIREMOTE.md",

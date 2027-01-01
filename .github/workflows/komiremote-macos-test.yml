@@ -198,10 +198,20 @@ jobs:
           import os
           from pathlib import Path
           p = Path('flutter/lib/desktop/pages/desktop_setting_page.dart')
-          old = "'https://github.com/komjordan/KomiRemote/tree/komiremote-macos'"
+          # Anchor on the mac constant: the Windows URL is the same branch, so a
+          # bare URL would match twice and the step would fail.
+          old = (
+              "const String kKomiMacSourceUrl =\n"
+              "    'https://github.com/komjordan/KomiRemote/tree/work/sync-upstream-1.5.5';"
+          )
           t = p.read_text()
           assert t.count(old) == 1, 'mac source URL marker missing'
-          p.write_text(t.replace(old, f"'https://github.com/komjordan/KomiRemote/tree/{os.environ['GITHUB_SHA']}'"))
+          sha = os.environ['GITHUB_SHA']
+          new = (
+              "const String kKomiMacSourceUrl =\n"
+              f"    'https://github.com/komjordan/KomiRemote/tree/{sha}';"
+          )
+          p.write_text(t.replace(old, new))
           PY
       - name: Prepare pinned vcpkg and native dependencies
         run: |

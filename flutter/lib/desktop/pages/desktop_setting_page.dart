@@ -2756,7 +2756,7 @@ const String kKomiWindowsSourceUrl =
     'https://github.com/komjordan/KomiRemote/tree/work/sync-upstream-1.5.5';
 // macOS build: the CI workflow replaces the ref with the exact commit it builds.
 const String kKomiMacSourceUrl =
-    'https://github.com/komjordan/KomiRemote/tree/komiremote-macos';
+    'https://github.com/komjordan/KomiRemote/tree/work/sync-upstream-1.5.5';
 String get kKomiSourceUrl =>
     Platform.isMacOS ? kKomiMacSourceUrl : kKomiWindowsSourceUrl;
 const String kKomiLegalNoticesUrl =
