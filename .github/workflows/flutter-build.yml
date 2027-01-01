@@ -57,8 +57,11 @@ jobs:
   generate-sbom:
     runs-on: ubuntu-latest
 
+    # contents: read is enough to generate the SBOM. Publishing a GitHub
+    # release would require contents: write, which this fork does not grant
+    # to Full Flutter CI or the nightly caller.
     permissions:
-      contents: write
+      contents: read
 
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
@@ -73,14 +76,13 @@ jobs:
           syft dir:. \
             -o cyclonedx-json=rustdesk.sbom.json
 
-      - name: Publish Release
-        uses: softprops/action-gh-release@de2c0eb89ae2a093876385947365aca7b0e5f844 # v1
+      - name: Upload SBOM artifact
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         if: env.UPLOAD_ARTIFACT == 'true'
         with:
-          prerelease: true
-          tag_name: ${{ env.TAG_NAME }}
-          files: |
-            rustdesk.sbom.json
+          name: rustdesk-sbom
+          path: rustdesk.sbom.json
+          if-no-files-found: error
 
   generate-bridge:
     uses: ./.github/workflows/bridge.yml

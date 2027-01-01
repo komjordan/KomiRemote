@@ -17,6 +17,12 @@ on:
       - "appimage/**"
       - "flatpak/**"
 
+# generate-sbom in the reusable workflow only publishes when upload-artifact
+# is true. This caller keeps contents: read; the called job must not request
+# contents: write or GitHub refuses to start the workflow.
+permissions:
+  contents: read
+
 jobs:
   run-ci:
     uses: ./.github/workflows/flutter-build.yml
