@@ -233,5 +233,110 @@ class LinuxInstallPaths(unittest.TestCase):
         self.assertIn("/tmp/deb/usr/share/komiremote/$f", workflow)
 
 
+def split_jobs(source):
+    jobs = {}
+    current = None
+    buf = []
+    in_jobs = False
+    for line in source.splitlines(True):
+        if not in_jobs:
+            if line.startswith("jobs:"):
+                in_jobs = True
+            continue
+        if line.strip() == "":
+            if current:
+                buf.append(line)
+            continue
+        if not line.startswith(" ") and not line.startswith("#"):
+            break
+        if re.match(r"^  [A-Za-z0-9_.-]+:\s*$", line):
+            if current:
+                jobs[current] = "".join(buf)
+            current = line.strip()[:-1]
+            buf = [line]
+        elif current:
+            buf.append(line)
+    if current:
+        jobs[current] = "".join(buf)
+    return jobs
+
+
+def is_windows_job(body):
+    for line in body.splitlines():
+        if line.strip().startswith("#"):
+            continue
+        if re.search(r"runs-on:.*windows", line):
+            return True
+        if re.search(r"\bos:\s*windows-", line):
+            return True
+    return False
+
+
+def step_block(job, name):
+    marker = f"- name: {name}\n"
+    idx = job.index(marker)
+    rest = job[idx:]
+    nxt = rest.find("\n      - name:", len(marker))
+    block = rest if nxt < 0 else rest[:nxt]
+    return block.strip() + "\n"
+
+
+# A command word, not a mention inside echo/choco/apt package lists on the same line
+# unless unzip or 7z is what the shell actually executes.
+UNZIP_OR_7Z = re.compile(r"(?:^|[;&|`(])\s*(?:unzip|7z)(?:\.exe)?\b")
+
+
+class WindowsSciterUnzip(unittest.TestCase):
+    def test_i686_sciter_job_puts_unzip_on_path_before_the_build(self):
+        workflow = text(".github/workflows/flutter-build.yml")
+        jobs = split_jobs(workflow)
+        flutter = jobs["build-for-windows-flutter"]
+        sciter = jobs["build-for-windows-sciter"]
+        self.assertIn("i686-pc-windows-msvc", sciter)
+        self.assertIn("os: windows-2022", sciter)
+        name = "Ensure unzip is on PATH for flutter-action"
+        self.assertEqual(step_block(flutter, name), step_block(sciter, name))
+        block = step_block(sciter, name)
+        self.assertIn('git_unzip="/c/Program Files/Git/usr/bin"', block)
+        self.assertIn("choco install unzip -y --no-progress", block)
+        self.assertIn('echo "/c/ProgramData/chocolatey/bin" >> "$GITHUB_PATH"', block)
+        self.assertIn("exit 1", block)
+        self.assertNotIn("|| true", block)
+        build_at = sciter.index("- name: Build rustdesk")
+        self.assertLess(sciter.index(f"- name: {name}"), build_at)
+        self.assertLess(build_at, sciter.index("unzip usbmmidd_v2.zip"))
+        build = sciter[build_at:]
+        build = build.split("\n      - name:", 1)[0]
+        self.assertIn("unzip usbmmidd_v2.zip", build)
+        self.assertNotIn("|| true", build.split("unzip usbmmidd_v2.zip", 1)[0])
+        unzip_line = next(line for line in build.splitlines() if "unzip usbmmidd_v2.zip" in line)
+        self.assertNotIn("||", unzip_line)
+
+    def test_windows_jobs_that_call_unzip_or_7z_install_it_first(self):
+        for path in sorted((ROOT / ".github/workflows").glob("*.yml")):
+            source = text(path.relative_to(ROOT))
+            for name, body in split_jobs(source).items():
+                if not is_windows_job(body):
+                    continue
+                invocations = []
+                for lineno, line in enumerate(body.splitlines(), 1):
+                    stripped = line.strip()
+                    if stripped.startswith("#"):
+                        continue
+                    if "|| true" in line and re.search(r"\b(unzip|7z)(?:\.exe)?\b", line):
+                        self.fail(f"{path.name}:{name}:{lineno} masks unzip/7z: {stripped}")
+                    if UNZIP_OR_7Z.search(line):
+                        invocations.append(lineno)
+                if not invocations:
+                    continue
+                step_lines = [
+                    lineno
+                    for lineno, line in enumerate(body.splitlines(), 1)
+                    if "Ensure unzip is on PATH for flutter-action" in line
+                ]
+                self.assertTrue(step_lines, f"{path.name}:{name} calls unzip or 7z")
+                self.assertLess(step_lines[0], invocations[0], f"{path.name}:{name}")
+
+
 if __name__ == "__main__":
     unittest.main()
