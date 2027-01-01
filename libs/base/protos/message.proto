@@ -1065,12 +1065,11 @@ message Message {
     TerminalAction terminal_action = 31;
     TerminalResponse terminal_response = 32;
     PortForwardChannel port_forward_channel = 33;
-    // KomiRemote v22. Additive. Not Message.video_frame: that field is the
-    // existing screen / view-camera stream.
-    KomiVideoCall komi_video_call = 34;
-    KomiCallCameraFrame komi_call_camera_frame = 35;
     // Auto Login: the peer types the password only if it is at its logon or lock screen.
-    // Field 36: 34 and 35 stay reserved for the Komi video-call messages.
-    OSLogin os_login = 36;
+    OSLogin os_login = 34;
+    // KomiRemote fork fields. Numbers 1000-1999 are reserved for KomiRemote.
+    // Not Message.video_frame: that field is the existing screen / view-camera stream.
+    KomiVideoCall komi_video_call = 1000;
+    KomiCallCameraFrame komi_call_camera_frame = 1001;
   }
 }
