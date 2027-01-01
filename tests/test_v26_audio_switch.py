@@ -163,7 +163,7 @@ fn block_on<F:std::future::Future>(f:F)->F::Output {
         self.run_rust(source)
 
     def run_rust(self, source):
-        scratch = Path(os.environ.get('TMPDIR', '/home/hermes/.hermes/cache/scratch'))
+        scratch = Path(os.environ.get('TMPDIR') or tempfile.gettempdir())
         with tempfile.TemporaryDirectory(prefix='v26-host-audio-', dir=scratch) as tmp:
             path = Path(tmp) / 'audio.rs'
             binary = Path(tmp) / 'audio-test'
@@ -305,7 +305,7 @@ fn block_on<F:std::future::Future>(f:F)->F::Output {
  let mut show_camera=Remote::new();BUSY.store(false,Ordering::SeqCst);block_on(show_camera.komi_sync_video_audio());assert_eq!(show_camera.starts,0);
 }
 '''.replace('    METHODS', methods).replace('    ADAPTERS', adapters).replace('CANCEL_METHOD', method(CLIENT, 'komi_voice_cancel'))
-        scratch = Path(os.environ.get('TMPDIR', '/home/hermes/.hermes/cache/scratch'))
+        scratch = Path(os.environ.get('TMPDIR') or tempfile.gettempdir())
         with tempfile.TemporaryDirectory(prefix='v26-audio-', dir=scratch) as tmp:
             source = Path(tmp) / 'audio.rs'
             binary = Path(tmp) / 'audio-test'

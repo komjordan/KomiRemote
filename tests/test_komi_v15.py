@@ -4,7 +4,7 @@ import re
 import unittest
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
-TAG = "v1.5.1-komi.71"
+TAG = "work/sync-upstream-1.5.5"
 
 
 def read(rel):

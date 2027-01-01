@@ -41,6 +41,7 @@ class LinuxAndroidIdentity(unittest.TestCase):
         manifest = text("flutter/android/app/src/main/AndroidManifest.xml")
         self.assertIn('android:label="Komi Remote"', manifest)
         self.assertIn('android:scheme="komiremote"', manifest)
+        self.assertNotIn('android:scheme="rustdesk"', manifest)
         self.assertIn("FOREGROUND_SERVICE_MEDIA_PROJECTION", manifest)
         self.assertIn("BIND_ACCESSIBILITY_SERVICE", manifest)
         home = text("flutter/lib/mobile/pages/home_page.dart")

@@ -2753,14 +2753,14 @@ class _AboutState extends State<_About> {
 const String kKomiLicenceUrl =
     'https://github.com/komjordan/KomiRemote/blob/main/LICENCE';
 const String kKomiWindowsSourceUrl =
-    'https://github.com/komjordan/KomiRemote/tree/review/windows-v29-macos85-union-20261103';
+    'https://github.com/komjordan/KomiRemote/tree/work/sync-upstream-1.5.5';
 // macOS build: the CI workflow replaces the ref with the exact commit it builds.
 const String kKomiMacSourceUrl =
     'https://github.com/komjordan/KomiRemote/tree/komiremote-macos';
 String get kKomiSourceUrl =>
     Platform.isMacOS ? kKomiMacSourceUrl : kKomiWindowsSourceUrl;
 const String kKomiLegalNoticesUrl =
-    'https://github.com/komjordan/KomiRemote/blob/v1.5.1-komi.71/docs/komiremote/LEGAL-NOTICES-KOMIREMOTE.md';
+    'https://github.com/komjordan/KomiRemote/blob/work/sync-upstream-1.5.5/docs/komiremote/LEGAL-NOTICES-KOMIREMOTE.md';
 
 // Compact KomiRemote product information. Full modification, attribution and
 // no-warranty notices remain in LICENCE and LEGAL-NOTICES-KOMIREMOTE.md.
