@@ -2523,7 +2523,7 @@ pub fn rustdesk_interval(i: Interval) -> ThrottledInterval {
 /// Install public fork defaults before lazy config/path access on Windows, macOS and the iOS controller.
 /// This deliberately does not touch persisted options or the signed custom.txt verifier.
 pub(crate) fn initialize_komi_defaults() {
-    #[cfg(any(windows, target_os = "macos", target_os = "ios"))]
+    #[cfg(any(windows, target_os = "macos", target_os = "ios", target_os = "linux", target_os = "android"))]
     {
         static INIT: std::sync::Once = std::sync::Once::new();
         crate::komi_config::initialize(

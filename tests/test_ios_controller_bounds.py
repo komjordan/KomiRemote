@@ -47,7 +47,7 @@ require("fn komi_ios_directory_context" in lib, "read-only name context missing"
 require('#[cfg(target_os = "ios")]\n#[no_mangle]\npub extern "C" fn komi_ios_directory_context' in lib, "iOS context not ios-gated")
 
 common = text("src/common.rs")
-require('#[cfg(any(windows, target_os = "macos", target_os = "ios"))]' in common, "iOS defaults not initialized")
+require('#[cfg(any(windows, target_os = "macos", target_os = "ios", target_os = "linux", target_os = "android"))]' in common, "iOS defaults not initialized")
 
 voice = text("src/client/io_loop.rs")
 require("iOS does not have this server." in voice, "voice emission comment missing")
