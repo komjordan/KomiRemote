@@ -64,10 +64,10 @@ class KomiV14(unittest.TestCase):
         self.assertIn("barBackground(context)", bar)
 
     def test_build_number(self):
-        # v14 shipped as 1.5.1+69; later builds keep 1.5.1 and raise the build.
-        m = re.search(r"(?m)^version: 1\.5\.1\+(\d+)$", read("flutter/pubspec.yaml"))
+        # v14 shipped as 1.5.1+69. The product line is now 2.0.0 and the build stays above 93.
+        m = re.search(r"(?m)^version: 2\.0\.0\+(\d+)$", read("flutter/pubspec.yaml"))
         self.assertIsNotNone(m)
-        self.assertGreaterEqual(int(m.group(1)), 69)
+        self.assertGreaterEqual(int(m.group(1)), 94)
 
 
 if __name__ == "__main__":

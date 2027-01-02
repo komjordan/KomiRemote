@@ -297,14 +297,14 @@ class VerifyTests(unittest.TestCase):
         self.assertIn('RDPKG', str(caught.exception))
 
     def test_version_resource_without_rdpkg_is_recorded(self):
-        section = resource_section(16, 1, fixed_version(1, 5, 1, 93))
+        section = resource_section(16, 1, fixed_version(2, 0, 0, 94))
         pe = pe_with_resource(section)
         has_rdpkg, version = VERIFY.inspect_pe(pe)
         self.assertFalse(has_rdpkg)
-        self.assertEqual(version, '1.5.1.93')
+        self.assertEqual(version, '2.0.0.94')
         self.exe.write_bytes(pe + self.blob)
         report = VERIFY.verify(self.data_bin, self.staging, self.exe)
-        self.assertEqual(report['pe_file_version'], '1.5.1.93')
+        self.assertEqual(report['pe_file_version'], '2.0.0.94')
         self.assertFalse(report['rdpkg_resource'])
 
     def test_forbidden_staged_files_are_rejected(self):

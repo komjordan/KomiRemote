@@ -554,6 +554,7 @@ jobs:
             --output komiremote-signpath-installer
           test -s komiremote-signpath-installer/KomiRemote.exe
           test ! -e komiremote-signpath-installer/KomiRemote-1.5.1-install.exe
+          test ! -e komiremote-signpath-installer/KomiRemote-2.0.0-install.exe
       - name: Verify the SignPath portable payload
         run: |
           set -euo pipefail

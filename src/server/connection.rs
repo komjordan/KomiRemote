@@ -18,7 +18,7 @@ use crate::platform::WallPaperRemover;
 use crate::portable_service::client as portable_client;
 use crate::{
     client::{new_voice_call_response, start_audio_thread, MediaData, MediaSender},
-    display_service, ipc, privacy_mode, video_service, VERSION,
+    display_service, ipc, privacy_mode, video_service, PROTOCOL_VERSION,
 };
 #[cfg(any(target_os = "android", target_os = "ios"))]
 use crate::{common::DEVICE_NAME, flutter::connection_manager::start_channel};
@@ -2092,7 +2092,7 @@ impl Connection<'_> {
         let mut res = LoginResponse::new();
         let mut pi = PeerInfo {
             username: username.clone(),
-            version: VERSION.to_owned(),
+            version: PROTOCOL_VERSION.to_owned(),
             ..Default::default()
         };
 

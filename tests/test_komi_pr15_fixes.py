@@ -116,7 +116,7 @@ class LinuxPackageNames(unittest.TestCase):
         for arch in ("x86_64", "aarch64"):
             recipe = text(f"appimage/AppImageBuilder-{arch}.yml")
             self.assertIn("bsdtar -zxvf komi-remote.deb", recipe)
-            self.assertIn(f"file_name: komi-remote-1.5.1-{arch}.AppImage", recipe)
+            self.assertIn(f"file_name: komi-remote-2.0.0-{arch}.AppImage", recipe)
             self.assertIn("exec: usr/share/komiremote/komiremote", recipe)
             self.assertIn("$APPDIR/usr/share/komiremote/lib", recipe)
             self.assertNotIn("bsdtar -zxvf rustdesk.deb", recipe)

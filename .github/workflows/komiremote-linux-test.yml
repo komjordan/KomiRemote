@@ -90,9 +90,9 @@ jobs:
           DEB_ARCH: ${{ matrix.job.deb_arch }}
         run: |
           set -euo pipefail
-          test "$(sed -n 's/^version: *//p' flutter/pubspec.yaml)" = "1.5.1+93"
+          test "$(sed -n 's/^version: *//p' flutter/pubspec.yaml)" = "2.0.0+94"
           python3 build.py --flutter --hwcodec
-          deb="$(ls komi-remote-1.5.1-*.deb | head -n 1)"
+          deb="$(ls komi-remote-2.0.0-*.deb | head -n 1)"
           test -s "$deb"
           dpkg-deb -I "$deb" | grep -q 'Package: komi-remote'
           dpkg-deb -c "$deb" | grep -q './usr/share/applications/komiremote.desktop'

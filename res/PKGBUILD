@@ -1,5 +1,5 @@
 pkgname=komi-remote
-pkgver=1.5.5
+pkgver=2.0.0
 pkgrel=0
 epoch=
 pkgdesc="Komi Remote, modified RustDesk. Coexists with an installed RustDesk."

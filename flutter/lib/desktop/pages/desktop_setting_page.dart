@@ -2844,7 +2844,8 @@ List<Widget> _komiAboutInfo(
     line('Version modifiée de RustDesk, 2026.'),
     link('Code source', kKomiSourceUrl, kKomiSourceUrl),
     line('Date de compilation : $buildDate'),
-    line('Version : 1.5.1'),
+    line('Komi Remote 2.0'),
+    line('basé sur RustDesk 1.5.5 (AGPL-3.0)'),
     line('Empreinte numérique :'),
     Builder(builder: (context) {
       final isDark = Theme.of(context).brightness == Brightness.dark;

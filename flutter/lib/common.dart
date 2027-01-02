@@ -4195,6 +4195,9 @@ void earlyAssert() {
 }
 
 void checkUpdate() {
+  if (isKomiRemote || bind.isCustomClient()) {
+    return;
+  }
   if (!isWeb) {
     if (!bind.isCustomClient()) {
       platformFFI.registerEventHandler(

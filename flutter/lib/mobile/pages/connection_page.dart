@@ -10,6 +10,8 @@ import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:flutter_hbb/models/peer_model.dart';
 
+import 'package:flutter_hbb/desktop/komi_branding.dart' show isKomiRemote;
+
 import '../../common.dart';
 import '../../common/widgets/peer_tab_page.dart';
 import '../../common/widgets/autocomplete.dart';
@@ -128,9 +130,10 @@ class _ConnectionPageState extends State<ConnectionPage> {
   /// UI for software update.
   /// If _updateUrl] is not empty, shows a button to update the software.
   Widget _buildUpdateUI(String updateUrl) {
-    return updateUrl.isEmpty
-        ? const SizedBox(height: 0)
-        : InkWell(
+    if (isKomiRemote || bind.isCustomClient() || updateUrl.isEmpty) {
+      return const SizedBox(height: 0);
+    }
+    return InkWell(
             onTap: () async {
               final url = 'https://rustdesk.com/download';
               // https://pub.dev/packages/url_launcher#configuration

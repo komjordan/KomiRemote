@@ -18,7 +18,7 @@ AppDir:
     id: komiremote
     name: Komi Remote
     icon: komiremote
-    version: 1.5.1
+    version: 2.0.0
     exec: usr/share/komiremote/komiremote
     exec_args: $@
   apt:
@@ -111,6 +111,6 @@ AppDir:
 AppImage:
   arch: x86_64
   # app_info.name is "Komi Remote" (a space). Pin the file the CI publishes.
-  file_name: komi-remote-1.5.1-x86_64.AppImage
+  file_name: komi-remote-2.0.0-x86_64.AppImage
   update-information: guess
   comp: gzip

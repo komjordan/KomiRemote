@@ -227,6 +227,7 @@ pub fn get_version_from_url(url: &str) -> String {
 
 pub fn gen_version() {
     println!("cargo:rerun-if-changed=Cargo.toml");
+    println!("cargo:rerun-if-changed=src/komi_version.rs");
     use std::io::prelude::*;
     let mut file = File::create("./src/version.rs").unwrap();
     for line in read_lines("Cargo.toml").unwrap().flatten() {
@@ -243,6 +244,8 @@ pub fn gen_version() {
         format!("#[allow(dead_code)]\npub const BUILD_DATE: &str = \"{build_date}\";\n").as_bytes(),
     )
     .ok();
+    // Protocol and Komi constants live next to this generated file.
+    file.write_all(b"include!(\"komi_version.rs\");\n").ok();
     file.sync_all().ok();
 }
 

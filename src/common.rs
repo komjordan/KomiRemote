@@ -1067,6 +1067,10 @@ pub fn is_modifier(evt: &KeyEvent) -> bool {
 }
 
 pub fn check_software_update() {
+    if !crate::rustdesk_update_check_enabled() {
+        clear_software_update_url();
+        return;
+    }
     if is_custom_client() {
         return;
     }
@@ -1160,6 +1164,10 @@ fn clear_software_update_url() {
 }
 
 fn process_software_update_check_response(bytes: Bytes) -> ResultType<()> {
+    if !crate::rustdesk_update_check_enabled() {
+        clear_software_update_url();
+        return Ok(());
+    }
     let resp: hbb_common::VersionCheckResponse = serde_json::from_slice(&bytes)?;
     let response_url = resp.url;
     let release_id = release_id_from_update_url(&response_url)?;
@@ -1186,6 +1194,10 @@ fn process_software_update_check_response(bytes: Bytes) -> ResultType<()> {
 // Because the url is always `https://api.rustdesk.com/version/latest`.
 #[tokio::main(flavor = "current_thread")]
 pub async fn do_check_software_update() -> hbb_common::ResultType<()> {
+    if !crate::rustdesk_update_check_enabled() {
+        clear_software_update_url();
+        return Ok(());
+    }
     let (request, url) =
         hbb_common::version_check_request(hbb_common::VER_TYPE_RUSTDESK_CLIENT.to_string());
     let proxy_conf = Config::get_socks();
