@@ -11,8 +11,7 @@ import 'package:flutter_hbb/common/formatter/id_formatter.dart';
 import 'package:flutter_hbb/common/komi_menu_highlight.dart';
 import 'package:flutter_hbb/common/komi_mobile_theme.dart';
 import 'package:flutter_hbb/common/komi_shared_style.dart'
-    show komiDropdownMenuColor;
-import 'package:flutter_hbb/desktop/komi_about_palette.dart';
+    show kKomiSettingsCardDark, kKomiSettingsCardLight, komiDropdownMenuColor;
 import 'package:flutter_hbb/desktop/widgets/refresh_wrapper.dart';
 import 'package:flutter_hbb/desktop/widgets/tabbar_widget.dart';
 import 'package:flutter_hbb/main.dart';
@@ -474,7 +473,7 @@ class MyTheme {
         : (isMobile ? KomiPalette.light.bg : Colors.white),
     dialogBackgroundColor: isDesktop
         ? KomiPalette.light.panel
-        : (isMobile ? KomiAboutPalette.light.card : Colors.white),
+        : (isMobile ? kKomiSettingsCardLight : Colors.white),
     appBarTheme: isMobile
         ? komiMobileAppBarTheme(Brightness.light)
         : const AppBarTheme(
@@ -523,7 +522,7 @@ class MyTheme {
             labelLarge: TextStyle(fontSize: 16.0, color: MyTheme.accent80)),
     cardColor: isDesktop
         ? KomiPalette.light.card
-        : (isMobile ? KomiAboutPalette.light.card : grayBg),
+        : (isMobile ? kKomiSettingsCardLight : grayBg),
     cardTheme: isMobile ? komiMobileCardTheme(Brightness.light) : null,
     hintColor: Color(0xFFAAAAAA),
     visualDensity: VisualDensity.adaptivePlatformDensity,
@@ -631,7 +630,7 @@ class MyTheme {
         : (isMobile ? KomiPalette.dark.bg : const Color(0xFF18191E)),
     dialogBackgroundColor: isDesktop
         ? KomiPalette.dark.panel
-        : (isMobile ? KomiAboutPalette.dark.card : const Color(0xFF18191E)),
+        : (isMobile ? kKomiSettingsCardDark : const Color(0xFF18191E)),
     appBarTheme: isMobile
         ? komiMobileAppBarTheme(Brightness.dark)
         : const AppBarTheme(
@@ -687,7 +686,7 @@ class MyTheme {
           ),
     cardColor: isDesktop
         ? KomiPalette.dark.card
-        : (isMobile ? KomiAboutPalette.dark.card : const Color(0xFF24252B)),
+        : (isMobile ? kKomiSettingsCardDark : const Color(0xFF24252B)),
     cardTheme: isMobile ? komiMobileCardTheme(Brightness.dark) : null,
     visualDensity: VisualDensity.adaptivePlatformDensity,
     iconTheme: isMobile ? komiMobileIconTheme(Brightness.dark) : null,

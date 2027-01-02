@@ -8,7 +8,7 @@ import 'package:get/get.dart';
 import 'package:toggle_switch/toggle_switch.dart';
 
 import '../../common.dart';
-import '../../common/komi_menu_highlight.dart';
+import '../../common/komi_shared_style.dart';
 import '../../common/widgets/dialog.dart';
 import '../../desktop/komi_about_palette.dart';
 import '../komi_mobile_chrome.dart';
@@ -328,8 +328,7 @@ class _FileManagerPageState extends State<FileManagerPage> {
             initialLabelIndex: showLocal ? 0 : 1,
             activeBgColor: const [Color(0xFF4FBB85)],
             activeFgColor: const Color(0xFF10261B),
-            inactiveBgColor:
-                KomiAboutPalette.of(Theme.of(context).brightness).card,
+            inactiveBgColor: komiSettingsCardFill(Theme.of(context).brightness),
             inactiveFgColor:
                 KomiAboutPalette.of(Theme.of(context).brightness).muted,
             totalSwitches: 2,
@@ -1046,20 +1045,21 @@ class BottomSheetBody extends StatelessWidget {
         final bottomInset = mediaQuery.padding.bottom > viewBottomPadding
             ? mediaQuery.padding.bottom
             : viewBottomPadding;
-        final palette = KomiAboutPalette.of(Theme.of(context).brightness);
+        final brightness = Theme.of(context).brightness;
+        final border = komiSettingsCardBorder(brightness);
         return Container(
             decoration: BoxDecoration(
-              color: palette.card,
-              borderRadius:
-                  const BorderRadius.vertical(top: Radius.circular(14)),
+              color: komiSettingsCardFill(brightness),
+              borderRadius: const BorderRadius.vertical(
+                  top: Radius.circular(kKomiSettingsCardRadius)),
             ),
             foregroundDecoration: BoxDecoration(
-              borderRadius:
-                  const BorderRadius.vertical(top: Radius.circular(14)),
+              borderRadius: const BorderRadius.vertical(
+                  top: Radius.circular(kKomiSettingsCardRadius)),
               border: Border(
-                top: BorderSide(color: palette.cardBorder),
-                left: BorderSide(color: palette.cardBorder),
-                right: BorderSide(color: palette.cardBorder),
+                top: BorderSide(color: border),
+                left: BorderSide(color: border),
+                right: BorderSide(color: border),
               ),
             ),
             child: SafeArea(

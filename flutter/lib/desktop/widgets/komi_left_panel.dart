@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flutter_hbb/common.dart';
 import 'package:flutter_hbb/common/formatter/id_formatter.dart' show trimID;
 import 'package:flutter_hbb/desktop/komi_device_name.dart';
@@ -730,10 +731,10 @@ class _KomiBrand extends StatelessWidget {
           width: 43,
           height: 43,
           filterQuality: FilterQuality.medium,
-          errorBuilder: (context, error, stackTrace) => KomiToolIcon(
-            icon: Icons.desktop_windows_outlined,
-            size: 43,
-            color: colors.accent,
+          errorBuilder: (context, error, stackTrace) => SvgPicture.asset(
+            'assets/icon.svg',
+            width: 43,
+            height: 43,
           ),
         ),
         const SizedBox(width: 10),

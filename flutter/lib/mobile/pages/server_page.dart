@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter_hbb/common/komi_menu_highlight.dart';
+import 'package:flutter_hbb/common/komi_shared_style.dart';
 import 'package:flutter_hbb/desktop/komi_about_palette.dart';
 import 'package:flutter_hbb/desktop/komi_tool_icon.dart';
 import 'package:flutter_hbb/desktop/pages/desktop_home_page.dart';
@@ -906,15 +906,15 @@ class PaddingCard extends StatelessWidget {
                 ],
               )));
     }
-    final palette = KomiAboutPalette.of(Theme.of(context).brightness);
+    final brightness = Theme.of(context).brightness;
     return SizedBox(
         width: double.maxFinite,
         child: Card(
-          color: palette.card,
+          color: komiSettingsCardFill(brightness),
           elevation: 0,
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(14),
-            side: BorderSide(color: palette.cardBorder),
+            borderRadius: BorderRadius.circular(kKomiSettingsCardRadius),
+            side: BorderSide(color: komiSettingsCardBorder(brightness)),
           ),
           margin: const EdgeInsets.fromLTRB(12.0, 10.0, 12.0, 0),
           child: Padding(

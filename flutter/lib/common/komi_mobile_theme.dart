@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_hbb/common/komi_shared_style.dart';
 import 'package:flutter_hbb/desktop/komi_about_palette.dart';
 import 'package:flutter_hbb/desktop/komi_tool_icon.dart';
 
@@ -74,40 +75,38 @@ RadioThemeData komiRadioTheme({required bool mobile}) {
   );
 }
 
-/// Menu contextuel mobile : fond de carte, coins 14, texte du thème.
+/// Menu contextuel mobile : fond de carte partagé, coins 14, texte du thème.
 PopupMenuThemeData komiMobilePopupMenuTheme(Brightness brightness) {
   final palette = KomiAboutPalette.of(brightness);
   return PopupMenuThemeData(
-    color: palette.card,
+    color: komiDropdownMenuColor(brightness),
     textStyle: TextStyle(color: palette.text, fontSize: 16),
     shape: RoundedRectangleBorder(
-      side: BorderSide(color: palette.cardBorder),
-      borderRadius: BorderRadius.circular(kKomiMobileRadius),
+      side: BorderSide(color: komiSettingsCardBorder(brightness)),
+      borderRadius: BorderRadius.circular(kKomiSettingsCardRadius),
     ),
   );
 }
 
 DialogTheme komiMobileDialogTheme(Brightness brightness) {
-  final palette = KomiAboutPalette.of(brightness);
   return DialogTheme(
     elevation: 8,
-    backgroundColor: palette.card,
+    backgroundColor: komiSettingsCardFill(brightness),
     shape: RoundedRectangleBorder(
-      borderRadius: BorderRadius.circular(kKomiMobileRadius),
-      side: BorderSide(width: 1, color: palette.cardBorder),
+      borderRadius: BorderRadius.circular(kKomiSettingsCardRadius),
+      side: BorderSide(width: 1, color: komiSettingsCardBorder(brightness)),
     ),
   );
 }
 
 BottomSheetThemeData komiMobileBottomSheetTheme(Brightness brightness) {
-  final palette = KomiAboutPalette.of(brightness);
   return BottomSheetThemeData(
-    backgroundColor: palette.card,
-    modalBackgroundColor: palette.card,
+    backgroundColor: komiSettingsCardFill(brightness),
+    modalBackgroundColor: komiSettingsCardFill(brightness),
     clipBehavior: Clip.antiAlias,
     shape: const RoundedRectangleBorder(
       borderRadius:
-          BorderRadius.vertical(top: Radius.circular(kKomiMobileRadius)),
+          BorderRadius.vertical(top: Radius.circular(kKomiSettingsCardRadius)),
     ),
   );
 }
@@ -118,7 +117,7 @@ AppBarTheme komiMobileAppBarTheme(Brightness brightness) {
   return AppBarTheme(
     elevation: 0,
     shadowColor: Colors.transparent,
-    backgroundColor: palette.card,
+    backgroundColor: komiSettingsCardFill(brightness),
     foregroundColor: palette.text,
     iconTheme: IconThemeData(color: icons),
     actionsIconTheme: IconThemeData(color: icons),
@@ -148,9 +147,9 @@ ColorScheme komiMobileColorScheme(Brightness brightness) {
     background: brightness == Brightness.dark
         ? const Color(0xFF16181C)
         : const Color(0xFFF6F7F9),
-    surface: palette.card,
+    surface: komiSettingsCardFill(brightness),
     onSurface: palette.text,
-    outline: palette.cardBorder,
+    outline: komiSettingsCardBorder(brightness),
   );
 }
 
@@ -171,14 +170,13 @@ IconThemeData komiMobileIconTheme(Brightness brightness) {
 }
 
 CardTheme komiMobileCardTheme(Brightness brightness) {
-  final palette = KomiAboutPalette.of(brightness);
   return CardTheme(
-    color: palette.card,
+    color: komiSettingsCardFill(brightness),
     elevation: 0,
     margin: EdgeInsets.zero,
     shape: RoundedRectangleBorder(
-      borderRadius: BorderRadius.circular(kKomiMobileRadius),
-      side: BorderSide(color: palette.cardBorder),
+      borderRadius: BorderRadius.circular(kKomiSettingsCardRadius),
+      side: BorderSide(color: komiSettingsCardBorder(brightness)),
     ),
   );
 }
@@ -186,7 +184,7 @@ CardTheme komiMobileCardTheme(Brightness brightness) {
 BottomNavigationBarThemeData komiMobileNavigationTheme(Brightness brightness) {
   final palette = KomiAboutPalette.of(brightness);
   return BottomNavigationBarThemeData(
-    backgroundColor: palette.card,
+    backgroundColor: komiSettingsCardFill(brightness),
     selectedItemColor: kKomiControlGreen,
     unselectedItemColor: palette.muted,
     type: BottomNavigationBarType.fixed,

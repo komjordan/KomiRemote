@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_hbb/common.dart';
+import 'package:flutter_hbb/common/komi_shared_style.dart';
+import 'package:flutter_hbb/desktop/komi_about_palette.dart';
 import 'package:flutter_hbb/models/input_model.dart';
 import 'package:flutter_hbb/models/model.dart';
 import 'package:get/get.dart';
@@ -96,10 +98,14 @@ class _GestureHelpState extends State<GestureHelp> {
                     children: [
                       ToggleSwitch(
                         initialLabelIndex: _selectedIndex,
-                        activeFgColor: Colors.white,
-                        inactiveFgColor: Colors.white60,
-                        activeBgColor: [MyTheme.accent],
-                        inactiveBgColor: Theme.of(context).hintColor,
+                        activeFgColor: KomiMenuHighlight.onGreen,
+                        inactiveFgColor: KomiAboutPalette.of(
+                          Theme.of(context).brightness,
+                        ).muted,
+                        activeBgColor: const [KomiMenuHighlight.green],
+                        inactiveBgColor: komiSettingsCardFill(
+                          Theme.of(context).brightness,
+                        ),
                         totalSwitches: 2,
                         minWidth: 150,
                         fontSize: 15,

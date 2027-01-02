@@ -50,7 +50,8 @@
   {
     "target": "flutter/assets/icon.png",
     "source": "png/komiremote-icon-32.png",
-    "sha256": "ad6e06535a8a7b2989a45ccfe7d2b23a9c30bca26f7e22bba65c92205850bde8"
+    "sha256": "9d5071da6ae38f3b7cbdaddde6870ad9631812f2aeb9570cd610635d241842f3",
+    "derived": "recompressed with a 32 KiB zlib window (CINFO 7). Pixels are identical to the previous file. Android rejects the original 8 KiB window."
   },
   {
     "target": "flutter/assets/icon.ico",

@@ -10,8 +10,10 @@ import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:flutter_hbb/models/peer_model.dart';
 
+import 'package:flutter_hbb/common/komi_shared_style.dart';
 import 'package:flutter_hbb/desktop/komi_about_palette.dart';
 import 'package:flutter_hbb/desktop/komi_branding.dart' show isKomiRemote;
+import 'package:flutter_hbb/desktop/komi_tool_icon.dart';
 import 'package:flutter_hbb/mobile/komi_mobile_chrome.dart';
 
 import '../../common.dart';
@@ -167,16 +169,18 @@ class _ConnectionPageState extends State<ConnectionPage> {
   /// UI for the remote ID TextField.
   /// Search for a peer and connect to it if the id exists.
   Widget _buildRemoteIDTextField() {
-    final palette = KomiAboutPalette.of(Theme.of(context).brightness);
+    final brightness = Theme.of(context).brightness;
+    final iconColor = komiToolRestColor(brightness);
     final w = SizedBox(
       height: 84,
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 2),
         child: Ink(
           decoration: BoxDecoration(
-            color: palette.card,
-            borderRadius: const BorderRadius.all(Radius.circular(14)),
-            border: Border.all(color: palette.cardBorder),
+            color: komiSettingsCardFill(brightness),
+            borderRadius: const BorderRadius.all(
+                Radius.circular(kKomiSettingsCardRadius)),
+            border: Border.all(color: komiSettingsCardBorder(brightness)),
           ),
           child: Row(
             children: <Widget>[
@@ -261,16 +265,16 @@ class _ConnectionPageState extends State<ConnectionPage> {
                           labelText: translate('Remote ID'),
                           // hintText: 'Enter your remote ID',
                           border: InputBorder.none,
-                          helperStyle: const TextStyle(
+                          helperStyle: TextStyle(
                             fontWeight: FontWeight.bold,
                             fontSize: 16,
-                            color: MyTheme.darkGray,
+                            color: iconColor,
                           ),
-                          labelStyle: const TextStyle(
+                          labelStyle: TextStyle(
                             fontWeight: FontWeight.w600,
                             fontSize: 16,
                             letterSpacing: 0.2,
-                            color: MyTheme.darkGray,
+                            color: iconColor,
                           ),
                         ),
                         inputFormatters: [IDTextInputFormatter()],
@@ -353,14 +357,13 @@ class _ConnectionPageState extends State<ConnectionPage> {
                             _idController.clear();
                           });
                         },
-                        icon: Icon(Icons.clear, color: MyTheme.darkGray)),
+                        icon: Icon(Icons.clear, color: iconColor)),
                   )),
               SizedBox(
                 width: 60,
                 height: 60,
                 child: IconButton(
-                  icon: const Icon(Icons.arrow_forward,
-                      color: MyTheme.darkGray, size: 45),
+                  icon: Icon(Icons.arrow_forward, color: iconColor, size: 45),
                   onPressed: onConnect,
                 ),
               ),

@@ -188,16 +188,9 @@ class _KomiMobileAboutPageState extends State<KomiMobileAboutPage> {
         padding: const EdgeInsets.fromLTRB(16, 20, 16, 20),
         child: Row(
           children: [
-            Image.asset(
-              'assets/icon.png',
-              width: 64,
-              height: 64,
+            komiMobileBrandLogo(
+              size: 64,
               key: const Key('komi-mobile-about-logo'),
-              errorBuilder: (context, error, stackTrace) => KomiToolIcon(
-                icon: Icons.desktop_windows_outlined,
-                size: 64,
-                color: palette.accent,
-              ),
             ),
             const SizedBox(width: 14),
             Expanded(

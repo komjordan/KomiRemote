@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_hbb/common/komi_menu_highlight.dart';
 import 'package:flutter_hbb/common/komi_mobile_theme.dart';
+import 'package:flutter_hbb/common/komi_shared_style.dart';
 import 'package:flutter_hbb/desktop/komi_about_logic.dart';
 import 'package:flutter_hbb/desktop/komi_about_palette.dart';
 import 'package:flutter_hbb/desktop/komi_tool_icon.dart';
 import 'package:flutter_hbb/desktop/widgets/komi_left_panel_logic.dart';
 import 'package:flutter_hbb/desktop/widgets/komi_version_badge.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:settings_ui/settings_ui.dart';
 
 /// Nom de marque « Komi Remote », avec Remote en vert d'accent du thème.
@@ -62,6 +64,27 @@ class KomiBrandTitle extends StatelessWidget {
   }
 }
 
+/// Logo curseur. Le PNG est la source. Si le décodeur le refuse, le SVG
+/// montre le même carré vert, le curseur blanc et la barre grise.
+Widget komiMobileBrandLogo({
+  required double size,
+  Key? key,
+  FilterQuality filterQuality = FilterQuality.low,
+}) {
+  return Image.asset(
+    'assets/icon.png',
+    key: key,
+    width: size,
+    height: size,
+    filterQuality: filterQuality,
+    errorBuilder: (context, error, stackTrace) => SvgPicture.asset(
+      'assets/icon.svg',
+      width: size,
+      height: size,
+    ),
+  );
+}
+
 /// Bandeau compact : logo, dégradé de l'accueil et nom.
 class KomiMobileLogoHeader extends StatelessWidget {
   const KomiMobileLogoHeader({super.key});
@@ -78,16 +101,9 @@ class KomiMobileLogoHeader extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
             child: Row(
               children: [
-                Image.asset(
-                  'assets/icon.png',
-                  width: 48,
-                  height: 48,
+                komiMobileBrandLogo(
+                  size: 48,
                   filterQuality: FilterQuality.medium,
-                  errorBuilder: (context, error, stackTrace) => KomiToolIcon(
-                    icon: Icons.desktop_windows_outlined,
-                    size: 48,
-                    color: palette.accent,
-                  ),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
@@ -112,7 +128,7 @@ class KomiMobileLogoHeader extends StatelessWidget {
   }
 }
 
-/// Carte de paramètres : fond et bordure de la carte À propos, rayon 14.
+/// Carte de paramètres. Même fond, bordure et rayon que le bureau.
 class KomiMobileSurfaceCard extends StatelessWidget {
   final Widget child;
   final EdgeInsetsGeometry margin;
@@ -127,15 +143,15 @@ class KomiMobileSurfaceCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final palette = KomiAboutPalette.of(Theme.of(context).brightness);
+    final brightness = Theme.of(context).brightness;
     return Container(
       margin: margin,
       padding: padding,
       clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
-        color: palette.card,
-        borderRadius: BorderRadius.circular(kKomiMobileRadius),
-        border: Border.all(color: palette.cardBorder),
+        color: komiSettingsCardFill(brightness),
+        borderRadius: BorderRadius.circular(kKomiSettingsCardRadius),
+        border: Border.all(color: komiSettingsCardBorder(brightness)),
       ),
       child: child,
     );
@@ -149,13 +165,13 @@ SettingsThemeData komiMobileSettingsThemeData(Brightness brightness) {
       : const Color(0xFFF6F7F9);
   return SettingsThemeData(
     settingsListBackground: canvas,
-    settingsSectionBackground: palette.card,
+    settingsSectionBackground: komiSettingsCardFill(brightness),
     titleTextColor: palette.accent,
     settingsTileTextColor: palette.text,
     tileDescriptionTextColor: palette.muted,
     leadingIconsColor: komiToolRestColor(brightness),
     trailingTextColor: palette.muted,
-    dividerColor: palette.cardBorder,
+    dividerColor: komiSettingsCardBorder(brightness),
     tileHighlightColor: palette.badgeBackground,
     inactiveTitleColor: palette.muted.withOpacity(0.7),
     inactiveSubtitleColor: palette.muted.withOpacity(0.55),
@@ -204,7 +220,7 @@ class KomiMobileSettingsList extends StatelessWidget {
                 padding: const EdgeInsets.fromLTRB(12, 4, 12, 24),
                 children: [
                   for (final section in sections)
-                    _wrapSection(section, palette),
+                    _wrapSection(section, palette, brightness),
                 ],
               ),
             ),
@@ -214,8 +230,8 @@ class KomiMobileSettingsList extends StatelessWidget {
     );
   }
 
-  Widget _wrapSection(
-      AbstractSettingsSection section, KomiAboutPalette palette) {
+  Widget _wrapSection(AbstractSettingsSection section,
+      KomiAboutPalette palette, Brightness brightness) {
     if (section is CustomSettingsSection) {
       return Padding(
         padding: const EdgeInsets.only(top: 8, bottom: 4),
@@ -247,9 +263,9 @@ class KomiMobileSettingsList extends StatelessWidget {
             key: const Key('komi-mobile-settings-card'),
             clipBehavior: Clip.antiAlias,
             decoration: BoxDecoration(
-              color: palette.card,
-              borderRadius: BorderRadius.circular(kKomiMobileRadius),
-              border: Border.all(color: palette.cardBorder),
+              color: komiSettingsCardFill(brightness),
+              borderRadius: BorderRadius.circular(kKomiSettingsCardRadius),
+              border: Border.all(color: komiSettingsCardBorder(brightness)),
             ),
             child: Column(
               children: [
@@ -259,7 +275,7 @@ class KomiMobileSettingsList extends StatelessWidget {
                     Divider(
                       height: 1,
                       thickness: 1,
-                      color: palette.cardBorder,
+                      color: komiSettingsCardBorder(brightness),
                     ),
                 ],
               ],

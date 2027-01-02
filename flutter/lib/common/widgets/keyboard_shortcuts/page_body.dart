@@ -27,6 +27,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../../../common.dart';
+import '../../../common/komi_shared_style.dart';
 import '../../../consts.dart';
 import '../../../desktop/komi_about_palette.dart';
 import '../../../desktop/komi_tool_icon.dart';
@@ -281,14 +282,14 @@ class KeyboardShortcutsPageBodyState extends State<KeyboardShortcutsPageBody> {
   }
 
   Widget _mobileCard(BuildContext context, Widget child) {
-    final palette = KomiAboutPalette.of(Theme.of(context).brightness);
+    final brightness = Theme.of(context).brightness;
     return Container(
       margin: const EdgeInsets.only(bottom: 8),
       padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
       decoration: BoxDecoration(
-        color: palette.card,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: palette.cardBorder),
+        color: komiSettingsCardFill(brightness),
+        borderRadius: BorderRadius.circular(kKomiSettingsCardRadius),
+        border: Border.all(color: komiSettingsCardBorder(brightness)),
       ),
       child: child,
     );

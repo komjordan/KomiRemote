@@ -1041,11 +1041,7 @@ class _SettingsState extends State<SettingsPage> with WidgetsBindingObserver {
             SettingsTile(
               title: const KomiBrandTitle(fontSize: 16),
               description: const Text(kKomiAboutTagline),
-              leading: Image.asset(
-                'assets/icon.png',
-                width: 28,
-                height: 28,
-              ),
+              leading: komiMobileBrandLogo(size: 28),
               trailing: const Icon(Icons.arrow_forward_ios),
               onPressed: (context) {
                 Navigator.push(

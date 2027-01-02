@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_hbb/common/komi_shared_style.dart';
 import 'package:flutter_hbb/desktop/komi_about_palette.dart';
 import 'package:flutter_hbb/mobile/komi_mobile_chrome.dart';
 import 'package:flutter_hbb/mobile/pages/server_page.dart';
@@ -89,8 +90,7 @@ class HomePageState extends State<HomePage> {
                 .toList(),
             currentIndex: _selectedIndex,
             type: BottomNavigationBarType.fixed,
-            backgroundColor:
-                KomiAboutPalette.of(Theme.of(context).brightness).card,
+            backgroundColor: komiSettingsCardFill(Theme.of(context).brightness),
             selectedItemColor: MyTheme.accent,
             unselectedItemColor:
                 KomiAboutPalette.of(Theme.of(context).brightness).muted,

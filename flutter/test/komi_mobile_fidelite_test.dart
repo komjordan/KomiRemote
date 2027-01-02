@@ -2,8 +2,8 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_hbb/common.dart';
-import 'package:flutter_hbb/common/komi_menu_highlight.dart';
 import 'package:flutter_hbb/common/komi_mobile_theme.dart';
+import 'package:flutter_hbb/common/komi_shared_style.dart';
 import 'package:flutter_hbb/desktop/komi_about_logic.dart';
 import 'package:flutter_hbb/desktop/komi_about_palette.dart';
 import 'package:flutter_hbb/desktop/widgets/komi_left_panel_logic.dart';
@@ -119,16 +119,19 @@ void main() {
         dark: dark,
       );
       final palette = dark ? KomiAboutPalette.dark : KomiAboutPalette.light;
+      final brightness = dark ? Brightness.dark : Brightness.light;
       final cardContext =
           tester.element(find.byKey(const Key('komi-mobile-settings-card')));
-      expect(Theme.of(cardContext).brightness,
-          dark ? Brightness.dark : Brightness.light);
+      expect(Theme.of(cardContext).brightness, brightness);
       final card = tester.widget<Container>(
           find.byKey(const Key('komi-mobile-settings-card')));
       final decoration = card.decoration! as BoxDecoration;
-      expect(decoration.color, palette.card);
+      expect(decoration.color, komiSettingsCardFill(brightness));
+      expect(decoration.color,
+          dark ? kKomiSettingsCardDark : const Color(0xFFFFFFFF));
       expect(decoration.borderRadius, BorderRadius.circular(14));
-      expect((decoration.border! as Border).top.color, palette.cardBorder);
+      expect((decoration.border! as Border).top.color,
+          komiSettingsCardBorder(brightness));
       final titleStyle = tester
           .widget<DefaultTextStyle>(find
               .ancestor(
@@ -185,12 +188,28 @@ void main() {
     expect(MyTheme.checkboxTheme().checkColor, isNull);
   });
 
-  test('mobile menus use the about card and desktop menus stay radius 8', () {
+  test('mobile menus use the shared card and desktop menus stay radius 8', () {
     final popup = komiMobilePopupMenuTheme(Brightness.dark);
-    expect(popup.color, KomiAboutPalette.dark.card);
+    expect(popup.color, kKomiSettingsCardDark);
     final mobileShape = popup.shape! as RoundedRectangleBorder;
     expect(mobileShape.borderRadius, BorderRadius.circular(14));
-    expect(mobileShape.side.color, KomiAboutPalette.dark.cardBorder);
+    expect(mobileShape.side.color, kKomiSettingsCardBorderDark);
+    expect(komiMobilePopupMenuTheme(Brightness.light).color,
+        kKomiSettingsCardLight);
+    expect(komiMobileDialogTheme(Brightness.dark).backgroundColor,
+        kKomiSettingsCardDark);
+    expect(komiMobileDialogTheme(Brightness.light).backgroundColor,
+        const Color(0xFFFFFFFF));
+    expect(komiMobileBottomSheetTheme(Brightness.dark).backgroundColor,
+        kKomiSettingsCardDark);
+    expect(komiMobileAppBarTheme(Brightness.dark).backgroundColor,
+        kKomiSettingsCardDark);
+    expect(komiMobileAppBarTheme(Brightness.light).backgroundColor,
+        const Color(0xFFFFFFFF));
+    expect(komiMobileNavigationTheme(Brightness.dark).backgroundColor,
+        kKomiSettingsCardDark);
+    expect(
+        komiMobileCardTheme(Brightness.light).color, const Color(0xFFFFFFFF));
 
     final light =
         MyTheme.lightTheme.popupMenuTheme.shape! as RoundedRectangleBorder;
