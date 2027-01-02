@@ -13,8 +13,8 @@ void main() {
         'Archive-projet.bin');
     expect(transferJobTooltip('Archive-projet.bin', path), path);
     expect(
-      transferJobDisplayName(
-          '', '/home/komi-fidelite-home/Documents/Envoi Atelier/Inventaire.csv'),
+      transferJobDisplayName('',
+          '/home/komi-fidelite-home/Documents/Envoi Atelier/Inventaire.csv'),
       'Inventaire.csv',
     );
     expect(transferJobDisplayName('notes.txt', 'notes.txt'), 'notes.txt');
@@ -30,7 +30,8 @@ void main() {
       home: Scaffold(
         body: SizedBox(
           width: 160,
-          child: TransferJobTitle(fileName: 'Archive-projet.bin', jobName: path),
+          child:
+              TransferJobTitle(fileName: 'Archive-projet.bin', jobName: path),
         ),
       ),
     ));
@@ -96,8 +97,10 @@ void main() {
 
     final wide = await slot(1200);
     expect(wide.width, kKomiSettingsCardMaxWidth);
-    expect(kKomiSettingsCardMaxWidth, greaterThan(700));
-    expect(kKomiSettingsCardMaxWidth, lessThan(1100));
+    expect(kKomiSettingsCardMaxWidth, 980);
+    final wideBox = tester.getRect(find.byType(ColoredBox));
+    final wideSlot = tester.getRect(find.byType(KomiSettingsCardSlot));
+    expect(wideBox.center.dx, closeTo(wideSlot.center.dx, 1));
     final narrow = await slot(420);
     expect(narrow.width, 420);
     expect(narrow.width, lessThan(540));
@@ -130,8 +133,20 @@ void main() {
     final settings =
         File('lib/desktop/pages/desktop_setting_page.dart').readAsStringSync();
     expect(settings, contains('KomiSettingsCardSlot('));
-    expect(settings, contains('const KomiUpdatePanel()'));
+    expect(settings, contains('const KomiAboutPage()'));
+    expect(settings, contains('KomiSettingsBody('));
+    expect(settings, contains('KomiSettingsNavTile('));
+    expect(settings, isNot(contains('Fait avec cœur')));
+    expect(settings, isNot(contains('Éditeur : Axel')));
     expect(settings, isNot(contains('_kCardFixedWidth')));
+
+    final about =
+        File('lib/desktop/pages/komi_about_page.dart').readAsStringSync();
+    expect(about, contains('komiCheckForUpdateNow'));
+    expect(about, contains('kKomiAboutUpdateLabel'));
+    final aboutLogic =
+        File('lib/desktop/komi_about_logic.dart').readAsStringSync();
+    expect(aboutLogic, contains('Rechercher une mise à jour'));
 
     final update = File('lib/desktop/komi_update.dart').readAsStringSync();
     expect(update, contains('komiCheckForUpdateNow'));

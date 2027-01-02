@@ -70,9 +70,13 @@ class KomiVersion20(unittest.TestCase):
         self.assertNotIn("version: VERSION.to_owned()", connection)
 
     def test_about_names_komi_remote_2_0_and_upstream(self):
-        about = read("flutter/lib/desktop/pages/desktop_setting_page.dart")
-        self.assertIn("line('Komi Remote 2.0')", about)
-        self.assertIn("line('basé sur RustDesk 1.5.5 (AGPL-3.0)')", about)
+        about = read("flutter/lib/desktop/pages/komi_about_page.dart")
+        logic = read("flutter/lib/desktop/komi_about_logic.dart")
+        badge = read("flutter/lib/desktop/widgets/komi_version_badge.dart")
+        self.assertIn("KomiVersionBadge(", about)
+        self.assertIn("komiVersionBadgeLabel", badge)
+        self.assertIn("kKomiUpstreamVersion = '1.5.5'", logic)
+        self.assertIn("Basé sur RustDesk", logic)
         self.assertNotIn("line('Version : 1.5.1')", about)
         mobile = read("flutter/lib/mobile/pages/settings_page.dart")
         self.assertGreaterEqual(mobile.count("Komi Remote 2.0"), 2)
@@ -96,7 +100,7 @@ class KomiVersion20(unittest.TestCase):
         self.assertIn("fn rustdesk_update_check_enabled() -> bool {\n    false\n}", read("src/komi_version.rs"))
 
     def test_source_and_legal_links_stay_on_the_published_repo(self):
-        about = read("flutter/lib/desktop/pages/desktop_setting_page.dart")
+        about = read("flutter/lib/desktop/komi_about_logic.dart")
         urls = dict(re.findall(r"const String (kKomi\w+Url) =\s*'([^']+)';", about))
         self.assertEqual(urls["kKomiWindowsSourceUrl"], REPO)
         self.assertEqual(urls["kKomiMacSourceUrl"], REPO)
