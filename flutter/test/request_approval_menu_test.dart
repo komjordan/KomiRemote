@@ -144,8 +144,11 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Terminal'), findsOneWidget);
     }
+    // Le sous-menu ouvert reste sur la sélection #4FBB85, même quand le
+    // pointeur est sorti sous la ligne. Ce n'est plus la teinte de survol.
     final highlight =
-        KomiMenuHighlight.of(tester.element(approvalRow)).hover;
+        KomiMenuHighlight.of(tester.element(approvalRow)).selected;
+    expect(highlight, const Color(0xFF4FBB85));
     expect(
         tester
             .widgetList<Material>(find.descendant(

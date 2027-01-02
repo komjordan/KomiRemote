@@ -1,12 +1,24 @@
 import 'dart:ui' show PointerDeviceKind, SemanticsAction;
 
+import 'package:flutter/foundation.dart' show Fake;
 import 'package:flutter/gestures.dart' show kSecondaryMouseButton;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_hbb/common/widgets/peer_card.dart';
+import 'package:flutter_hbb/generated_bridge.dart';
+import 'package:flutter_hbb/models/platform_model.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+/// Le bouton More interroge le nom d'application pour choisir son encre.
+/// Sans bibliothèque native, le binding FFI n'est pas initialisé.
+class _Binding extends Fake implements RustdeskImpl {
+  @override
+  String mainGetAppNameSync({dynamic hint}) => 'KomiRemote';
+}
+
 void main() {
+  setUp(() => platformFFI.setBindingForTesting(_Binding()));
+
   const doubleClickInterval = Duration(milliseconds: 75);
   const dragOffset = Offset(150, 0);
   // Keep pointer cases semantics-off to cover parent/child gesture competition.
