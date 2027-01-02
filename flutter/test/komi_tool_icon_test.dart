@@ -203,4 +203,31 @@ void main() {
     expect(body.contains('Theme.of(context)'), isFalse);
     expect(toolbar.contains("assets/close.svg"), isTrue);
   });
+
+  test('paramètres, panneau, barre et journal passent par le helper', () {
+    final settings =
+        File('lib/desktop/pages/desktop_setting_page.dart').readAsStringSync();
+    final panel =
+        File('lib/desktop/widgets/komi_left_panel.dart').readAsStringSync();
+    final top = File('lib/desktop/widgets/komi_top_bar.dart').readAsStringSync();
+    final log =
+        File('lib/desktop/komi_connection_log_view.dart').readAsStringSync();
+    final nav =
+        File('lib/desktop/komi_settings_layout.dart').readAsStringSync();
+    for (final source in [settings, panel, top, log, nav]) {
+      expect(source.contains('KomiToolIcon('), isTrue);
+    }
+    expect(panel.contains("Image.asset(\n          'assets/icon.png'"), isTrue);
+    expect(panel.contains('onPressed: _toggleTheme'), isTrue);
+    expect(panel.contains('bind.mainUpdateTemporaryPassword()'), isTrue);
+    expect(panel.contains('widget.onEditPassword'), isTrue);
+    expect(settings.contains('Color.fromARGB(255, 255, 204, 0)'), isTrue);
+    expect(settings.contains('showServerSettings('), isTrue);
+    expect(settings.contains('changeSocks5Proxy'), isTrue);
+    expect(settings.contains('DesktopKeyboardShortcutsPage'), isTrue);
+    expect(log.contains('KomiConnectionLogIcon('), isTrue);
+    expect(log.contains('palette.incoming'), isTrue);
+    expect(log.contains('Icons.south_west'), isTrue);
+    expect(log.contains('onTap: onToggle'), isTrue);
+  });
 }

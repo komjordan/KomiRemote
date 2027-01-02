@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_hbb/desktop/komi_about_palette.dart';
+import 'package:flutter_hbb/desktop/komi_tool_icon.dart';
 
 /// About card cap from the validated mockup.
 const double kKomiAboutCardMaxWidth = 980;
@@ -295,39 +296,47 @@ class KomiSettingsNavTile extends StatelessWidget {
       child: Material(
         color: selected ? palette.navSelectedBackground : Colors.transparent,
         borderRadius: BorderRadius.circular(8),
-        child: InkWell(
-          borderRadius: BorderRadius.circular(8),
-          onTap: onTap,
-          child: Container(
-            height: 40,
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(8),
-              border: Border(
-                left: BorderSide(
-                  color: selected
-                      ? palette.navSelectedForeground
-                      : Colors.transparent,
-                  width: 3,
-                ),
-              ),
-            ),
-            padding: const EdgeInsets.only(left: 10, right: 8),
-            child: Row(
-              children: [
-                Icon(icon, size: 20, color: color),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Text(
-                    label,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      color: color,
-                      fontWeight: FontWeight.w400,
-                      fontSize: 14,
-                    ),
+        child: KomiHoverTone(
+          active: selected,
+          child: InkWell(
+            borderRadius: BorderRadius.circular(8),
+            onTap: onTap,
+            child: Container(
+              height: 40,
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(8),
+                border: Border(
+                  left: BorderSide(
+                    color: selected
+                        ? palette.navSelectedForeground
+                        : Colors.transparent,
+                    width: 3,
                   ),
                 ),
-              ],
+              ),
+              padding: const EdgeInsets.only(left: 10, right: 8),
+              child: Row(
+                children: [
+                  KomiToolIcon(
+                    icon: icon,
+                    size: 20,
+                    active: selected,
+                    strong: true,
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      label,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: color,
+                        fontWeight: FontWeight.w400,
+                        fontSize: 14,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
         ),

@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_hbb/desktop/komi_tool_icon.dart';
 import 'package:flutter_hbb/desktop/komi_update_logic.dart';
+import 'package:flutter_hbb/desktop/widgets/komi_version_badge.dart';
 
 /// Hauteur de la barre du haut sur la maquette C-final (42 px).
 const double kKomiTitleBarHeight = 42;
@@ -7,11 +9,6 @@ const double kKomiTitleBarHeight = 42;
 /// Clés d'onglets, identiques à [kTabLabelHomePage] et [kTabLabelSettingPage].
 const String kKomiHomeTabKey = 'Home';
 const String kKomiSettingsTabKey = 'Settings';
-
-/// Badge À propos : fond #1F3A2C, texte #4FBB85, coins très arrondis.
-const Color kKomiVersionBadgeBackground = Color(0xFF1F3A2C);
-const Color kKomiVersionBadgeForeground = Color(0xFF4FBB85);
-const double kKomiVersionBadgeRadius = 20;
 
 /// Libellé du badge : « Version 2.0 » pour la version produit 2.0.0.
 String komiTopBarVersionText([String version = kKomiCurrentVersion]) =>
@@ -178,7 +175,10 @@ class KomiTopBar extends StatelessWidget {
             ),
           ],
           Expanded(child: _dragArea(const SizedBox.expand())),
-          const KomiVersionBadge(),
+          const KomiVersionBadge(
+            key: Key('komi-top-version'),
+            version: kKomiCurrentVersion,
+          ),
           const SizedBox(width: 10),
           PopupMenuButton<String>(
             key: const Key('komi-main-menu'),
@@ -190,56 +190,37 @@ class KomiTopBar extends StatelessWidget {
               for (final action in menuActions)
                 PopupMenuItem<String>(
                   value: action.id,
-                  child: Row(
-                    children: [
-                      Icon(action.icon, size: 18, color: text),
-                      const SizedBox(width: 10),
-                      Flexible(
-                        child: Text(
-                          action.label,
-                          style: TextStyle(color: text, fontSize: 13),
+                  child: KomiHoverTone(
+                    child: Row(
+                      children: [
+                        KomiToolIcon(
+                          icon: action.icon,
+                          size: 18,
+                          strong: true,
                         ),
-                      ),
-                    ],
+                        const SizedBox(width: 10),
+                        Flexible(
+                          child: Text(
+                            action.label,
+                            style: TextStyle(color: text, fontSize: 13),
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
             ],
-            child: SizedBox(
-              width: 28,
-              height: 28,
-              child: Icon(Icons.menu, size: 18, color: muted),
+            child: const KomiHoverTone(
+              child: SizedBox(
+                width: 28,
+                height: 28,
+                child: KomiToolIcon(icon: Icons.menu, size: 18),
+              ),
             ),
           ),
           const SizedBox(width: 8),
           windowButtons,
         ],
-      ),
-    );
-  }
-}
-
-/// Pastille verte de la version, identique au badge de l'en-tête À propos.
-class KomiVersionBadge extends StatelessWidget {
-  const KomiVersionBadge({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      key: const Key('komi-top-version'),
-      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
-      decoration: const BoxDecoration(
-        color: kKomiVersionBadgeBackground,
-        borderRadius:
-            BorderRadius.all(Radius.circular(kKomiVersionBadgeRadius)),
-      ),
-      child: Text(
-        komiTopBarVersionText(),
-        style: const TextStyle(
-          color: kKomiVersionBadgeForeground,
-          fontSize: 12,
-          height: 1.2,
-          fontWeight: FontWeight.w500,
-        ),
       ),
     );
   }
@@ -284,33 +265,41 @@ class _KomiMainTab extends StatelessWidget {
       foreground = muted;
       fill = const Color(0x00000000);
     }
-    return Material(
-      color: fill,
-      borderRadius: BorderRadius.circular(7),
-      child: InkWell(
+    return KomiHoverTone(
+      active: selected,
+      child: Material(
+        color: fill,
         borderRadius: BorderRadius.circular(7),
-        onTap: onTap,
-        child: Container(
-          height: 31,
-          padding: const EdgeInsets.symmetric(horizontal: 13),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(7),
-            border: side,
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(spec.icon, size: 16, color: foreground),
-              const SizedBox(width: 8),
-              Text(
-                spec.label,
-                style: TextStyle(
-                  color: foreground,
-                  fontSize: 13,
-                  fontWeight: FontWeight.w600,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(7),
+          onTap: onTap,
+          child: Container(
+            height: 31,
+            padding: const EdgeInsets.symmetric(horizontal: 13),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(7),
+              border: side,
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                KomiToolIcon(
+                  icon: spec.icon,
+                  size: 16,
+                  active: selected,
+                  strong: !selected && spec.outlinedWhenIdle,
                 ),
-              ),
-            ],
+                const SizedBox(width: 8),
+                Text(
+                  spec.label,
+                  style: TextStyle(
+                    color: foreground,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),

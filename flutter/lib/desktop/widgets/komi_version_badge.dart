@@ -2,18 +2,19 @@ import 'package:flutter/material.dart';
 import 'package:flutter_hbb/desktop/komi_about_logic.dart';
 import 'package:flutter_hbb/desktop/komi_about_palette.dart';
 
-/// Pill used on About: "Version 2.0". Colors follow the theme unless overridden.
+/// Pastille « Version 2.0 », partagée par l'accueil et À propos.
+/// Les couleurs suivent le thème, sauf si [background] ou [foreground] est fixé.
 class KomiVersionBadge extends StatelessWidget {
   final String version;
   final Color? background;
   final Color? foreground;
 
   const KomiVersionBadge({
-    Key? key,
-    required this.version,
+    super.key,
+    this.version = '',
     this.background,
     this.foreground,
-  }) : super(key: key);
+  });
 
   @override
   Widget build(BuildContext context) {

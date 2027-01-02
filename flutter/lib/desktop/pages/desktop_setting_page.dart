@@ -30,6 +30,7 @@ import '../../common/widgets/login.dart';
 import 'package:flutter_hbb/desktop/komi_about_palette.dart';
 import 'package:flutter_hbb/desktop/komi_branding.dart';
 import 'package:flutter_hbb/desktop/komi_settings_layout.dart';
+import 'package:flutter_hbb/desktop/komi_tool_icon.dart';
 import 'package:flutter_hbb/desktop/pages/komi_about_page.dart';
 
 export 'package:flutter_hbb/desktop/komi_about_logic.dart'
@@ -48,7 +49,6 @@ const double _kCheckBoxLeftMargin = 10;
 const double _kRadioLeftMargin = 10;
 const double _kTitleFontSize = 20;
 const double _kContentFontSize = 15;
-const Color _accentColor = MyTheme.accent;
 const String _kSettingPageControllerTag = 'settingPageController';
 const String _kSettingPageTabKeyTag = 'settingPageTabKey';
 
@@ -338,7 +338,10 @@ class _DesktopSettingPageState extends State<DesktopSettingPage>
                 Navigator.pop(context);
               }
             },
-            icon: Icon(Icons.arrow_back),
+            icon: const KomiToolIcon(
+              icon: Icons.arrow_back,
+              hoverable: true,
+            ),
           ).marginOnly(left: 5),
         if (isWeb)
           SizedBox(
@@ -1598,9 +1601,10 @@ class _SafetyState extends State<_Safety> with AutomaticKeepAliveClientMixin {
                   Offstage(
                     offstage: !hasWhitelist.value,
                     child: MouseRegion(
-                      child: const Icon(Icons.warning_amber_rounded,
-                              color: Color.fromARGB(255, 255, 204, 0))
-                          .marginOnly(right: 5),
+                      child: const KomiToolIcon(
+                        icon: Icons.warning_amber_rounded,
+                        color: Color.fromARGB(255, 255, 204, 0),
+                      ).marginOnly(right: 5),
                       cursor: SystemMouseCursors.click,
                     ),
                   ),
@@ -1648,9 +1652,10 @@ class _SafetyState extends State<_Safety> with AutomaticKeepAliveClientMixin {
                 Offstage(
                   offstage: !hasIdWhitelist.value,
                   child: MouseRegion(
-                    child: const Icon(Icons.warning_amber_rounded,
-                            color: Color.fromARGB(255, 255, 204, 0))
-                        .marginOnly(right: 5),
+                    child: const KomiToolIcon(
+                      icon: Icons.warning_amber_rounded,
+                      color: Color.fromARGB(255, 255, 204, 0),
+                    ).marginOnly(right: 5),
                     cursor: SystemMouseCursors.click,
                   ),
                 ),
@@ -1865,14 +1870,10 @@ class _NetworkState extends State<_Network> with AutomaticKeepAliveClientMixin {
                         style: TextStyle(fontSize: _kContentFontSize),
                       ),
                       SizedBox(width: 5),
-                      Icon(
-                        Icons.help_outline,
+                      const KomiToolIcon(
+                        icon: Icons.help_outline,
                         size: 14,
-                        color: Theme.of(context)
-                            .textTheme
-                            .titleLarge
-                            ?.color
-                            ?.withOpacity(0.7),
+                        hoverable: true,
                       ),
                     ],
                   ),
@@ -1884,18 +1885,20 @@ class _NetworkState extends State<_Network> with AutomaticKeepAliveClientMixin {
               style: TextStyle(fontSize: _kContentFontSize),
             );
 
-      return ListTile(
-        leading: Icon(icon, color: _accentColor),
-        title: titleWidget,
-        enabled: !locked,
-        onTap: onTap,
-        trailing: trailing,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(10),
+      return KomiHoverTone(
+        child: ListTile(
+          leading: KomiToolIcon(icon: icon, enabled: !locked),
+          title: titleWidget,
+          enabled: !locked,
+          onTap: onTap,
+          trailing: trailing,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(10),
+          ),
+          contentPadding: EdgeInsets.symmetric(horizontal: 16),
+          minLeadingWidth: 0,
+          horizontalTitleGap: 10,
         ),
-        contentPadding: EdgeInsets.symmetric(horizontal: 16),
-        minLeadingWidth: 0,
-        horizontalTitleGap: 10,
       );
     }
 
@@ -3095,9 +3098,10 @@ Widget _lock(
                 height: 25,
                 child:
                     Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                  const Icon(
-                    Icons.security_sharp,
+                  const KomiToolIcon(
+                    icon: Icons.security_sharp,
                     size: 20,
+                    applyTheme: false,
                   ),
                   Text(translate(label)).marginOnly(left: 5),
                 ]).marginSymmetric(vertical: 2)),
@@ -3232,25 +3236,28 @@ class _ShortcutsConfigureRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return InkWell(
-      onTap: () {
-        Navigator.of(context).push(MaterialPageRoute(
-          builder: (_) => const DesktopKeyboardShortcutsPage(),
-        ));
-      },
-      child: Row(
-        children: [
-          Expanded(
-            child: Text(translate('Configure shortcuts...')),
-          ),
-          Icon(Icons.arrow_forward_ios,
-                  size: 16, color: disabledTextColor(context, true))
-              .marginOnly(right: 4),
-        ],
-      ).marginOnly(
-        left: _kCheckBoxLeftMargin,
-        top: 6,
-        bottom: 6,
+    return KomiHoverTone(
+      child: InkWell(
+        onTap: () {
+          Navigator.of(context).push(MaterialPageRoute(
+            builder: (_) => const DesktopKeyboardShortcutsPage(),
+          ));
+        },
+        child: Row(
+          children: [
+            Expanded(
+              child: Text(translate('Configure shortcuts...')),
+            ),
+            const KomiToolIcon(
+              icon: Icons.arrow_forward_ios,
+              size: 16,
+            ).marginOnly(right: 4),
+          ],
+        ).marginOnly(
+          left: _kCheckBoxLeftMargin,
+          top: 6,
+          bottom: 6,
+        ),
       ),
     );
   }
@@ -3340,14 +3347,10 @@ void changeSocks5Proxy() async {
                             Tooltip(
                               waitDuration: Duration(milliseconds: 0),
                               message: translate("default_proxy_tip"),
-                              child: Icon(
-                                Icons.help_outline_outlined,
+                              child: const KomiToolIcon(
+                                icon: Icons.help_outline_outlined,
                                 size: 16,
-                                color: Theme.of(context)
-                                    .textTheme
-                                    .titleLarge
-                                    ?.color
-                                    ?.withOpacity(0.5),
+                                hoverable: true,
                               ),
                             ),
                           ],
@@ -3405,9 +3408,11 @@ void changeSocks5Proxy() async {
                             labelText: isMobile ? translate('Password') : null,
                             suffixIcon: IconButton(
                                 onPressed: () => obscure.value = !obscure.value,
-                                icon: Icon(obscure.value
-                                    ? Icons.visibility_off
-                                    : Icons.visibility))),
+                                icon: KomiToolIcon(
+                                    icon: obscure.value
+                                        ? Icons.visibility_off
+                                        : Icons.visibility,
+                                    hoverable: true))),
                         controller: pwdController,
                         enabled: !isOptFixed,
                         maxLength: bind.mainMaxEncryptLen(),

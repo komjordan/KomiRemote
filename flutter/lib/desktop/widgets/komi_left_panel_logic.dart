@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_hbb/desktop/komi_about_palette.dart';
 import 'package:flutter_hbb/desktop/komi_public_names.dart';
 
 /// Mockup C-final column width. Wide layout (1400) is 280, narrow (900) is 260.
@@ -53,9 +54,7 @@ class KomiLeftPalette {
 
 /// Vertical wash behind the home logo.
 ///
-/// Dark stops are the À propos header: 180deg, #25302A to #23262B.
-/// The light wash uses the same green family as the light accent, then
-/// fades into the white panel so the dark wordmark stays readable.
+/// Same stops as the À propos header, in light and in dark.
 class KomiLogoZoneGradient {
   final Color top;
   final Color bottom;
@@ -63,13 +62,13 @@ class KomiLogoZoneGradient {
   const KomiLogoZoneGradient({required this.top, required this.bottom});
 
   static const dark = KomiLogoZoneGradient(
-    top: Color(0xFF25302A),
-    bottom: Color(0xFF23262B),
+    top: kKomiAboutGradientTopDark,
+    bottom: kKomiAboutGradientBottomDark,
   );
 
   static const light = KomiLogoZoneGradient(
-    top: Color(0xFFE7F4ED),
-    bottom: Color(0xFFFFFFFF),
+    top: kKomiAboutGradientTopLight,
+    bottom: kKomiAboutGradientBottomLight,
   );
 
   static KomiLogoZoneGradient of(Brightness brightness) =>

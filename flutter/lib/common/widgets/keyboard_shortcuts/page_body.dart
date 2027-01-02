@@ -28,6 +28,7 @@ import 'package:flutter/material.dart';
 
 import '../../../common.dart';
 import '../../../consts.dart';
+import '../../../desktop/komi_tool_icon.dart';
 import '../../../models/platform_model.dart';
 import '../../../models/shortcut_model.dart';
 import 'display.dart';
@@ -470,10 +471,12 @@ class InfoTooltipIcon extends StatelessWidget {
       showDuration: const Duration(seconds: 6),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 6),
-        child: Icon(
-          Icons.help_outline,
+        child: KomiToolIcon(
+          icon: Icons.help_outline,
           size: 16,
-          color: Theme.of(context).hintColor,
+          hoverable: !isMobile,
+          applyTheme: !isMobile,
+          fallback: Theme.of(context).hintColor,
         ),
       ),
     );

@@ -1,10 +1,12 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_hbb/desktop/komi_about_palette.dart';
 import 'package:flutter_hbb/desktop/widgets/komi_connect_card.dart';
 import 'package:flutter_hbb/desktop/widgets/komi_peer_card.dart';
 import 'package:flutter_hbb/desktop/widgets/komi_peer_tabs.dart';
 import 'package:flutter_hbb/desktop/widgets/komi_top_bar.dart';
+import 'package:flutter_hbb/desktop/widgets/komi_version_badge.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 const _hintFr = 'Saisissez l\u2019ID ou le nom du poste\u2026';
@@ -29,9 +31,10 @@ void main() {
     expect(komiTopBarVersionText('2.0.0'), 'Version 2.0');
     expect(komiTopBarVersionText('2.1.0'), 'Version 2.1');
     expect(komiFooterVersionText(), 'KomiRemote Version 2.0');
-    expect(kKomiVersionBadgeBackground, const Color(0xFF1F3A2C));
-    expect(kKomiVersionBadgeForeground, const Color(0xFF4FBB85));
-    expect(kKomiVersionBadgeRadius, 20);
+    expect(KomiAboutPalette.dark.badgeBackground, const Color(0xFF1F3A2C));
+    expect(KomiAboutPalette.dark.badgeForeground, const Color(0xFF4FBB85));
+    expect(KomiAboutPalette.light.badgeBackground, const Color(0xFFE7F4ED));
+    expect(KomiAboutPalette.light.badgeForeground, const Color(0xFF238454));
     expect(kKomiHomeTabKey, 'Home');
     expect(kKomiSettingsTabKey, 'Settings');
     for (final label in [komiTopBarVersionText(), komiFooterVersionText()]) {
@@ -135,6 +138,8 @@ void main() {
     var tab = 0;
     await tester.pumpWidget(MaterialApp(
       locale: const Locale('fr'),
+      theme: ThemeData(brightness: Brightness.dark),
+      themeAnimationDuration: Duration.zero,
       home: Scaffold(
         body: KomiTopBar(
           panel: const Color(0xFF1E2126),
@@ -182,16 +187,13 @@ void main() {
     expect(find.text('Paramètres'), findsOneWidget);
     expect(find.text('Version 2.0'), findsOneWidget);
     expect(find.text('v2.0'), findsNothing);
-    final badge =
-        tester.widget<Container>(find.byKey(const Key('komi-top-version')));
+    expect(find.byType(KomiVersionBadge), findsOneWidget);
+    final badge = _topBadge(tester);
     final decoration = badge.decoration! as BoxDecoration;
-    expect(decoration.color, kKomiVersionBadgeBackground);
-    expect(
-      decoration.borderRadius,
-      BorderRadius.circular(kKomiVersionBadgeRadius),
-    );
+    expect(decoration.color, KomiAboutPalette.dark.badgeBackground);
+    expect(decoration.borderRadius, BorderRadius.circular(20));
     final version = tester.widget<Text>(find.text('Version 2.0'));
-    expect(version.style!.color, kKomiVersionBadgeForeground);
+    expect(version.style!.color, KomiAboutPalette.dark.badgeForeground);
     expect(version.style!.fontSize, 12);
     expect(find.byIcon(Icons.menu), findsOneWidget);
     expect(find.byKey(const Key('komi-logo')), findsOneWidget);
@@ -210,6 +212,7 @@ void main() {
 
     await tester.pumpWidget(MaterialApp(
       theme: ThemeData(brightness: Brightness.light),
+      themeAnimationDuration: Duration.zero,
       home: Scaffold(
         body: KomiTopBar(
           panel: const Color(0xFFFFFFFF),
@@ -233,14 +236,24 @@ void main() {
         ),
       ),
     ));
-    final lightBadge =
-        tester.widget<Container>(find.byKey(const Key('komi-top-version')));
-    final lightDecoration = lightBadge.decoration! as BoxDecoration;
-    expect(lightDecoration.color, const Color(0xFF1F3A2C));
+    final lightDecoration = _topBadge(tester).decoration! as BoxDecoration;
+    expect(lightDecoration.color, KomiAboutPalette.light.badgeBackground);
     expect(
       tester.widget<Text>(find.text('Version 2.0')).style!.color,
-      const Color(0xFF4FBB85),
+      KomiAboutPalette.light.badgeForeground,
     );
+  });
+
+  test('la barre réutilise le badge d\'À propos', () {
+    final top = File('lib/desktop/widgets/komi_top_bar.dart').readAsStringSync();
+    final badge =
+        File('lib/desktop/widgets/komi_version_badge.dart').readAsStringSync();
+    expect(top.contains('class KomiVersionBadge'), isFalse);
+    expect(top.contains("Key('komi-top-version')"), isTrue);
+    expect(top.contains('KomiVersionBadge('), isTrue);
+    expect(badge.contains('class KomiVersionBadge'), isTrue);
+    expect(badge.contains('palette.badgeBackground'), isTrue);
+    expect(badge.contains('palette.badgeForeground'), isTrue);
   });
 
   testWidgets('carte de connexion : titre à gauche, loupe et bouton scindé',
@@ -516,4 +529,13 @@ void main() {
     expect(hint.contains('!'), isFalse);
     expect(hint.contains('\u2014'), isFalse);
   });
+}
+
+Container _topBadge(WidgetTester tester) {
+  return tester.widget<Container>(
+    find.descendant(
+      of: find.byKey(const Key('komi-top-version')),
+      matching: find.byType(Container),
+    ),
+  );
 }

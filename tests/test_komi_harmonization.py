@@ -53,17 +53,19 @@ class KomiHarmonization(unittest.TestCase):
         tabs = PEER_TABS.read_text(encoding="utf-8")
         self.assertIn("Color _komiPeerActionColor", source)
         select_all = source.split("Widget selectAll(", 1)[1].split("Widget closeSelection(", 1)[0]
-        self.assertIn("color: _komiPeerActionColor(context)", select_all)
+        self.assertIn("KomiToolIcon(", select_all)
+        self.assertIn("fallback: _komiPeerActionColor(context)", select_all)
         self.assertRegex(source, r"isKomiRemote\s*\?\s*MyTheme\.accent")
         self.assertIn("_komiPeerActionColor(context", source)
         self.assertIn("accent: KomiPalette.of(context).accent", source)
         self.assertRegex(source, r"return active \? palette\.accent : palette\.muted")
         self.assertIn(
-            "color: _komiDesktopToolColor(context, active: true)",
+            "fallback: _komiDesktopToolColor(context, active: true)",
             source,
         )
+        self.assertIn("svgAsset: 'assets/checkbox-outline.svg'", source)
         self.assertIn(
-            "colorFilter: svgColor(_komiDesktopToolColor(context, active: false))",
+            "fallback: _komiDesktopToolColor(context, active: false)",
             source,
         )
         self.assertRegex(tabs, r"selected \? accent : muted")

@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter_hbb/desktop/komi_about_palette.dart';
 import 'package:flutter_hbb/desktop/widgets/komi_left_panel_logic.dart';
 
 void main() {
@@ -31,12 +32,17 @@ void main() {
     });
 
     test('le dégradé du logo reprend À propos et reste lisible en clair', () {
+      expect(KomiLogoZoneGradient.dark.top, KomiAboutPalette.dark.heroTop);
+      expect(KomiLogoZoneGradient.dark.bottom, KomiAboutPalette.dark.heroBottom);
       expect(KomiLogoZoneGradient.dark.top, const Color(0xFF25302A));
       expect(KomiLogoZoneGradient.dark.bottom, const Color(0xFF23262B));
       expect(
           KomiLogoZoneGradient.of(Brightness.dark).top, const Color(0xFF25302A));
       final light = KomiLogoZoneGradient.of(Brightness.light);
-      expect(light.top, const Color(0xFFE7F4ED));
+      expect(light.top, KomiAboutPalette.light.heroTop);
+      expect(light.bottom, KomiAboutPalette.light.heroBottom);
+      expect(light.top, kKomiAboutGradientTopLight);
+      expect(light.top, const Color(0xFFE4F5EC));
       expect(light.bottom, KomiLeftPalette.light.panel);
       final darkGradient = KomiLogoZoneGradient.dark.toLinear();
       expect(darkGradient.begin, Alignment.topCenter);
@@ -97,7 +103,7 @@ void main() {
       expect(tester.getSize(find.byKey(const Key('logo-zone'))).width, 280);
 
       final light = await pump(Brightness.light);
-      expect(light.colors, const [Color(0xFFE7F4ED), Color(0xFFFFFFFF)]);
+      expect(light.colors, const [Color(0xFFE4F5EC), Color(0xFFFFFFFF)]);
     });
   });
 

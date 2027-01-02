@@ -95,6 +95,38 @@ void main() {
     expect(decoration.borderRadius, BorderRadius.circular(20));
   });
 
+  testWidgets('the shared badge follows the about palette', (tester) async {
+    Future<void> pump(Brightness brightness) {
+      return tester.pumpWidget(MaterialApp(
+        theme: ThemeData(brightness: brightness),
+        themeAnimationDuration: Duration.zero,
+        home: const KomiVersionBadge(version: '2.0.0'),
+      ));
+    }
+
+    await pump(Brightness.dark);
+    expect(
+      tester.widget<Text>(find.text('Version 2.0')).style!.color,
+      KomiAboutPalette.dark.badgeForeground,
+    );
+    var box = tester.widget<Container>(find.byType(Container));
+    expect(
+      (box.decoration! as BoxDecoration).color,
+      KomiAboutPalette.dark.badgeBackground,
+    );
+
+    await pump(Brightness.light);
+    expect(
+      tester.widget<Text>(find.text('Version 2.0')).style!.color,
+      KomiAboutPalette.light.badgeForeground,
+    );
+    box = tester.widget<Container>(find.byType(Container));
+    expect(
+      (box.decoration! as BoxDecoration).color,
+      KomiAboutPalette.light.badgeBackground,
+    );
+  });
+
   testWidgets('the about card matches the mockup and shows live fields',
       (tester) async {
     tester.view.physicalSize = const Size(1400, 820);

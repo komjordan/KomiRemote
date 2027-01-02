@@ -7,6 +7,7 @@ import 'package:flutter_hbb/common.dart';
 import 'package:flutter_hbb/common/formatter/id_formatter.dart' show trimID;
 import 'package:flutter_hbb/desktop/komi_device_name.dart';
 import 'package:flutter_hbb/desktop/komi_public_names.dart';
+import 'package:flutter_hbb/desktop/komi_tool_icon.dart';
 import 'package:flutter_hbb/desktop/widgets/komi_left_panel_logic.dart';
 import 'package:flutter_hbb/models/platform_model.dart';
 import 'package:flutter_hbb/models/server_model.dart';
@@ -365,15 +366,19 @@ class _KomiLeftPanelState extends State<KomiLeftPanel> {
                   ),
                 ),
               ),
-              IconButton(
-                tooltip: komiLeftCopy('theme', french: french),
-                onPressed: _toggleTheme,
-                icon: Icon(Icons.wb_sunny_outlined,
-                    size: 16, color: colors.muted),
-                padding: EdgeInsets.zero,
-                constraints:
-                    const BoxConstraints.tightFor(width: 30, height: 30),
-                splashRadius: 16,
+              KomiHoverTone(
+                child: IconButton(
+                  tooltip: komiLeftCopy('theme', french: french),
+                  onPressed: _toggleTheme,
+                  icon: const KomiToolIcon(
+                    icon: Icons.wb_sunny_outlined,
+                    size: 16,
+                  ),
+                  padding: EdgeInsets.zero,
+                  constraints:
+                      const BoxConstraints.tightFor(width: 30, height: 30),
+                  splashRadius: 16,
+                ),
               ),
             ],
           ),
@@ -469,7 +474,7 @@ class _KomiLeftPanelState extends State<KomiLeftPanel> {
           ),
           child: Row(
             children: [
-              Icon(Icons.alternate_email, size: 16, color: colors.muted),
+              const KomiToolIcon(icon: Icons.alternate_email, size: 16),
               const SizedBox(width: 8),
               Expanded(
                 child: TextField(
@@ -527,7 +532,6 @@ class _KomiLeftPanelState extends State<KomiLeftPanel> {
           buttonWidth: _textWidth(context, label, buttonStyle) + 28,
         );
         final status = _nameStatus(
-          colors,
           view,
           statusStyle,
           maxLines: sideBySide ? 1 : 2,
@@ -555,7 +559,6 @@ class _KomiLeftPanelState extends State<KomiLeftPanel> {
   }
 
   Widget _nameStatus(
-    KomiLeftPalette colors,
     KomiLeftNameView view,
     TextStyle statusStyle, {
     required int maxLines,
@@ -565,7 +568,7 @@ class _KomiLeftPanelState extends State<KomiLeftPanel> {
     return Row(
       children: [
         if (available) ...[
-          Icon(Icons.check, size: 14, color: colors.accent),
+          const KomiToolIcon(icon: Icons.check, size: 14, active: true),
           const SizedBox(width: 5),
         ],
         Flexible(
@@ -727,8 +730,8 @@ class _KomiBrand extends StatelessWidget {
           width: 43,
           height: 43,
           filterQuality: FilterQuality.medium,
-          errorBuilder: (context, error, stackTrace) => Icon(
-            Icons.desktop_windows_outlined,
+          errorBuilder: (context, error, stackTrace) => KomiToolIcon(
+            icon: Icons.desktop_windows_outlined,
             size: 43,
             color: colors.accent,
           ),
@@ -797,21 +800,23 @@ class _KomiBorderIcon extends StatelessWidget {
     final enabled = onPressed != null;
     return Tooltip(
       message: tooltip,
-      child: InkWell(
-        onTap: onPressed,
-        borderRadius: BorderRadius.circular(7),
-        child: Container(
-          width: 30,
-          height: 30,
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(7),
-            border: Border.all(color: colors.line),
-          ),
-          child: Icon(
-            icon,
-            size: 16,
-            color: enabled ? colors.muted : colors.muted.withOpacity(0.4),
+      child: KomiHoverTone(
+        child: InkWell(
+          onTap: onPressed,
+          borderRadius: BorderRadius.circular(7),
+          child: Container(
+            width: 30,
+            height: 30,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(7),
+              border: Border.all(color: colors.line),
+            ),
+            child: KomiToolIcon(
+              icon: icon,
+              size: 16,
+              enabled: enabled,
+            ),
           ),
         ),
       ),

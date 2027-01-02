@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_hbb/common.dart';
 import 'package:flutter_hbb/common/formatter/id_formatter.dart';
 import 'package:flutter_hbb/desktop/komi_connection_log.dart';
+import 'package:flutter_hbb/desktop/komi_tool_icon.dart';
 import 'package:flutter_hbb/models/platform_model.dart';
 
 /// French copy follows the C-final mockup. Shared language files keep the
@@ -413,30 +414,33 @@ class KomiConnectionLogTable extends StatelessWidget {
   /// and expand.
   Widget _toggle(KomiPalette palette, {required bool showLabel}) {
     final action = expanded ? copy.collapse : copy.expand;
-    final button = InkWell(
-      key: const Key('komi-log-toggle'),
-      onTap: onToggle,
-      child: SizedBox(
-        height: 41,
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (showLabel)
-              Text(
-                action,
-                style: TextStyle(
-                  color: palette.muted,
-                  fontSize: 12,
-                  fontWeight: FontWeight.w400,
+    final button = KomiHoverTone(
+      child: InkWell(
+        key: const Key('komi-log-toggle'),
+        onTap: onToggle,
+        child: SizedBox(
+          height: 41,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (showLabel)
+                Text(
+                  action,
+                  style: TextStyle(
+                    color: palette.muted,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w400,
+                  ),
                 ),
+              if (showLabel) const SizedBox(width: 5),
+              KomiToolIcon(
+                icon: expanded
+                    ? Icons.keyboard_arrow_down
+                    : Icons.keyboard_arrow_up,
+                size: 16,
               ),
-            if (showLabel) const SizedBox(width: 5),
-            Icon(
-              expanded ? Icons.keyboard_arrow_down : Icons.keyboard_arrow_up,
-              size: 16,
-              color: palette.muted,
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
@@ -609,8 +613,8 @@ class _LogRow extends StatelessWidget {
                 padding: EdgeInsets.symmetric(horizontal: cellPad),
                 child: Row(
                   children: [
-                    Icon(
-                      incoming ? Icons.south_west : Icons.north_east,
+                    KomiToolIcon(
+                      icon: incoming ? Icons.south_west : Icons.north_east,
                       size: 15,
                       color: color,
                     ),
