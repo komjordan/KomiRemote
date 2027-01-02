@@ -51,6 +51,55 @@ class KomiLeftPalette {
       brightness == Brightness.dark ? dark : light;
 }
 
+/// Vertical wash behind the home logo.
+///
+/// Dark stops are the À propos header: 180deg, #25302A to #23262B.
+/// The light wash uses the same green family as the light accent, then
+/// fades into the white panel so the dark wordmark stays readable.
+class KomiLogoZoneGradient {
+  final Color top;
+  final Color bottom;
+
+  const KomiLogoZoneGradient({required this.top, required this.bottom});
+
+  static const dark = KomiLogoZoneGradient(
+    top: Color(0xFF25302A),
+    bottom: Color(0xFF23262B),
+  );
+
+  static const light = KomiLogoZoneGradient(
+    top: Color(0xFFE7F4ED),
+    bottom: Color(0xFFFFFFFF),
+  );
+
+  static KomiLogoZoneGradient of(Brightness brightness) =>
+      brightness == Brightness.dark ? dark : light;
+
+  LinearGradient toLinear() => LinearGradient(
+        begin: Alignment.topCenter,
+        end: Alignment.bottomCenter,
+        colors: [top, bottom],
+      );
+}
+
+/// Full-width logo band. The connection-name section stays outside this widget.
+class KomiLogoZoneBackdrop extends StatelessWidget {
+  final Widget child;
+
+  const KomiLogoZoneBackdrop({super.key, required this.child});
+
+  @override
+  Widget build(BuildContext context) {
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        gradient: KomiLogoZoneGradient.of(Theme.of(context).brightness)
+            .toLinear(),
+      ),
+      child: child,
+    );
+  }
+}
+
 bool komiLeftUsesFrench(String locale) {
   final value = locale.toLowerCase().replaceAll('_', '-');
   return value == 'fr' || value.startsWith('fr-');

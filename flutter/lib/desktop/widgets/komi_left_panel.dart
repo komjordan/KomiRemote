@@ -297,9 +297,11 @@ class _KomiLeftPanelState extends State<KomiLeftPanel> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const Padding(
-            padding: EdgeInsets.fromLTRB(18, 18, 18, 23),
-            child: _KomiBrand(),
+          const KomiLogoZoneBackdrop(
+            child: Padding(
+              padding: EdgeInsets.fromLTRB(18, 18, 18, 23),
+              child: _KomiBrand(),
+            ),
           ),
           if (widget.showIdentity)
             Padding(

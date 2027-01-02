@@ -13,9 +13,9 @@ import 'package:flutter_hbb/desktop/komi_branding.dart';
 import 'package:flutter_hbb/desktop/widgets/komi_portable_banner.dart';
 import 'package:flutter_hbb/common/formatter/id_formatter.dart' show trimID;
 import 'package:flutter_hbb/desktop/widgets/komi_left_panel.dart';
+import 'package:flutter_hbb/desktop/widgets/komi_top_bar.dart';
 import 'package:flutter_hbb/desktop/komi_public_names.dart';
 import 'package:flutter_hbb/desktop/komi_update.dart';
-import 'package:flutter_hbb/desktop/komi_update_logic.dart';
 import 'package:flutter_hbb/desktop/pages/connection_page.dart';
 import 'package:flutter_hbb/desktop/pages/desktop_setting_page.dart';
 import 'package:flutter_hbb/desktop/pages/desktop_tab_page.dart';
@@ -316,7 +316,8 @@ class _DesktopHomePageState extends State<DesktopHomePage>
               child: Align(
                 alignment: Alignment.centerLeft,
                 child: Text(
-                  'KomiRemote v${komiProductVersionLabel()}',
+                  komiFooterVersionText(),
+                  key: const Key('komi-footer-version'),
                   style: TextStyle(color: palette.muted, fontSize: 12),
                 ),
               ),
