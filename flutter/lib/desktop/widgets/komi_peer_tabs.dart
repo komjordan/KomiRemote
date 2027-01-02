@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_hbb/common/komi_menu_highlight.dart';
 
 /// Large fenêtre : libellés visibles. 900 px les masque, 1400 px les montre.
 const double kKomiPeerTabsWideWindow = 1100;
@@ -37,7 +38,7 @@ class KomiPeerTabSpec {
 }
 
 /// Un onglet de postes. Sur fenêtre étroite, l'icône seule porte le tooltip.
-class KomiPeerTab extends StatelessWidget {
+class KomiPeerTab extends StatefulWidget {
   final IconData icon;
   final String label;
   final bool selected;
@@ -58,55 +59,95 @@ class KomiPeerTab extends StatelessWidget {
   });
 
   @override
+  State<KomiPeerTab> createState() => _KomiPeerTabState();
+}
+
+class _KomiPeerTabState extends State<KomiPeerTab> {
+  bool _hover = false;
+
+  @override
   Widget build(BuildContext context) {
-    final color = selected ? accent : muted;
-    final tab = InkWell(
-      onTap: onTap,
-      child: SizedBox(
-        height: 42,
-        child: Stack(
-          alignment: Alignment.center,
-          children: [
-            Padding(
-              padding: EdgeInsets.symmetric(horizontal: showLabel ? 12 : 13),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(icon, size: 18, color: color),
-                  if (showLabel) ...[
-                    const SizedBox(width: 7),
-                    Text(
-                      label,
-                      style: TextStyle(
-                        color: color,
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ],
-                ],
-              ),
-            ),
-            Positioned(
-              left: 0,
-              right: 0,
-              bottom: 0,
-              child: SizedBox(
-                key: selected ? const Key('komi-peer-tab-underline') : null,
-                height: 2,
-                child: ColoredBox(
-                  color: selected
-                      ? const Color(0xFF4FBB85)
-                      : const Color(0x00000000),
+    final KomiMenuHighlight colors = KomiMenuHighlight.of(context);
+    final Color background;
+    final Color foreground;
+    if (widget.selected) {
+      background = _hover ? colors.selectedHover : colors.selected;
+      foreground = colors.onSelected;
+    } else if (_hover) {
+      background = colors.hover;
+      foreground = colors.onHover;
+    } else {
+      background = const Color(0x00000000);
+      foreground = widget.muted;
+    }
+    // L'accent historique disparaît sur le vert plein. On le garde seulement
+    // s'il contraste encore avec le fond.
+    final Color line = widget.selected &&
+            KomiMenuHighlight.contrastRatio(widget.accent, background) >= 3
+        ? widget.accent
+        : widget.selected
+            ? colors.onSelected
+            : const Color(0x00000000);
+    final tab = MouseRegion(
+      onEnter: (_) {
+        if (!_hover) setState(() => _hover = true);
+      },
+      onExit: (_) {
+        if (_hover) setState(() => _hover = false);
+      },
+      child: InkWell(
+        onTap: widget.onTap,
+        hoverColor: Colors.transparent,
+        highlightColor: Colors.transparent,
+        splashColor: Colors.transparent,
+        child: ColoredBox(
+          color: background,
+          child: SizedBox(
+            height: 42,
+            child: Stack(
+              alignment: Alignment.center,
+              children: [
+                Padding(
+                  padding: EdgeInsets.symmetric(
+                      horizontal: widget.showLabel ? 12 : 13),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(widget.icon, size: 18, color: foreground),
+                      if (widget.showLabel) ...[
+                        const SizedBox(width: 7),
+                        Text(
+                          widget.label,
+                          style: TextStyle(
+                            color: foreground,
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
                 ),
-              ),
+                Positioned(
+                  left: 0,
+                  right: 0,
+                  bottom: 0,
+                  child: SizedBox(
+                    key: widget.selected
+                        ? const Key('komi-peer-tab-underline')
+                        : null,
+                    height: 2,
+                    child: ColoredBox(color: line),
+                  ),
+                ),
+              ],
             ),
-          ],
+          ),
         ),
       ),
     );
-    if (showLabel) return tab;
-    return Tooltip(message: label, child: tab);
+    if (widget.showLabel) return tab;
+    return Tooltip(message: widget.label, child: tab);
   }
 }
 

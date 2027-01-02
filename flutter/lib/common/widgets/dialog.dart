@@ -18,6 +18,7 @@ import 'package:flutter_hbb/common/formatter/id_formatter.dart' show trimID;
 import 'package:flutter_hbb/desktop/komi_public_names.dart';
 
 import '../../common.dart';
+import '../komi_menu_highlight.dart';
 import '../../models/model.dart';
 import '../../models/platform_model.dart';
 import 'address_book.dart';
@@ -2687,8 +2688,12 @@ void addPeersToAbDialog(
                   }
                 },
                 dropdownMenuEntries: names
-                    .map((e) => DropdownMenuEntry(
-                        value: e, label: gFFI.abModel.translatedName(e)))
+                    .map((e) => KomiMenuHighlight.dropdownEntry<String>(
+                          context: context,
+                          value: e,
+                          label: gFFI.abModel.translatedName(e),
+                          selected: e == currentName.value,
+                        ))
                     .toList(),
                 inputDecorationTheme: InputDecorationTheme(
                     isDense: true, border: UnderlineInputBorder()),

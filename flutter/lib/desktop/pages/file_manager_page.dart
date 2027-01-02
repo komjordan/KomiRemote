@@ -22,6 +22,7 @@ import 'package:flutter_hbb/web/dummy.dart'
 import '../../consts.dart';
 import '../../desktop/widgets/material_mod_popup_menu.dart' as mod_menu;
 import '../../common.dart';
+import '../../common/komi_menu_highlight.dart';
 import '../../models/model.dart';
 import '../../models/platform_model.dart';
 import '../widgets/popup_menu.dart';
@@ -1152,21 +1153,17 @@ class _FileManagerViewState extends State<FileManagerView> {
 
           return Padding(
             padding: EdgeInsets.symmetric(vertical: 1),
-            child: Obx(() => Container(
-                decoration: BoxDecoration(
-                  color: selectedItems.items.contains(entry)
-                      ? MyTheme.button
-                      : Theme.of(context).cardColor,
-                  borderRadius: BorderRadius.all(
-                    Radius.circular(5.0),
-                  ),
-                  border: rightClickEntry.value == entry
-                      ? Border.all(
-                          color: MyTheme.button,
-                          width: 1.0,
-                        )
-                      : null,
-                ),
+            child: Obx(() => KomiHighlightBox(
+                selected: selectedItems.items.contains(entry),
+                idleColor: Theme.of(context).cardColor,
+                radius: const BorderRadius.all(Radius.circular(5.0)),
+                border: rightClickEntry.value == entry
+                    ? Border.all(
+                        color: KomiMenuHighlight.green,
+                        width: 1.0,
+                      )
+                    : null,
+                builder: (context, fg) => Container(
                 key: ValueKey(entry.name),
                 height: kDesktopFileTransferRowHeight,
                 child: Column(
@@ -1188,27 +1185,24 @@ class _FileManagerViewState extends State<FileManagerView> {
                                             ? Image(
                                                     image: iconHardDrive,
                                                     fit: BoxFit.scaleDown,
-                                                    color: Theme.of(context)
-                                                        .iconTheme
-                                                        .color
-                                                        ?.withOpacity(0.7))
+                                                    color: fg ??
+                                                        Theme.of(context)
+                                                            .iconTheme
+                                                            .color
+                                                            ?.withOpacity(0.7))
                                                 .paddingAll(4)
                                             : SvgPicture.asset(
                                                 entry.isFile
                                                     ? "assets/file.svg"
                                                     : "assets/folder.svg",
-                                                colorFilter: svgColor(
+                                                colorFilter: svgColor(fg ??
                                                     Theme.of(context)
                                                         .tabBarTheme
                                                         .labelColor),
                                               ),
                                         Expanded(
                                             child: Text(entry.name.nonBreaking,
-                                                style: TextStyle(
-                                                    color: selectedItems.items
-                                                            .contains(entry)
-                                                        ? Colors.white
-                                                        : null),
+                                                style: TextStyle(color: fg),
                                                 overflow:
                                                     TextOverflow.ellipsis))
                                       ]),
@@ -1233,10 +1227,7 @@ class _FileManagerViewState extends State<FileManagerView> {
                                         overflow: TextOverflow.ellipsis,
                                         style: TextStyle(
                                           fontSize: 12,
-                                          color: selectedItems.items
-                                                  .contains(entry)
-                                              ? Colors.white70
-                                              : MyTheme.darkGray,
+                                          color: fg ?? MyTheme.darkGray,
                                         ),
                                       )),
                                 ),
@@ -1260,10 +1251,7 @@ class _FileManagerViewState extends State<FileManagerView> {
                                     overflow: TextOverflow.ellipsis,
                                     style: TextStyle(
                                         fontSize: 10,
-                                        color:
-                                            selectedItems.items.contains(entry)
-                                                ? Colors.white70
-                                                : MyTheme.darkGray),
+                                        color: fg ?? MyTheme.darkGray),
                                   ),
                                 ),
                                 onTap: onTap,
@@ -1276,7 +1264,7 @@ class _FileManagerViewState extends State<FileManagerView> {
                       ),
                     ),
                   ],
-                ))),
+                )))),
           );
         });
 

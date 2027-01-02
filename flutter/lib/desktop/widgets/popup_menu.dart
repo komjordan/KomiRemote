@@ -6,6 +6,7 @@ import 'package:flutter/rendering.dart' show RenderListBody;
 import 'package:get/get.dart';
 
 import '../../common.dart';
+import '../../common/komi_menu_highlight.dart';
 import './material_mod_popup_menu.dart' as mod_menu;
 
 // https://stackoverflow.com/questions/68318314/flutter-popup-menu-inside-popup-menu
@@ -149,10 +150,8 @@ abstract class MenuEntryBase<T> {
   });
   List<mod_menu.PopupMenuEntry<T>> build(BuildContext context, MenuConfig conf);
 
-  enabledStyle(BuildContext context) => TextStyle(
-      color: Theme.of(context).textTheme.titleLarge?.color,
-      fontSize: MenuConfig.fontSize,
-      fontWeight: FontWeight.normal);
+  enabledStyle(BuildContext context) => const TextStyle(
+      fontSize: MenuConfig.fontSize, fontWeight: FontWeight.normal);
   disabledStyle() => TextStyle(
       color: Colors.grey,
       fontSize: MenuConfig.fontSize,
@@ -252,37 +251,44 @@ class MenuEntryRadios<T> extends MenuEntryBase<T> {
       }
     }
 
-    final child = Container(
-      padding: padding,
-      alignment: AlignmentDirectional.centerStart,
-      constraints:
-          BoxConstraints(minHeight: conf.height, maxHeight: conf.height),
-      child: Row(
-        children: [
-          getTextChild(),
-          Expanded(
-              child: Align(
-                  alignment: Alignment.centerRight,
-                  child: Transform.scale(
-                    scale: MenuConfig.iconScale,
-                    child: Obx(() => opt.value == curOption.value
-                        ? IconButton(
-                            padding:
-                                const EdgeInsets.fromLTRB(8.0, 0.0, 8.0, 0.0),
-                            hoverColor: Colors.transparent,
-                            focusColor: Colors.transparent,
-                            onPressed: () {},
-                            icon: Icon(
-                              Icons.check,
-                              color: (opt.enabled ?? true.obs).isTrue
-                                  ? conf.commonColor
-                                  : Colors.grey,
-                            ))
-                        : const SizedBox.shrink()),
-                  ))),
-        ],
-      ),
-    );
+    final child = Obx(() {
+      final bool checked = opt.value == curOption.value;
+      final KomiMenuHighlight colors = KomiMenuHighlight.of(context);
+      return KomiMenuRow(
+        selected: checked,
+        child: Container(
+          padding: padding,
+          alignment: AlignmentDirectional.centerStart,
+          constraints:
+              BoxConstraints(minHeight: conf.height, maxHeight: conf.height),
+          child: Row(
+            children: [
+              getTextChild(),
+              Expanded(
+                  child: Align(
+                      alignment: Alignment.centerRight,
+                      child: Transform.scale(
+                        scale: MenuConfig.iconScale,
+                        child: checked
+                            ? IconButton(
+                                padding: const EdgeInsets.fromLTRB(
+                                    8.0, 0.0, 8.0, 0.0),
+                                hoverColor: Colors.transparent,
+                                focusColor: Colors.transparent,
+                                onPressed: () {},
+                                icon: Icon(
+                                  Icons.check,
+                                  color: (opt.enabled ?? true.obs).isTrue
+                                      ? colors.onSelected
+                                      : Colors.grey,
+                                ))
+                            : const SizedBox.shrink(),
+                      ))),
+            ],
+          ),
+        ),
+      );
+    });
     onPressed() {
       if (opt.dismissOnClicked && Navigator.canPop(context)) {
         if (!_SubmenuScope.dismiss(context)) Navigator.pop(context);
@@ -363,40 +369,46 @@ class MenuEntrySubRadios<T> extends MenuEntryBase<T> {
       child: Container(
           width: conf.boxWidth,
           child: TextButton(
-            child: Container(
-              padding: padding,
-              alignment: AlignmentDirectional.centerStart,
-              constraints: BoxConstraints(
-                  minHeight: conf.height, maxHeight: conf.height),
-              child: Row(
-                children: [
-                  Text(
-                    opt.text,
-                    style: TextStyle(
-                        color: Theme.of(context).textTheme.titleLarge?.color,
-                        fontSize: MenuConfig.fontSize,
-                        fontWeight: FontWeight.normal),
+            child: Obx(() {
+              final bool checked = opt.value == curOption.value;
+              final KomiMenuHighlight colors = KomiMenuHighlight.of(context);
+              return KomiMenuRow(
+                selected: checked,
+                child: Container(
+                  padding: padding,
+                  alignment: AlignmentDirectional.centerStart,
+                  constraints: BoxConstraints(
+                      minHeight: conf.height, maxHeight: conf.height),
+                  child: Row(
+                    children: [
+                      Text(
+                        opt.text,
+                        style: const TextStyle(
+                            fontSize: MenuConfig.fontSize,
+                            fontWeight: FontWeight.normal),
+                      ),
+                      Expanded(
+                          child: Align(
+                        alignment: Alignment.centerRight,
+                        child: Transform.scale(
+                            scale: MenuConfig.iconScale,
+                            child: checked
+                                ? IconButton(
+                                    padding: EdgeInsets.zero,
+                                    hoverColor: Colors.transparent,
+                                    focusColor: Colors.transparent,
+                                    onPressed: () {},
+                                    icon: Icon(
+                                      Icons.check,
+                                      color: colors.onSelected,
+                                    ))
+                                : const SizedBox.shrink()),
+                      )),
+                    ],
                   ),
-                  Expanded(
-                      child: Align(
-                    alignment: Alignment.centerRight,
-                    child: Transform.scale(
-                        scale: MenuConfig.iconScale,
-                        child: Obx(() => opt.value == curOption.value
-                            ? IconButton(
-                                padding: EdgeInsets.zero,
-                                hoverColor: Colors.transparent,
-                                focusColor: Colors.transparent,
-                                onPressed: () {},
-                                icon: Icon(
-                                  Icons.check,
-                                  color: conf.commonColor,
-                                ))
-                            : const SizedBox.shrink())),
-                  )),
-                ],
-              ),
-            ),
+                ),
+              );
+            }),
             onPressed: () {
               if (opt.dismissOnClicked && Navigator.canPop(context)) {
                 if (!_SubmenuScope.dismiss(context)) Navigator.pop(context);
@@ -434,7 +446,7 @@ class MenuEntrySubRadios<T> extends MenuEntryBase<T> {
             alignment: Alignment.centerRight,
             child: Icon(
               Icons.keyboard_arrow_right,
-              color: conf.commonColor,
+              color: Theme.of(context).textTheme.titleLarge?.color,
             ),
           ))
         ]),
@@ -713,7 +725,8 @@ class MenuEntrySubMenu<T> extends MenuEntryBase<T> {
           Obx(() => Text(
                 text,
                 style: super.enabled!.value
-                    ? enabledStyle(context)
+                    ? enabledStyle(context).copyWith(
+                        color: Theme.of(context).textTheme.titleLarge?.color)
                     : disabledStyle(),
               )),
           Expanded(
@@ -724,7 +737,7 @@ class MenuEntrySubMenu<T> extends MenuEntryBase<T> {
               child: Obx(() => Icon(
                     Icons.keyboard_arrow_right,
                     color: super.enabled!.value
-                        ? Theme.of(context).unselectedWidgetColor
+                        ? Theme.of(context).textTheme.titleLarge?.color
                         : disabledStyle().color,
                   )),
             ),
@@ -893,7 +906,7 @@ class _PopupSubMenuItemState<T> extends State<_PopupSubMenuItem<T>> {
 
   @override
   Widget build(BuildContext context) {
-    final highlight = Theme.of(context).colorScheme.onSurface.withOpacity(0.08);
+    final highlight = KomiMenuHighlight.of(context).hover;
     final trigger = Obx(() => MouseRegion(
           onEnter: (_) => _hoverTrigger(true),
           onExit: (_) => _hoverTrigger(false),

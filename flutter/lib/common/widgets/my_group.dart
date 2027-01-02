@@ -10,6 +10,7 @@ import 'package:flutter_hbb/models/state_model.dart';
 import 'package:get/get.dart';
 
 import '../../common.dart';
+import '../komi_menu_highlight.dart';
 
 class MyGroup extends StatefulWidget {
   final EdgeInsets? menuPadding;
@@ -201,7 +202,10 @@ class _MyGroupState extends State<MyGroup> {
         isDuplicate && user.displayName.trim().isNotEmpty
             ? '${user.displayName} (@$username)'
             : dn;
-    return InkWell(onTap: () {
+    return InkWell(
+        hoverColor: Colors.transparent,
+        highlightColor: Colors.transparent,
+        onTap: () {
       isSelectedDeviceGroup.value = false;
       if (selectedAccessibleItemName.value != username) {
         selectedAccessibleItemName.value = username;
@@ -214,56 +218,62 @@ class _MyGroupState extends State<MyGroup> {
             selectedAccessibleItemName.value == username;
         final isMe = username == gFFI.userModel.userName.value;
         final colorMe = MyTheme.color(context).me!;
-        return Container(
-          decoration: BoxDecoration(
-            color: selected ? MyTheme.color(context).highlight : null,
-            border: Border(
-                bottom: BorderSide(
-                    width: 0.7,
-                    color: Theme.of(context).dividerColor.withOpacity(0.1))),
-          ),
-          child: Container(
-            child: Row(
-              children: [
-                Container(
-                  width: 20,
-                  height: 20,
-                  decoration: BoxDecoration(
-                    color: str2color(username, 0xAF),
-                    shape: BoxShape.circle,
-                  ),
-                  child: Align(
-                    alignment: Alignment.center,
-                    child: Center(
-                      child: Text(
-                        displayName.characters.first.toUpperCase(),
-                        style: TextStyle(color: Colors.white),
-                        textAlign: TextAlign.center,
+        return KomiHighlightBox(
+          selected: selected,
+          builder: (context, fg) {
+            final TextStyle? nameStyle =
+                fg == null ? null : TextStyle(color: fg);
+            return Container(
+              decoration: BoxDecoration(
+                border: Border(
+                    bottom: BorderSide(
+                        width: 0.7,
+                        color:
+                            Theme.of(context).dividerColor.withOpacity(0.1))),
+              ),
+              child: Row(
+                children: [
+                  Container(
+                    width: 20,
+                    height: 20,
+                    decoration: BoxDecoration(
+                      color: str2color(username, 0xAF),
+                      shape: BoxShape.circle,
+                    ),
+                    child: Align(
+                      alignment: Alignment.center,
+                      child: Center(
+                        child: Text(
+                          displayName.characters.first.toUpperCase(),
+                          style: TextStyle(color: Colors.white),
+                          textAlign: TextAlign.center,
+                        ),
                       ),
                     ),
-                  ),
-                ).marginOnly(right: 4),
-                if (isMe) Flexible(child: Text(displayName)),
-                if (isMe)
-                  Flexible(
-                    child: Container(
-                      margin: EdgeInsets.only(left: 5),
-                      padding: EdgeInsets.symmetric(horizontal: 3, vertical: 1),
-                      decoration: BoxDecoration(
-                          color: colorMe.withAlpha(20),
-                          borderRadius: BorderRadius.all(Radius.circular(2)),
-                          border: Border.all(color: colorMe.withAlpha(100))),
-                      child: Text(
-                        translate('Me'),
-                        style: TextStyle(
-                            color: colorMe.withAlpha(200), fontSize: 12),
+                  ).marginOnly(right: 4),
+                  if (isMe) Flexible(child: Text(displayName, style: nameStyle)),
+                  if (isMe)
+                    Flexible(
+                      child: Container(
+                        margin: EdgeInsets.only(left: 5),
+                        padding:
+                            EdgeInsets.symmetric(horizontal: 3, vertical: 1),
+                        decoration: BoxDecoration(
+                            color: colorMe.withAlpha(20),
+                            borderRadius: BorderRadius.all(Radius.circular(2)),
+                            border: Border.all(color: colorMe.withAlpha(100))),
+                        child: Text(
+                          translate('Me'),
+                          style: TextStyle(
+                              color: colorMe.withAlpha(200), fontSize: 12),
+                        ),
                       ),
                     ),
-                  ),
-                if (!isMe) Expanded(child: Text(displayName)),
-              ],
-            ).paddingSymmetric(vertical: 4),
-          ),
+                  if (!isMe) Expanded(child: Text(displayName, style: nameStyle)),
+                ],
+              ).paddingSymmetric(vertical: 4),
+            );
+          },
         );
       },
     )).marginSymmetric(horizontal: 12).marginOnly(bottom: 6);
@@ -271,7 +281,10 @@ class _MyGroupState extends State<MyGroup> {
 
   Widget _buildDeviceGroupItem(DeviceGroupPayload deviceGroup) {
     final name = deviceGroup.name;
-    return InkWell(onTap: () {
+    return InkWell(
+        hoverColor: Colors.transparent,
+        highlightColor: Colors.transparent,
+        onTap: () {
       isSelectedDeviceGroup.value = true;
       if (selectedAccessibleItemName.value != name) {
         selectedAccessibleItemName.value = name;
@@ -282,24 +295,26 @@ class _MyGroupState extends State<MyGroup> {
       () {
         bool selected = isSelectedDeviceGroup.value &&
             selectedAccessibleItemName.value == name;
-        return Container(
-          decoration: BoxDecoration(
-            color: selected ? MyTheme.color(context).highlight : null,
-            border: Border(
-                bottom: BorderSide(
-                    width: 0.7,
-                    color: Theme.of(context).dividerColor.withOpacity(0.1))),
-          ),
-          child: Container(
+        return KomiHighlightBox(
+          selected: selected,
+          builder: (context, fg) => Container(
+            decoration: BoxDecoration(
+              border: Border(
+                  bottom: BorderSide(
+                      width: 0.7,
+                      color: Theme.of(context).dividerColor.withOpacity(0.1))),
+            ),
             child: Row(
               children: [
                 Container(
                   width: 20,
                   height: 20,
                   child: Icon(IconFont.deviceGroupOutline,
-                      color: MyTheme.accent, size: 19),
+                      color: fg ?? MyTheme.accent, size: 19),
                 ).marginOnly(right: 4),
-                Expanded(child: Text(name)),
+                Expanded(
+                    child: Text(name,
+                        style: fg == null ? null : TextStyle(color: fg))),
               ],
             ).paddingSymmetric(vertical: 4),
           ),

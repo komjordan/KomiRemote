@@ -20,6 +20,7 @@ import 'package:get/get.dart';
 import 'package:flex_color_picker/flex_color_picker.dart';
 
 import '../../common.dart';
+import '../komi_menu_highlight.dart';
 import 'dialog.dart';
 import 'login.dart';
 
@@ -222,12 +223,32 @@ class _AddressBookState extends State<AddressBook> {
     final items = names
         .map((e) => DropdownMenuItem(value: e, child: buildItem(e)))
         .toList();
-    var menuItemStyleData = MenuItemStyleData(height: 36);
+    final KomiMenuHighlight colors = KomiMenuHighlight.of(context);
+    final MaterialStateProperty<Color?> overlay =
+        MaterialStateProperty.resolveWith((states) {
+      if (states.contains(MaterialState.pressed)) return colors.selectedHover;
+      if (states.contains(MaterialState.hovered) ||
+          states.contains(MaterialState.focused)) {
+        return colors.hover;
+      }
+      return Colors.transparent;
+    });
+    Widget selectedBuilder(BuildContext context, Widget child) =>
+        KomiMenuRow(selected: true, child: child);
+    var menuItemStyleData = MenuItemStyleData(
+      height: 36,
+      overlayColor: overlay,
+      selectedMenuItemBuilder: selectedBuilder,
+    );
     if (contains && items.length > 1) {
       items.insert(1, DropdownMenuItem(enabled: false, child: Divider()));
       List<double> customHeights = List.filled(items.length, 36);
       customHeights[1] = 4;
-      menuItemStyleData = MenuItemStyleData(customHeights: customHeights);
+      menuItemStyleData = MenuItemStyleData(
+        customHeights: customHeights,
+        overlayColor: overlay,
+        selectedMenuItemBuilder: selectedBuilder,
+      );
     }
     final TextEditingController textEditingController = TextEditingController();
 

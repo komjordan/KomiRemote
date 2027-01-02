@@ -1,0 +1,316 @@
+import 'package:flutter/material.dart';
+
+/// Surbrillance commune des menus, listes et onglets.
+///
+/// La sélection est le vert #4FBB85 avec un texte sombre. Le survol est une
+/// teinte plus claire ou plus sombre, jamais le même aplat, pour que les deux
+/// états restent distincts. Le texte et les icônes posés sur ces fonds visent
+/// un contraste d'au moins 4,5:1.
+class KomiMenuHighlight {
+  static const Color green = Color(0xFF4FBB85);
+  static const Color onGreen = Color(0xFF10261B);
+  static const Color selectedHoverGreen = Color(0xFF3FA874);
+  static const Color lightHover = Color(0xFFA7DDC2);
+  static const Color darkHover = Color(0xFF346651);
+  static const Color onDarkHover = Color(0xFFECEEF1);
+
+  final Color selected;
+  final Color onSelected;
+  final Color selectedHover;
+  final Color hover;
+  final Color onHover;
+
+  const KomiMenuHighlight._({
+    required this.selected,
+    required this.onSelected,
+    required this.selectedHover,
+    required this.hover,
+    required this.onHover,
+  });
+
+  static const light = KomiMenuHighlight._(
+    selected: green,
+    onSelected: onGreen,
+    selectedHover: selectedHoverGreen,
+    hover: lightHover,
+    onHover: onGreen,
+  );
+
+  static const dark = KomiMenuHighlight._(
+    selected: green,
+    onSelected: onGreen,
+    selectedHover: selectedHoverGreen,
+    hover: darkHover,
+    onHover: onDarkHover,
+  );
+
+  static KomiMenuHighlight of(BuildContext context) =>
+      Theme.of(context).brightness == Brightness.dark ? dark : light;
+
+  /// Rapport de contraste WCAG entre deux couleurs opaques.
+  static double contrastRatio(Color a, Color b) {
+    final double l1 = a.computeLuminance();
+    final double l2 = b.computeLuminance();
+    final double lighter = l1 > l2 ? l1 : l2;
+    final double darker = l1 > l2 ? l2 : l1;
+    return (lighter + 0.05) / (darker + 0.05);
+  }
+
+  bool _hot(Set<MaterialState> states) =>
+      states.contains(MaterialState.hovered) ||
+      states.contains(MaterialState.focused) ||
+      states.contains(MaterialState.pressed);
+
+  /// Style des [MenuItemButton]. Le premier plan reste nul au repos pour
+  /// laisser le thème fournir la couleur de texte. L'état clavier exact
+  /// `{focused}` renvoie une couleur sentinelle : [DropdownMenu] appelle
+  /// `withOpacity(0.12)` sur ce premier plan pour peindre la ligne active.
+  ButtonStyle menuItemStyle({bool selected = false}) {
+    return ButtonStyle(
+      backgroundColor: MaterialStateProperty.resolveWith((states) {
+        if (states.contains(MaterialState.disabled)) return null;
+        final bool hot = _hot(states);
+        if (selected && hot) return selectedHover;
+        if (selected) return this.selected;
+        if (hot) return hover;
+        return Colors.transparent;
+      }),
+      foregroundColor: MaterialStateProperty.resolveWith((states) {
+        if (states.contains(MaterialState.disabled)) return null;
+        if (states.length == 1 && states.contains(MaterialState.focused)) {
+          return KomiMenuKeyboardColor(
+            foreground: selected ? onSelected : onHover,
+            fill: selected ? this.selected : hover,
+          );
+        }
+        final bool hot = _hot(states);
+        if (selected) return onSelected;
+        if (hot) return onHover;
+        return null;
+      }),
+      iconColor: MaterialStateProperty.resolveWith((states) {
+        if (states.contains(MaterialState.disabled)) return null;
+        if (states.length == 1 && states.contains(MaterialState.focused)) {
+          return selected ? onSelected : onHover;
+        }
+        final bool hot = _hot(states);
+        if (selected) return onSelected;
+        if (hot) return onHover;
+        return null;
+      }),
+      overlayColor: const MaterialStatePropertyAll<Color>(Colors.transparent),
+    );
+  }
+
+  static DropdownMenuEntry<T> dropdownEntry<T>({
+    required BuildContext context,
+    required T value,
+    required String label,
+    required bool selected,
+  }) {
+    final KomiMenuHighlight colors = KomiMenuHighlight.of(context);
+    return DropdownMenuEntry<T>(
+      value: value,
+      label: label,
+      style: colors.menuItemStyle(selected: selected),
+      labelWidget: selected
+          ? KomiMenuRow(
+              selected: true,
+              child: Text(label, overflow: TextOverflow.ellipsis),
+            )
+          : null,
+    );
+  }
+}
+
+/// [DropdownMenu] remplace le fond de la ligne clavier par
+/// `foreground.withOpacity(0.12)`. Cette couleur ignore l'opacité demandée et
+/// renvoie le fond voulu. Sa valeur reste la couleur de texte, lisible si le
+/// bouton l'utilise vraiment.
+class KomiMenuKeyboardColor extends Color {
+  final Color fill;
+
+  KomiMenuKeyboardColor({required Color foreground, required this.fill})
+      : super(foreground.value);
+
+  @override
+  Color withOpacity(double opacity) => fill;
+}
+
+/// Indique qu'une ligne de menu représente la valeur courante.
+/// Doit envelopper l'entrée, pas seulement son enfant.
+class KomiPopupSelection extends InheritedWidget {
+  final bool selected;
+
+  const KomiPopupSelection({
+    super.key,
+    required this.selected,
+    required super.child,
+  });
+
+  static bool isSelected(BuildContext context) =>
+      context
+          .dependOnInheritedWidgetOfExactType<KomiPopupSelection>()
+          ?.selected ??
+      false;
+
+  @override
+  bool updateShouldNotify(KomiPopupSelection oldWidget) =>
+      selected != oldWidget.selected;
+}
+
+/// Ligne de menu ou de liste. Le fond opaque de la sélection couvre l'encre
+/// du parent. Sans [paintBackground], seul le texte change au survol : utile
+/// pour le bouton fermé d'une liste déroulante.
+class KomiMenuRow extends StatefulWidget {
+  final bool selected;
+  final bool paintBackground;
+  final Widget child;
+
+  const KomiMenuRow({
+    super.key,
+    required this.selected,
+    this.paintBackground = true,
+    required this.child,
+  });
+
+  @override
+  State<KomiMenuRow> createState() => _KomiMenuRowState();
+}
+
+class _KomiMenuRowState extends State<KomiMenuRow> {
+  bool _hovered = false;
+  bool _focused = false;
+  FocusNode? _focus;
+
+  void _onFocus() {
+    final bool focused = _focus?.hasFocus ?? false;
+    if (!mounted || focused == _focused) return;
+    setState(() => _focused = focused);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final FocusNode? next = Focus.maybeOf(context);
+    if (next == _focus) return;
+    _focus?.removeListener(_onFocus);
+    _focus = next;
+    _focused = _focus?.hasFocus ?? false;
+    _focus?.addListener(_onFocus);
+  }
+
+  @override
+  void dispose() {
+    _focus?.removeListener(_onFocus);
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final KomiMenuHighlight colors = KomiMenuHighlight.of(context);
+    final bool hot = _hovered || _focused;
+    Color? foreground;
+    Color? fill;
+    if (widget.selected) {
+      foreground = colors.onSelected;
+      fill = hot ? colors.selectedHover : colors.selected;
+    } else if (hot) {
+      foreground = colors.onHover;
+    }
+    Widget child = widget.child;
+    if (foreground != null) {
+      child = DefaultTextStyle.merge(
+        style: TextStyle(color: foreground),
+        child: IconTheme.merge(
+          data: IconThemeData(color: foreground),
+          child: child,
+        ),
+      );
+    }
+    if (widget.paintBackground && fill != null) {
+      child = ColoredBox(color: fill, child: child);
+    }
+    // Pas de LayoutBuilder : le menu mesure ses lignes avec IntrinsicWidth.
+    return MouseRegion(
+      onEnter: (_) {
+        if (!_hovered) setState(() => _hovered = true);
+      },
+      onExit: (_) {
+        if (_hovered) setState(() => _hovered = false);
+      },
+      child: child,
+    );
+  }
+}
+
+/// Fond de ligne pour les listes. [tinted] garde le survol au repos, par
+/// exemple une imprimante nommée alors que le mode n'est pas actif.
+class KomiHighlightBox extends StatefulWidget {
+  final bool selected;
+  final bool tinted;
+  final Color? idleColor;
+  final BorderRadius? radius;
+  final BoxBorder? border;
+  final Widget Function(BuildContext context, Color? foreground) builder;
+
+  const KomiHighlightBox({
+    super.key,
+    required this.selected,
+    required this.builder,
+    this.tinted = false,
+    this.idleColor,
+    this.radius,
+    this.border,
+  });
+
+  @override
+  State<KomiHighlightBox> createState() => _KomiHighlightBoxState();
+}
+
+class _KomiHighlightBoxState extends State<KomiHighlightBox> {
+  bool _hover = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final KomiMenuHighlight colors = KomiMenuHighlight.of(context);
+    final Color? background;
+    final Color? foreground;
+    if (widget.selected) {
+      background = _hover ? colors.selectedHover : colors.selected;
+      foreground = colors.onSelected;
+    } else if (_hover || widget.tinted) {
+      background = colors.hover;
+      foreground = colors.onHover;
+    } else {
+      background = widget.idleColor;
+      foreground = null;
+    }
+    Widget child = widget.builder(context, foreground);
+    if (foreground != null) {
+      child = DefaultTextStyle.merge(
+        style: TextStyle(color: foreground),
+        child: IconTheme.merge(
+          data: IconThemeData(color: foreground),
+          child: child,
+        ),
+      );
+    }
+    return MouseRegion(
+      onEnter: (_) {
+        if (!_hover) setState(() => _hover = true);
+      },
+      onExit: (_) {
+        if (_hover) setState(() => _hover = false);
+      },
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: background,
+          borderRadius: widget.radius,
+          border: widget.border,
+        ),
+        child: child,
+      ),
+    );
+  }
+}

@@ -8,6 +8,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_hbb/common/formatter/id_formatter.dart';
+import 'package:flutter_hbb/common/komi_menu_highlight.dart';
 import 'package:flutter_hbb/desktop/widgets/refresh_wrapper.dart';
 import 'package:flutter_hbb/desktop/widgets/tabbar_widget.dart';
 import 'package:flutter_hbb/main.dart';
@@ -552,7 +553,13 @@ class MyTheme {
     switchTheme: switchTheme(),
     radioTheme: radioTheme(),
     checkboxTheme: checkboxTheme,
-    listTileTheme: listTileTheme,
+    listTileTheme: listTileTheme.copyWith(
+      selectedTileColor: KomiMenuHighlight.light.selected,
+      selectedColor: KomiMenuHighlight.light.onSelected,
+    ),
+    menuButtonTheme: MenuButtonThemeData(
+      style: KomiMenuHighlight.light.menuItemStyle(),
+    ),
     menuBarTheme: MenuBarThemeData(
         style: MenuStyle(
             backgroundColor: MaterialStatePropertyAll(
@@ -695,7 +702,13 @@ class MyTheme {
     switchTheme: switchTheme(),
     radioTheme: radioTheme(),
     checkboxTheme: checkboxTheme,
-    listTileTheme: listTileTheme,
+    listTileTheme: listTileTheme.copyWith(
+      selectedTileColor: KomiMenuHighlight.dark.selected,
+      selectedColor: KomiMenuHighlight.dark.onSelected,
+    ),
+    menuButtonTheme: MenuButtonThemeData(
+      style: KomiMenuHighlight.dark.menuItemStyle(),
+    ),
     menuBarTheme: MenuBarThemeData(
         style: MenuStyle(
             backgroundColor: MaterialStatePropertyAll(
@@ -3955,7 +3968,15 @@ class ComboBox extends StatelessWidget {
             BorderRadius.circular(8), //border raiuds of dropdown button
       ),
       height: 42, // should be the height of a TextField
-      child: Obx(() => DropdownButton<String>(
+      child: Obx(() {
+        final KomiMenuHighlight colors = KomiMenuHighlight.of(context);
+        return Theme(
+          data: Theme.of(context).copyWith(
+            hoverColor: colors.hover,
+            focusColor: colors.hover,
+            highlightColor: colors.selectedHover,
+          ),
+          child: DropdownButton<String>(
             isExpanded: true,
             value: ref.value,
             elevation: 16,
@@ -3968,6 +3989,15 @@ class ComboBox extends StatelessWidget {
               Icons.expand_more_sharp,
               size: 20,
             ).marginOnly(right: 15),
+            selectedItemBuilder: (context) {
+              return values.map<Widget>((String value) {
+                return Text(
+                  value,
+                  style: const TextStyle(fontSize: 15),
+                  overflow: TextOverflow.ellipsis,
+                ).marginOnly(left: 15);
+              }).toList();
+            },
             onChanged: enabled
                 ? (String? newValue) {
                     if (newValue != null && newValue != ref.value) {
@@ -3980,14 +4010,19 @@ class ComboBox extends StatelessWidget {
             items: values.map<DropdownMenuItem<String>>((String value) {
               return DropdownMenuItem<String>(
                 value: value,
-                child: Text(
-                  value,
-                  style: const TextStyle(fontSize: 15),
-                  overflow: TextOverflow.ellipsis,
-                ).marginOnly(left: 15),
+                child: KomiMenuRow(
+                  selected: value == ref.value,
+                  child: Text(
+                    value,
+                    style: const TextStyle(fontSize: 15),
+                    overflow: TextOverflow.ellipsis,
+                  ).marginOnly(left: 15),
+                ),
               );
             }).toList(),
-          )),
+          ),
+        );
+      }),
     ).marginOnly(bottom: 5);
   }
 }

@@ -3,9 +3,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_hbb/common.dart' show MyTheme;
+import 'package:flutter_hbb/common/komi_menu_highlight.dart';
 import 'package:flutter_hbb/desktop/widgets/popup_menu.dart';
 
 import 'request_approval_menu_test.dart' as menu;
+
+Color _menuHover(ThemeData theme) => theme.brightness == Brightness.dark
+    ? KomiMenuHighlight.dark.hover
+    : KomiMenuHighlight.light.hover;
 
 void main() {
   testWidgets('submenu highlight stays steady while opening', (tester) async {
@@ -20,7 +25,7 @@ void main() {
         await tester.pump(Duration(milliseconds: milliseconds));
         final background = tester.widget<PhysicalShape>(find.descendant(
             of: menu.approvalRow, matching: find.byType(PhysicalShape)).first);
-        expect(background.color, theme.colorScheme.onSurface.withOpacity(0.08));
+        expect(background.color, _menuHover(theme));
         final innerButton = find.ancestor(
             of: find.text('Request approval'),
             matching: find.byType(TextButton)).first;
@@ -47,8 +52,7 @@ void main() {
       final innerButton =
           find.ancestor(of: text, matching: find.byType(TextButton)).first;
       final rowInk = Material.of(tester.element(innerButton)) as RenderObject;
-      expect(rowInk,
-          paints..rect(color: theme.colorScheme.onSurface.withOpacity(0.08)));
+      expect(rowInk, paints..rect(color: _menuHover(theme)));
       final innerInk = Material.of(tester.element(text)) as RenderObject;
       expect(innerInk, paints..rect(color: Colors.transparent));
       await tester.tap(text);
@@ -76,8 +80,7 @@ void main() {
         expect(Focus.of(tester.element(text)).hasPrimaryFocus, isTrue);
         await tester.pumpAndSettle();
         final ink = Material.of(tester.element(button)) as RenderObject;
-        expect(ink,
-            paints..rect(color: theme.colorScheme.onSurface.withOpacity(0.1)));
+        expect(ink, paints..rect(color: _menuHover(theme)));
         await tester.sendKeyEvent(LogicalKeyboardKey.tab);
         await tester.pump();
         if (action == 'Rename') {
@@ -178,10 +181,7 @@ void main() {
     final context = tester.element(button);
     expect(
         Material.of(context) as RenderObject,
-        paints
-          ..rect(
-              color:
-                  Theme.of(context).colorScheme.onSurface.withOpacity(0.08)));
+        paints..rect(color: KomiMenuHighlight.of(context).hover));
     await tester.tap(target);
     await tester.pump(const Duration(milliseconds: 600));
     await tester.pumpAndSettle();

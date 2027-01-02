@@ -8,6 +8,7 @@ import 'package:get/get.dart';
 import 'package:toggle_switch/toggle_switch.dart';
 
 import '../../common.dart';
+import '../../common/komi_menu_highlight.dart';
 import '../../common/widgets/dialog.dart';
 import '../../consts.dart';
 import '../../utils/android_documents.dart';
@@ -763,6 +764,8 @@ class _FileManagerViewState extends State<FileManagerView> {
               return widget.selectMode.value != SelectMode.none &&
                   widget.selectMode.value.eq(controller.selectedItems.isLocal);
             }();
+            final Color? selectedFg =
+                selected ? KomiMenuHighlight.of(context).onSelected : null;
             return Card(
               child: ListTile(
                 leading: entries[index].isDrive
@@ -771,28 +774,39 @@ class _FileManagerViewState extends State<FileManagerView> {
                         child: Image(
                             image: iconHardDrive,
                             fit: BoxFit.scaleDown,
-                            color: Theme.of(context)
-                                .iconTheme
-                                .color
-                                ?.withOpacity(0.7)))
+                            color: selectedFg ??
+                                Theme.of(context)
+                                    .iconTheme
+                                    .color
+                                    ?.withOpacity(0.7)))
                     : Icon(
                         entries[index].isFile
                             ? Icons.feed_outlined
                             : Icons.folder,
-                        size: 40),
+                        size: 40,
+                        color: selectedFg),
                 title: Text(entries[index].name),
                 selected: selected,
                 subtitle: entries[index].isDrive
                     ? null
                     : Text(
                         "${entries[index].lastModified().toString().replaceAll(".000", "")}   $sizeStr",
-                        style: TextStyle(fontSize: 12, color: MyTheme.darkGray),
+                        style: TextStyle(
+                            fontSize: 12,
+                            color: selectedFg ?? MyTheme.darkGray),
                       ),
                 trailing: entries[index].isDrive
                     ? null
                     : showCheckBox
                         ? Checkbox(
                             value: selected,
+                            fillColor: selected
+                                ? const MaterialStatePropertyAll(
+                                    KomiMenuHighlight.onGreen)
+                                : null,
+                            checkColor: selected
+                                ? KomiMenuHighlight.green
+                                : null,
                             onChanged: (v) {
                               if (v == null) return;
                               if (v && !selected) {
