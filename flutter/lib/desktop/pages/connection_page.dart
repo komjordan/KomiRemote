@@ -23,6 +23,7 @@ import '../../desktop/widgets/material_mod_popup_menu.dart' as mod_menu;
 import 'package:flutter_hbb/desktop/komi_branding.dart' show isKomiRemote;
 import 'package:flutter_hbb/desktop/komi_connection_log_view.dart';
 import 'package:flutter_hbb/desktop/widgets/komi_connect_card.dart';
+import 'package:flutter_hbb/desktop/widgets/komi_peer_tabs.dart';
 
 class OnlineStatusWidget extends StatefulWidget {
   const OnlineStatusWidget({Key? key, this.onSvcStatusChanged, this.compact = false})
@@ -339,7 +340,7 @@ class _ConnectionPageState extends State<ConnectionPage>
             if (!isKomiRemote) Divider().paddingOnly(right: 12),
             Expanded(child: PeerTabPage()),
           ],
-        ).paddingOnly(left: 12.0)),
+        ).paddingOnly(left: kKomiPaneInset)),
         if (isKomiRemote) const KomiConnectionLogBand(),
         if (!isOutgoingOnly && !isKomiRemote) const Divider(height: 1),
         if (!isOutgoingOnly && !isKomiRemote) OnlineStatusWidget()
@@ -424,7 +425,7 @@ class _ConnectionPageState extends State<ConnectionPage>
     final autocomplete = _buildIdAutocomplete(context);
     if (isKomiRemote) {
       return Padding(
-        padding: const EdgeInsets.only(right: 12),
+        padding: const EdgeInsets.only(right: kKomiPaneInset),
         child: Obx(
           () => KomiConnectCard(
             title: translate('Control Remote Desktop'),
