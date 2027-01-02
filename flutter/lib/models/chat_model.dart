@@ -23,6 +23,15 @@ import '../desktop/pages/server_page.dart' show checkClickTime;
 import '../main.dart';
 import 'model.dart';
 
+/// True when [current] is still the message that was just submitted.
+/// A trailing newline is the Enter key landing in the multiline field.
+/// Any other draft is left untouched.
+bool chatInputEchoesSent(String current, String sent) {
+  if (sent.isEmpty) return false;
+  final normalized = current.replaceAll('\r\n', '\n').trimRight();
+  return normalized == sent;
+}
+
 class MessageKey {
   final String peerId;
   final int connId;
@@ -73,6 +82,13 @@ class ChatModel with ChangeNotifier {
   RxBool get softKeyboardRequested => _softKeyboardRequested;
 
   TextEditingController textController = TextEditingController();
+  final ScrollController scrollController = ScrollController();
+  bool _followLatest = true;
+  int _scrollGeneration = 0;
+  Timer? _inputEchoTimer;
+  int _inputEchoToken = 0;
+  VoidCallback? _inputEchoListener;
+  bool _disposed = false;
   RxInt mobileUnreadSum = 0.obs;
   MessageKey? latestReceivedKey;
 
@@ -85,10 +101,23 @@ class ChatModel with ChangeNotifier {
 
   @override
   void dispose() {
+    _disposed = true;
+    _inputEchoToken++;
+    _inputEchoTimer?.cancel();
+    _detachInputEchoListener();
+    scrollController.removeListener(_onChatScroll);
     inputNode.removeListener(_updateChatInputControl);
     _restoreChatInputControl();
     textController.dispose();
+    scrollController.dispose();
     super.dispose();
+  }
+
+  void _detachInputEchoListener() {
+    final listener = _inputEchoListener;
+    if (listener == null) return;
+    textController.removeListener(listener);
+    _inputEchoListener = null;
   }
 
   final ChatUser me = ChatUser(
@@ -127,37 +156,102 @@ class ChatModel with ChangeNotifier {
 
   ChatModel(this.parent) {
     sessionId = parent.target!.sessionId;
-    inputNode = FocusNode(
-      onKey: (_, event) {
-        bool isShiftPressed = event.isKeyPressed(LogicalKeyboardKey.shiftLeft);
-        bool isEnterPressed = event.isKeyPressed(LogicalKeyboardKey.enter);
+    scrollController.addListener(_onChatScroll);
+    inputNode = FocusNode(onKey: (_, event) => handleChatInputKey(event));
+  }
 
-        // don't send empty messages
-        if (isEnterPressed && isEnterPressed && textController.text.isEmpty) {
-          return KeyEventResult.handled;
-        }
+  void _onChatScroll() {
+    if (!scrollController.hasClients) return;
+    // A reversed list keeps the latest message at offset 0.
+    _followLatest = scrollController.offset <= 48;
+  }
 
-        if (isEnterPressed && !isShiftPressed) {
-          final ChatMessage message = ChatMessage(
-            text: textController.text,
-            user: me,
-            createdAt: DateTime.now(),
-          );
-          if (isConnManager) {
-            checkSend(() {
-              send(message);
-              textController.clear();
-            });
-          } else {
-            send(message);
-            textController.clear();
-          }
-          return KeyEventResult.handled;
-        }
-
-        return KeyEventResult.ignored;
-      },
+  KeyEventResult handleChatInputKey(RawKeyEvent event) {
+    if (event is! RawKeyDownEvent) {
+      return KeyEventResult.ignored;
+    }
+    final enter = event.logicalKey == LogicalKeyboardKey.enter ||
+        event.logicalKey == LogicalKeyboardKey.numpadEnter;
+    if (!enter) {
+      return KeyEventResult.ignored;
+    }
+    // Shift+Enter keeps a newline in the multiline field.
+    if (event.data.isModifierPressed(ModifierKey.shiftModifier)) {
+      return KeyEventResult.ignored;
+    }
+    if (event.repeat || textController.text.trim().isEmpty) {
+      return KeyEventResult.handled;
+    }
+    final text = textController.text;
+    final message = ChatMessage(
+      text: text,
+      user: me,
+      createdAt: DateTime.now(),
     );
+    if (isConnManager) {
+      checkSend(() {
+        // The click check is async. A draft typed since then stays put.
+        if (textController.text != text) return;
+        send(message);
+      });
+    } else {
+      send(message);
+    }
+    return KeyEventResult.handled;
+  }
+
+  void scrollChatToLatest({bool force = false}) {
+    if (force) {
+      _followLatest = true;
+    } else if (!_followLatest) {
+      return;
+    }
+    final generation = ++_scrollGeneration;
+    void jump(int attempt) {
+      if (_disposed || generation != _scrollGeneration) return;
+      if (!force && !_followLatest) return;
+      final ready = scrollController.hasClients &&
+          scrollController.position.hasContentDimensions;
+      if (!ready) {
+        if (attempt < 2) {
+          WidgetsBinding.instance
+              .addPostFrameCallback((_) => jump(attempt + 1));
+          WidgetsBinding.instance.scheduleFrame();
+        }
+        return;
+      }
+      if (scrollController.offset != 0) {
+        scrollController.jumpTo(0);
+      }
+    }
+
+    WidgetsBinding.instance.addPostFrameCallback((_) => jump(0));
+    WidgetsBinding.instance.scheduleFrame();
+  }
+
+  void _suppressInputEcho(String sent) {
+    if (!chatInputEchoesSent(textController.text, sent)) return;
+    _inputEchoTimer?.cancel();
+    _detachInputEchoListener();
+    final token = ++_inputEchoToken;
+    textController.value = TextEditingValue.empty;
+    // Linux can write the submitted line back into the field after Enter.
+    // The listener clears that echo. A different draft is left as typed.
+    void onEcho() {
+      if (_disposed || token != _inputEchoToken) return;
+      if (!chatInputEchoesSent(textController.text, sent)) return;
+      textController.value = TextEditingValue.empty;
+    }
+
+    _inputEchoListener = onEcho;
+    textController.addListener(onEcho);
+    _inputEchoTimer = Timer(const Duration(milliseconds: 80), () {
+      if (token != _inputEchoToken) return;
+      onEcho();
+      if (token == _inputEchoToken) {
+        _detachInputEchoListener();
+      }
+    });
   }
 
   ChatUser? get currentUser => _messages[_currentKey]?.chatUser;
@@ -227,6 +321,10 @@ class ChatModel with ChangeNotifier {
       gFFI.chatModel.mobileClearClientUnread(gFFI.chatModel.currentKey.connId);
     }
     final overlay = OverlayEntry(builder: (context) {
+      final box = chatOverlaySize(
+        MediaQuery.sizeOf(context),
+        desktop: isDesktop || isWebDesktop,
+      );
       return Listener(
           onPointerDown: (event) {
             _requestChatSoftKeyboard(event);
@@ -237,8 +335,8 @@ class ChatModel with ChangeNotifier {
           },
           child: DraggableChatWindow(
               position: chatInitPos ?? chatWindowPosition,
-              width: 250,
-              height: 350,
+              width: box.width,
+              height: box.height,
               chatModel: this));
     });
     overlayState.insert(overlay);
@@ -474,6 +572,9 @@ class ChatModel with ChangeNotifier {
       mobileClearClientUnread(messagekey.connId);
     }
     latestReceivedKey = messagekey;
+    if (_currentKey == messagekey) {
+      scrollChatToLatest();
+    }
     notifyListeners();
   }
 
@@ -497,6 +598,8 @@ class ChatModel with ChangeNotifier {
       return;
     }
     message.text = trimmedText;
+    // Only the text that was actually submitted. A different draft stays.
+    _suppressInputEcho(trimmedText);
     insertMessage(_currentKey, message);
     if (_currentKey.connId == clientModeID && parent.target != null) {
       bind.sessionSendChat(sessionId: sessionId, text: message.text);
@@ -505,6 +608,7 @@ class ChatModel with ChangeNotifier {
     }
 
     notifyListeners();
+    scrollChatToLatest(force: true);
     inputNode.requestFocus();
   }
 

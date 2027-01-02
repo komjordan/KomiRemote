@@ -128,6 +128,25 @@ class ManualPlatformWorkflows(unittest.TestCase):
         self.assertNotIn("if-no-files-found: warn", workflow)
         self.assertIn("if-no-files-found: error", workflow)
 
+    def test_linux_install_replaces_runner_libunwind_before_gstreamer(self):
+        workflow = text(".github/workflows/komiremote-linux-test.yml")
+        install = workflow.split("Install Linux build dependencies", 1)[1]
+        install = install.split("- name:", 1)[0]
+        commands = [
+            line.strip()
+            for line in install.splitlines()
+            if line.strip() and not line.strip().startswith("#")
+        ]
+        script = "\n".join(commands)
+        self.assertLess(
+            script.index("apt-get remove -y 'libunwind-[0-9]*-dev'"),
+            script.index("apt-get install -y libunwind-dev"),
+        )
+        self.assertLess(
+            script.index("apt-get install -y libunwind-dev"),
+            script.index("libgstreamer1.0-dev"),
+        )
+
     def test_android_builds_apks_once_and_always_deletes_signing_material(self):
         workflow = text(".github/workflows/komiremote-android-test.yml")
         self.assertEqual(workflow.count("flutter build apk --release --split-per-abi"), 1)

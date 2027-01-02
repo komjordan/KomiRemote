@@ -32,6 +32,7 @@ import 'mobile/widgets/deploy_dialog.dart';
 import 'models/platform_model.dart';
 import 'desktop/komi_branding.dart';
 import 'desktop/widgets/komi_video_call_window.dart';
+import 'desktop/widgets/windows_cm_window_position.dart';
 
 /// Basic window and launch properties.
 int? kWindowId;
@@ -328,16 +329,24 @@ showCmWindow({bool isStartup = false}) async {
       windowManager.setOpacity(1)
     ]);
     // ensure initial window size to be changed
-    await windowManager.setSizeAlignment(
-        kConnectionManagerWindowSizeClosedChat, Alignment.topRight);
+    if (isWindows) {
+      await setWindowsCmWindowBounds(kConnectionManagerWindowSizeClosedChat);
+    } else {
+      await windowManager.setSizeAlignment(
+          kConnectionManagerWindowSizeClosedChat, Alignment.topRight);
+    }
     _isCmReadyToShow = true;
   } else if (_isCmReadyToShow) {
     if (await windowManager.getOpacity() != 1) {
       await windowManager.setOpacity(1);
       await windowManager.focus();
       await windowManager.minimize(); //needed
-      await windowManager.setSizeAlignment(
-          kConnectionManagerWindowSizeClosedChat, Alignment.topRight);
+      if (isWindows) {
+        await setWindowsCmWindowBounds(kConnectionManagerWindowSizeClosedChat);
+      } else {
+        await windowManager.setSizeAlignment(
+            kConnectionManagerWindowSizeClosedChat, Alignment.topRight);
+      }
       windowOnTop(null);
     }
   }
