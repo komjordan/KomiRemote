@@ -146,12 +146,9 @@ class AssetSafetyTests(unittest.TestCase):
             (usb / 'Win32').mkdir(parents=True)
             for name in ('deviceinstaller64.exe', 'deviceinstaller.exe', 'usbmmidd.bat'):
                 (usb / name).write_bytes(b'fixture')
-            for name in ('.komiremote-downloads/printer/rustdesk_printer_driver_v4-1.4/fixture.inf',
-                         '.komiremote-downloads/adapter/printer_driver_adapter.dll',
-                         '.komiremote-topmost/WindowInjection/x64/Release/WindowInjection.dll'):
-                p = root / name
-                p.parent.mkdir(parents=True, exist_ok=True)
-                p.write_bytes(b'fixture')
+            topmost = root / '.komiremote-topmost/WindowInjection/x64/Release/WindowInjection.dll'
+            topmost.parent.mkdir(parents=True, exist_ok=True)
+            topmost.write_bytes(b'fixture')
             with self.assertRaises(FileNotFoundError):
                 ASSEMBLE.assemble(root)
 
@@ -171,19 +168,13 @@ class AssetSafetyTests(unittest.TestCase):
             (usb / 'Win32').mkdir(parents=True)
             for name in ('deviceinstaller64.exe', 'deviceinstaller.exe', 'usbmmidd.bat', 'usbmmidd.inf'):
                 (usb / name).write_bytes(b'fixture')
-            for name in ('.komiremote-downloads/printer/rustdesk_printer_driver_v4-1.4/fixture.inf',
-                         '.komiremote-downloads/adapter/printer_driver_adapter.dll',
-                         '.komiremote-topmost/WindowInjection/x64/Release/WindowInjection.dll'):
-                path = root / name
-                path.parent.mkdir(parents=True, exist_ok=True)
-                path.write_bytes(b'fixture')
-            # Minimal INF fixtures with actual runtime basenames, not real drivers.
-            for directory, inf_name in ((usb, 'usbmmidd.inf'),
-                                       (root / '.komiremote-downloads/printer/rustdesk_printer_driver_v4-1.4',
-                                        'RustDeskPrinterDriver.inf')):
-                (directory / inf_name).write_text('[Version]\nCatalogFile=fixture.cat\n[SourceDisksFiles.amd64]\nfixture.dll=1\n')
-                for name in ('fixture.cat', 'fixture.dll'):
-                    (directory / name).write_bytes(b'fixture')
+            topmost = root / '.komiremote-topmost/WindowInjection/x64/Release/WindowInjection.dll'
+            topmost.parent.mkdir(parents=True, exist_ok=True)
+            topmost.write_bytes(b'fixture')
+            # Minimal INF fixture with actual runtime basenames, not a real driver.
+            (usb / 'usbmmidd.inf').write_text('[Version]\nCatalogFile=fixture.cat\n[SourceDisksFiles.amd64]\nfixture.dll=1\n')
+            for name in ('fixture.cat', 'fixture.dll'):
+                (usb / name).write_bytes(b'fixture')
             manifest = root / 'flutter/build/windows/x64/install_manifest.txt'
             manifest.parent.mkdir(parents=True)
             (root / 'rustdesk/example_plugin.dll').write_bytes(b'fixture')
@@ -194,8 +185,7 @@ class AssetSafetyTests(unittest.TestCase):
                              'rustdesk/example_plugin.dll',
                              '.komiremote-downloads/usbmmidd/usbmmidd_v2/usbmmidd.inf',
                              '.komiremote-downloads/usbmmidd/usbmmidd_v2/fixture.cat',
-                             '.komiremote-downloads/usbmmidd/usbmmidd_v2/fixture.dll',
-                             '.komiremote-downloads/printer/rustdesk_printer_driver_v4-1.4/RustDeskPrinterDriver.inf'):
+                             '.komiremote-downloads/usbmmidd/usbmmidd_v2/fixture.dll'):
                 with self.subTest(missing=relative):
                     path = root / relative
                     original = path.read_bytes()
@@ -208,13 +198,45 @@ class AssetSafetyTests(unittest.TestCase):
             self.assertTrue((root / 'rustdesk/KomiRemote.exe').is_file())
             self.assertFalse((root / 'rustdesk/rustdesk.exe').exists())
             self.assertTrue((root / 'rustdesk/librustdesk.dll').is_file())
-            for name in ('usbmmidd_v2/usbmmidd.inf', 'drivers/RustDeskPrinterDriver/RustDeskPrinterDriver.inf',
-                         'printer_driver_adapter.dll', 'WindowInjection.dll'):
+            for name in ('usbmmidd_v2/usbmmidd.inf', 'WindowInjection.dll'):
                 self.assertTrue((root / 'rustdesk' / name).is_file())
+            self.assertFalse((root / 'rustdesk/printer_driver_adapter.dll').exists())
+            self.assertFalse((root / 'rustdesk/drivers/RustDeskPrinterDriver').exists())
             for name in ('Win32', 'deviceinstaller64.exe', 'deviceinstaller.exe', 'usbmmidd.bat'):
                 self.assertFalse((root / 'rustdesk/usbmmidd_v2' / name).exists())
             (root / 'rustdesk/librustdesk.dll').unlink()
             with self.assertRaises(FileNotFoundError):
+                ASSEMBLE.assemble(root)
+
+    def test_assemble_refuses_printer_payload(self):
+        with tempfile.TemporaryDirectory(dir=os.environ.get('TMPDIR')) as tmp:
+            root = Path(tmp)
+            for name in ('rustdesk.exe', 'librustdesk.dll', 'flutter_windows.dll', 'dylib_virtual_display.dll'):
+                path = root / 'rustdesk' / name
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_bytes(b'fixture, not a real binary')
+            for name in ('data/icudtl.dat', 'data/app.so', 'data/flutter_assets/AssetManifest.bin',
+                         'data/flutter_assets/assets/icon.png'):
+                p = root / 'rustdesk' / name
+                p.parent.mkdir(parents=True, exist_ok=True)
+                p.write_bytes(b'fixture')
+            usb = root / '.komiremote-downloads/usbmmidd/usbmmidd_v2'
+            (usb / 'Win32').mkdir(parents=True)
+            for name in ('deviceinstaller64.exe', 'deviceinstaller.exe', 'usbmmidd.bat', 'usbmmidd.inf'):
+                (usb / name).write_bytes(b'fixture')
+            (usb / 'usbmmidd.inf').write_text('[Version]\nCatalogFile=fixture.cat\n[SourceDisksFiles.amd64]\nfixture.dll=1\n')
+            for name in ('fixture.cat', 'fixture.dll'):
+                (usb / name).write_bytes(b'fixture')
+            topmost = root / '.komiremote-topmost/WindowInjection/x64/Release/WindowInjection.dll'
+            topmost.parent.mkdir(parents=True, exist_ok=True)
+            topmost.write_bytes(b'fixture')
+            manifest = root / 'flutter/build/windows/x64/install_manifest.txt'
+            manifest.parent.mkdir(parents=True)
+            (root / 'rustdesk/example_plugin.dll').write_bytes(b'fixture')
+            manifest.write_text('\n'.join('C:/build/runner/Release/' + n for n in (
+                'rustdesk.exe', 'flutter_windows.dll', 'librustdesk.dll', 'example_plugin.dll')))
+            (root / 'rustdesk/printer_driver_adapter.dll').write_bytes(b'fixture')
+            with self.assertRaises(FileExistsError):
                 ASSEMBLE.assemble(root)
 
 

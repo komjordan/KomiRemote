@@ -14,14 +14,18 @@ class KomiDeviceNameIntegration(unittest.TestCase):
         self.assertIn('"komi-device-name"', value)
         self.assertIn("Config::get_option", connection)
         self.assertIn("pi.hostname =", connection)
-        self.assertIn("mainSetOption", home)
-        self.assertIn("mainGetOptionSync", home)
+        self.assertIn("mainSetLocalOption", home)
+        self.assertIn("komiAutomaticDeviceName", home)
+        self.assertIn("mainGetLocalOption", home)
 
     def test_does_not_change_id_or_protocol_schema(self):
         connection = (ROOT / "src/server/connection.rs").read_text(encoding="utf-8")
         helper = (ROOT / "src/komi_device_name.rs").read_text(encoding="utf-8")
         self.assertNotIn("set_id", helper)
-        self.assertNotIn("set_id", connection[connection.index("OPTION_KOMI_DEVICE_NAME") - 300 : connection.index("OPTION_KOMI_DEVICE_NAME") + 300])
+        marker = "komi_device_name::advertised_device_name"
+        self.assertIn(marker, connection)
+        window = connection[connection.index(marker) - 300 : connection.index(marker) + 300]
+        self.assertNotIn("set_id", window)
         proto = (ROOT / "libs/base/protos/message.proto").read_text(encoding="utf-8")
         self.assertIn("string hostname = 2;", proto)
 
@@ -32,7 +36,8 @@ class KomiDeviceNameIntegration(unittest.TestCase):
         card = (ROOT / "flutter/lib/common/widgets/peer_card.dart").read_text(
             encoding="utf-8"
         )
-        self.assertLess(helper.index("cleanAlias.isNotEmpty"), helper.index("cleanHostname.isNotEmpty"))
+        recent = helper[helper.index("String komiRecentPrimaryName(") :]
+        self.assertLess(recent.index("cleanAlias.isNotEmpty"), recent.index("cleanHostname.isNotEmpty"))
         self.assertIn("widget.tab == PeerTabIndex.recent", card)
         self.assertIn("formatID(peer.id)", card)
         self.assertIn("mainSetPeerAlias", card)

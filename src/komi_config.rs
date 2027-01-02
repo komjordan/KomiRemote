@@ -1,4 +1,7 @@
-//! Public Windows/macOS fork defaults. No disk, network, credentials or overwrite settings.
+//! Public fork defaults for Windows, macOS, Linux, Android and iOS.
+//! No disk, network, credentials or overwrite settings.
+//! iOS uses the same defaults so the controller is Komi Remote, not RustDesk. It does not add a host role.
+//! Android is controller and host; the same defaults apply, including manual approval.
 use std::collections::HashMap;
 use std::sync::{Once, RwLock};
 

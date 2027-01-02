@@ -1,20 +1,22 @@
-Komi Remote - EXPERIMENTAL UNSIGNED BUNDLE - NOT STANDALONE
+Komi Remote — note historique (ancien nom NOT-STANDALONE)
 
-This ZIP is not a validated portable application or installer. Extract the whole
-KomiRemote folder only in an authorized disposable Windows VM/profile. Do not run
-it on production machines. KomiRemote.exe is the renamed Flutter runner;
-librustdesk.dll and its FFI names are intentionally unchanged.
+Ce fichier s'appelait NOT-STANDALONE.txt. Ce nom est obsolete : il decrivait un
+ZIP de diagnostic comme s'il etait le livrable, alors que la CI produit deja un
+executable autonome.
 
-No self-extracting wrapper is built: nothing in packaging extracts or deletes
-%LOCALAPPDATA%\rustdesk. Runtime coexistence with RustDesk remains untested.
+Le livrable Windows est KomiRemote.exe. Au lancement, il extrait l'application
+dans %LOCALAPPDATA%\komiremote et ouvre Komi Remote. Le nom ne finit pas par
+install.exe : le double-clic ne force pas --install. L'installation, si on la
+souhaite, se fait depuis l'application.
 
-WindowInjection is built with the original pinned v142 project. Its CRT and other
-DLL requirements have NOT been made self-contained. PE reports are evidence for
-review, not proof that dependencies resolve on a clean Windows VM. No arbitrary
-CRT DLL copies, toolset retargeting or untested /MT override have been applied.
-A compatible Microsoft VC++ runtime may be needed; exact imports, redistribution
-rights and clean-VM loading/privacy behavior must be reviewed before distribution.
+Le dossier de compilation conserve rustdesk.exe et librustdesk.dll. Seule la
+copie de preparation embarquee dans l'EXE est renommee KomiRemote.exe, pour ne
+pas reutiliser %LOCALAPPDATA%\rustdesk. Ce dossier appartient a un RustDesk
+officiel et peut etre efface quand la version change.
 
-Build success and file-presence tests do not prove signature validity, driver
-compatibility, consent, service behavior, encryption or remote-session security.
-See docs/komiremote/CI-WINDOWS-TEST.md in the corresponding source commit.
+usbmmidd_v2, WindowInjection.dll et le pilote d'imprimante ne sont pas embarques.
+Les mentions legales (GNU AGPL-3.0 et LEGAL-NOTICES-KOMIREMOTE.md) sont dans
+l'EXE, sous legal/.
+
+Ce fichier n'est pas une preuve de signature, de test sur machine propre, ni de
+coexistence avec RustDesk. Voir docs/komiremote/CI-WINDOWS-TEST.md.

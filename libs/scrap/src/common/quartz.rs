@@ -1,5 +1,4 @@
 use crate::{quartz, Frame, Pixfmt};
-use std::marker::PhantomData;
 use std::sync::{Arc, Mutex, TryLockError};
 use std::{io, mem};
 
@@ -56,8 +55,7 @@ impl crate::TraitCapturer for Capturer {
                         crate::would_block_if_equal(&mut self.saved_raw_data, frame.inner())?;
                         frame.surface_to_bgra(self.height());
                         Ok(Frame::PixelBuffer(PixelBuffer {
-                            frame: PixelStorage::Surface(frame),
-                            data: PhantomData,
+                            source: PixelSource::Screen(frame),
                             width: self.width(),
                             height: self.height(),
                         }))
@@ -74,19 +72,36 @@ impl crate::TraitCapturer for Capturer {
     }
 }
 
-enum PixelStorage<'a> {
-    Surface(quartz::Frame),
-    Camera(&'a [u8]),
+enum PixelSource<'a> {
+    Screen(quartz::Frame),
+    Bytes {
+        data: &'a [u8],
+        pixfmt: Pixfmt,
+        stride: usize,
+    },
 }
 
 pub struct PixelBuffer<'a> {
-    frame: PixelStorage<'a>,
-    data: PhantomData<&'a [u8]>,
+    source: PixelSource<'a>,
     width: usize,
     height: usize,
 }
 
 impl<'a> PixelBuffer<'a> {
+    /// Wraps tightly packed data (e.g. RGBA from a camera).
+    pub fn new(data: &'a [u8], pixfmt: Pixfmt, width: usize, height: usize) -> Self {
+        let stride = width * pixfmt.bytes_per_pixel();
+        PixelBuffer {
+            source: PixelSource::Bytes {
+                data,
+                pixfmt,
+                stride,
+            },
+            width,
+            height,
+        }
+    }
+
     /// A camera frame borrows tightly packed RGBA bytes owned by its capturer.
     /// It does not allocate or claim ownership of a screen IOSurface.
     pub fn from_camera_rgba(bytes: &'a [u8], width: usize, height: usize) -> io::Result<Self> {
@@ -94,15 +109,15 @@ impl<'a> PixelBuffer<'a> {
         if width == 0 || height == 0 || expected != Some(bytes.len()) {
             return Err(io::Error::new(io::ErrorKind::InvalidData, "Invalid camera RGBA frame"));
         }
-        Ok(Self { frame: PixelStorage::Camera(bytes), data: PhantomData, width, height })
+        Ok(Self::new(bytes, Pixfmt::RGBA, width, height))
     }
 }
 
 impl<'a> crate::TraitPixelBuffer for PixelBuffer<'a> {
     fn data(&self) -> &[u8] {
-        match &self.frame {
-            PixelStorage::Surface(frame) => &*frame,
-            PixelStorage::Camera(bytes) => bytes,
+        match &self.source {
+            PixelSource::Screen(frame) => &**frame,
+            PixelSource::Bytes { data, .. } => data,
         }
     }
 
@@ -115,18 +130,16 @@ impl<'a> crate::TraitPixelBuffer for PixelBuffer<'a> {
     }
 
     fn stride(&self) -> Vec<usize> {
-        let mut v = Vec::new();
-        v.push(match &self.frame {
-            PixelStorage::Surface(frame) => frame.stride(),
-            PixelStorage::Camera(_) => self.width * 4,
-        });
-        v
+        match &self.source {
+            PixelSource::Screen(frame) => vec![frame.stride()],
+            PixelSource::Bytes { stride, .. } => vec![*stride],
+        }
     }
 
     fn pixfmt(&self) -> Pixfmt {
-        match &self.frame {
-            PixelStorage::Surface(_) => Pixfmt::BGRA,
-            PixelStorage::Camera(_) => Pixfmt::RGBA,
+        match &self.source {
+            PixelSource::Screen(_) => Pixfmt::BGRA,
+            PixelSource::Bytes { pixfmt, .. } => *pixfmt,
         }
     }
 }

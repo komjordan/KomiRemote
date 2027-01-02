@@ -1,15 +1,19 @@
 name: Flutter Nightly Build
 
 on:
-  schedule:
-    # schedule build every night
-    - cron: "0 0 * * *"
   workflow_dispatch:
+
+# KomiRemote: no scheduled nightly. A manual run must not publish a GitHub
+# release (upload-artifact stays false). The reusable build requests
+# contents: write on generate-sbom; keep this caller at contents: read so a
+# dispatch cannot create tags or releases.
+permissions:
+  contents: read
 
 jobs:
   run-flutter-nightly-build:
     uses: ./.github/workflows/flutter-build.yml
     secrets: inherit
     with:
-      upload-artifact: true
+      upload-artifact: false
       upload-tag: "nightly"

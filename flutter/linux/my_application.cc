@@ -27,6 +27,12 @@ void host_channel_call_handler(FlMethodChannel* channel, FlMethodCall* method_ca
 GtkWidget *find_gl_area(GtkWidget *widget);
 void try_set_transparent(GtkWindow* window, GdkScreen* screen, FlView* view);
 
+// Added in Flutter 3.27. Declared weak so that this builds with Flutter 3.24,
+// where it is NULL.
+extern "C" void fl_view_set_background_color(FlView* view,
+                                             const GdkRGBA* color)
+    __attribute__((weak));
+
 extern bool gIsConnectionManager;
 
 // --- Side mouse button support (back/forward) ---
@@ -116,7 +122,7 @@ static void my_application_activate(GApplication* application) {
   GtkIconTheme* theme = gtk_icon_theme_get_default();
   gint icons[4] = {256, 128, 64, 32};
   for (int i = 0; i < 4; i++) {
-    GdkPixbuf* icon = gtk_icon_theme_load_icon(theme, "rustdesk", icons[i], GTK_ICON_LOOKUP_NO_SVG, NULL);
+    GdkPixbuf* icon = gtk_icon_theme_load_icon(theme, "komiremote", icons[i], GTK_ICON_LOOKUP_NO_SVG, NULL);
     if (icon != nullptr) {
       gtk_window_set_icon(window, icon);
     }
@@ -142,11 +148,11 @@ static void my_application_activate(GApplication* application) {
   if (use_header_bar) {
     GtkHeaderBar* header_bar = GTK_HEADER_BAR(gtk_header_bar_new());
     gtk_widget_show(GTK_WIDGET(header_bar));
-    gtk_header_bar_set_title(header_bar, "rustdesk");
+    gtk_header_bar_set_title(header_bar, "Komi Remote");
     gtk_header_bar_set_show_close_button(header_bar, TRUE);
     gtk_window_set_titlebar(window, GTK_WIDGET(header_bar));
   } else {
-    gtk_window_set_title(window, "rustdesk");
+    gtk_window_set_title(window, "Komi Remote");
   }
 
   // auto bdw = bitsdojo_window_from(window); // <--- add this line
@@ -328,6 +334,14 @@ void try_set_transparent(GtkWindow* window, GdkScreen* screen, FlView* view)
   gl_area = find_gl_area(GTK_WIDGET(view));
   if (gl_area != NULL) {
     gtk_gl_area_set_has_alpha(GTK_GL_AREA(gl_area), TRUE);
+  }
+
+  // Flutter >= 3.27 sets up its GtkGLArea for transparency itself (newer
+  // versions do not use one), but fills the view with an opaque black
+  // background unless a transparent background color is set.
+  if (fl_view_set_background_color != NULL) {
+    const GdkRGBA transparent = {0.0, 0.0, 0.0, 0.0};
+    fl_view_set_background_color(view, &transparent);
   }
 
   if (screen != NULL) {

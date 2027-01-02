@@ -13,9 +13,9 @@
 </p>
 
 <p align="center">
-  <strong>Version actuelle&nbsp;: <a href="https://github.com/komjordan/KomiRemote/tree/v1.5.1-komi.71">v1.5.1-komi.71</a></strong>
+  <strong>Version actuelle&nbsp;: <a href="https://github.com/komjordan/KomiRemote">Komi Remote 2.0</a></strong>
   <br>
-  <sub>Windows portable · première build publiée</sub>
+  <sub>Windows portable · code source à la racine du dépôt</sub>
 </p>
 
 > [!IMPORTANT]
@@ -29,7 +29,7 @@
 
 ## Présentation
 
-KomiRemote reprend le moteur de bureau à distance de RustDesk OSS (base 1.5.0) et y ajoute une interface simplifiée en français pour un usage personnel sous Windows :
+KomiRemote reprend le moteur de bureau à distance de RustDesk OSS (base upstream 1.5.5) et y ajoute une interface simplifiée en français pour un usage personnel sous Windows :
 
 - identité visuelle KomiRemote (icônes, logos, nom d’application `KomiRemote` séparé de RustDesk) ;
 - barre de session repliable, en mode minimal ou complet ;
@@ -56,13 +56,17 @@ L’exécutable n’est pas signé : Windows SmartScreen peut afficher un averti
 
 ## Code source correspondant
 
-La version portable publiée correspond au tag [`v1.5.1-komi.71`](https://github.com/komjordan/KomiRemote/tree/v1.5.1-komi.71). `main` contient les évolutions suivantes, dont les appels vidéo et les pastilles de session.
+Le code source actuel est à la racine du dépôt : <https://github.com/komjordan/KomiRemote>. La première version portable publiée correspond au tag historique [`v1.5.1-komi.71`](https://github.com/komjordan/KomiRemote/tree/v1.5.1-komi.71). `main` contient les évolutions suivantes, dont les appels vidéo et les pastilles de session.
 
 ## État des plateformes
 
-- **Windows :** le portable publié reste le tag ci-dessus. Les captures récentes montrent la barre de session et l’appel vidéo.
-- **macOS :** build de test 1.5.1+85, [Apple Silicon et Intel](https://github.com/komjordan/KomiRemote/actions/runs/41680507345). Signature ad hoc, sans Developer ID ni notarisation.
-- **Linux, Android et iOS :** développements en cours.
+Base upstream : RustDesk **1.5.5**. Numérotation Komi : **2.0.0+94**. Les procédures de build et les noms de secrets sont dans [docs/komiremote/PLATFORMS.md](docs/komiremote/PLATFORMS.md).
+
+- **Windows :** identité KomiRemote, défauts Komi, pastilles, appel vidéo et priorité hôte conservés. Le workflow manuel produit `KomiRemote.exe`, un portable qui s’extrait dans `%LOCALAPPDATA%\komiremote` et s’installe depuis l’application. La signature SignPath Foundation est préparée et reste inactive tant que ses secrets sont absents. La variante OV/EV est secondaire et désactivée.
+- **macOS :** builds de test Apple Silicon et Intel, signature ad hoc, sans notarisation. Les étapes Developer ID et notarisation restent en place et sont ignorées sans secrets Apple.
+- **Linux :** paquet `komi-remote`, binaire `komiremote`, fichiers desktop et service distincts de RustDesk. Workflow manuel pour le `.deb` et, si les outils sont disponibles, l’AppImage x86_64.
+- **Android :** contrôleur et hôte, `applicationId` `fr.komjordan.komiremote`, APK de téléchargement direct. Signature release seulement si le keystore est fourni par secrets GitHub.
+- **iOS :** contrôleur seulement, build non signé. Signature et TestFlight restent ignorés sans secrets Apple.
 
 ## Captures
 
@@ -149,7 +153,7 @@ git checkout 1e6ef555c89d41d11a4607edae7bc05752b869b9
 git submodule update --init --recursive
 ```
 
-Suivre ensuite la recette du [workflow macOS](https://github.com/komjordan/KomiRemote/blob/1e6ef555c89d41d11a4607edae7bc05752b869b9/.github/workflows/komiremote-macos-test.yml) : bridge, dépendances natives, Flutter 3.24.5, Rust 1.81, puis compilation et signature ad hoc. Apple Silicon et Intel n’utilisent pas les mêmes options.
+Suivre ensuite la recette décrite dans [docs/komiremote/PLATFORMS.md](docs/komiremote/PLATFORMS.md) : bridge, dépendances natives, Flutter 3.24.5, Rust 1.81, puis compilation et signature ad hoc. Apple Silicon et Intel n’utilisent pas les mêmes options.
 
 ## Licence et copyright
 

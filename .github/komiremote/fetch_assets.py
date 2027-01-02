@@ -12,11 +12,9 @@ import shutil
 import urllib.request
 import zipfile
 
+# The virtual-display driver archive is no longer downloaded.
 ASSETS = {
     'engine': ('ENGINE_SHA256', 'https://github.com/rustdesk/engine/releases/download/main/windows-x64-release.zip'),
-    'usbmmidd': ('USBMMIDD_SHA256', 'https://github.com/rustdesk-org/rdev/releases/download/usbmmidd_v2/usbmmidd_v2.zip'),
-    'printer': ('PRINTER_SHA256', 'https://github.com/rustdesk/hbb_common/releases/download/driver/rustdesk_printer_driver_v4-1.4.zip'),
-    'adapter': ('ADAPTER_SHA256', 'https://github.com/rustdesk/hbb_common/releases/download/driver/printer_driver_adapter.zip'),
 }
 
 

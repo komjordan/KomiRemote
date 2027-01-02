@@ -14,8 +14,9 @@ Les références exactes sont les fichiers upstream conservés :
 `vcpkg.json`, `res/msi/README.md`. Aucun workflow upstream modifié ou lancé.
 Un essai **manuel uniquement**, sans release ni secrets, est maintenant préparé dans
 `.github/workflows/komiremote-windows-test.yml` : voir
-[CI-WINDOWS-TEST.md](CI-WINDOWS-TEST.md) pour les quatre empreintes approuvées
-obligatoires, le bundle ZIP **non autonome**, les tests locaux et les risques des CI upstream.
+[CI-WINDOWS-TEST.md](CI-WINDOWS-TEST.md) pour la seule empreinte demandée
+(`engine_sha256` ; printer et adapter ne sont
+plus utilisés, pas plus que l'archive USB), le livrable `KomiRemote.exe`, les tests locaux et les risques des CI upstream.
 Il n'a pas été exécuté : aucun résultat Windows ne peut en être déduit.
 Les commandes suivantes sont une recette de préparation **non exécutée ici**,
 à utiliser dans une copie jetable sur un runner Windows explicitement autorisé.
@@ -96,15 +97,19 @@ Bundle attendu : `flutter/build/windows/x64/runner/Release/`, avec `rustdesk.exe
 Ne pas renommer les DLL ou le binaire CMake pour forcer un nom de distribution.
 Capturer les logs, outils réellement utilisés et empreintes du bundle.
 
-### Packaging : restant à adapter, pas un livrable
+### Packaging
 
-Le workflow ajoute pilotes/usbmmidd/WindowInjection.dll, contrôle les fichiers
-consommés et le manifeste CMake, renomme le runner assemblé `KomiRemote.exe`
-sans changer `librustdesk.dll`/FFI, puis ne produit qu'un ZIP **NOT-STANDALONE**.
-Il n'appelle plus `libs/portable/generate.py` : CRT/fermeture DLL de WindowInjection
-et validation Windows restent bloquants. Voir CI-WINDOWS-TEST.md pour NASM 3.01
-vérifié par SHA512 avant vcpkg, rapports PE préparés et critères VM propre.
-Un renommage testé en fixture n'est pas une preuve de fonctionnement Windows.
+La seule empreinte demandée est `engine_sha256`. Le workflow ne télécharge pas
+l'archive USB et ne construit pas `WindowInjection.dll`. Il garde
+`rustdesk.exe` et `librustdesk.dll` dans le dossier compilé. `prepare_windows_portable.py`
+copie ce dossier, renomme seulement la copie en `KomiRemote.exe`, embarque
+`legal/GNU-AGPL-3.0.txt` et `legal/LEGAL-NOTICES-KOMIREMOTE.md`, puis appelle
+`libs/portable/generate.py` sans `--package`. L'absence de `KomiRemote.exe`
+fait échouer le job. L'imprimante n'est pas embarquée. Le double-clic ouvre
+l'application en mode portable (`%LOCALAPPDATA%\komiremote`) ; l'installation
+se fait depuis l'application. Voir CI-WINDOWS-TEST.md pour NASM 3.01, le
+vérificateur de charge utile et les limites (l'EXE n'est pas lancé ici).
+Un contrôle de fixture n'est pas une preuve de fonctionnement Windows.
 
 **Ne pas générer/distribuer un MSI Komi avec la recette stock.**
 `res/msi/preprocess.py --app-name KomiRemote` attendrait `KomiRemote.exe` et

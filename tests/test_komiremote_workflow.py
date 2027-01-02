@@ -24,7 +24,7 @@ class ManualWorkflowTests(unittest.TestCase):
         self.assertEqual(w['jobs']['bridge']['needs'], 'validate')
         self.assertEqual(w['jobs']['windows']['needs'], 'bridge')
         inputs = w['on']['workflow_dispatch']['inputs']
-        self.assertEqual(set(inputs), {'engine_sha256', 'usbmmidd_sha256', 'printer_sha256', 'adapter_sha256'})
+        self.assertEqual(set(inputs), {'engine_sha256'})
         self.assertTrue(all(v['required'] == 'true' for v in inputs.values()))
         bridge = w['jobs']['bridge']['steps']
         windows = w['jobs']['windows']['steps']
@@ -44,11 +44,25 @@ class ManualWorkflowTests(unittest.TestCase):
                          '--enforce-lockfile', 'git diff --exit-code -- Cargo.lock flutter/pubspec.lock',
                          'cargo-expand --version 1.0.95 --locked',
                          'flutter_rust_bridge_codegen --version 1.80.1',
-                         'ecd8d6a139eee76845ea66423fb739af450fda90'):
+                         'prepare_windows_portable.py', 'verify_windows_portable.py'):
             self.assertIn(required, all_runs)
+        self.assertNotIn('ecd8d6a139eee76845ea66423fb739af450fda90', all_runs)
+        self.assertNotIn('RustDeskTempTopMostWindow', all_runs)
+        self.assertNotIn('.komiremote-topmost', all_runs)
+        fetch = (ROOT / '.github/komiremote/fetch_assets.py').read_text()
+        self.assertIn('ENGINE_SHA256', fetch)
+        self.assertNotIn('USBMMIDD', fetch)
+        self.assertNotIn('usbmmidd', fetch)
+        pack = w['jobs']['pack-signed-installer']['steps']
+        pack_rust = get_action(pack, 'dtolnay/rust-toolchain')
+        win_rust = get_action(windows, 'dtolnay/rust-toolchain')
+        self.assertEqual(pack_rust['uses'], win_rust['uses'])
+        self.assertEqual(pack_rust['with']['toolchain'], '1.75.0')
+        self.assertEqual(pack_rust['with']['targets'], win_rust['with']['targets'])
 
     def test_referenced_build_helpers_exist(self):
-        for name in ('fetch_assets.py', 'provision_nasm.py', 'inspect_imports.ps1'):
+        for name in ('fetch_assets.py', 'provision_nasm.py', 'inspect_imports.ps1',
+                     'prepare_windows_portable.py', 'verify_windows_portable.py'):
             self.assertTrue((ROOT / '.github/komiremote' / name).is_file(), name)
         self.assertTrue((ROOT / 'docs/komiremote/NOT-STANDALONE.txt').is_file())
         inspection = (ROOT / '.github/komiremote/inspect_imports.ps1').read_text()
@@ -109,18 +123,28 @@ class ManualWorkflowTests(unittest.TestCase):
         self.assertIn('cygpath -u "$MSBUILD_DIR"', preflight)
         self.assertIn('MSBUILD_EXE=%s', preflight)
         self.assertIn('"$GITHUB_ENV"', preflight)
-        build = next(s['run'] for s in steps if 'WindowInjection.vcxproj' in s.get('run', ''))
-        self.assertIn('"$MSBUILD_EXE" .komiremote-topmost/', build)
+        joined = '\n'.join(s.get('run', '') for s in steps)
+        self.assertNotIn('WindowInjection.vcxproj', joined)
+        self.assertNotIn('.komiremote-topmost', joined)
 
-    def test_only_non_standalone_zip_until_windows_dependency_validation(self):
+    def test_publishes_portable_exe_and_separate_diagnostics(self):
         text = WORKFLOW.read_text()
-        self.assertNotIn('python generate.py', text)
-        self.assertNotIn('rustdesk-portable-packer.exe', text)
+        self.assertIn('prepare_windows_portable.py', text)
+        self.assertIn('verify_windows_portable.py', text)
+        self.assertIn('KomiRemote-windows-x64-unsigned-', text)
+        self.assertIn('KomiRemote-windows-x64-diagnostics-', text)
+        self.assertNotIn('bundle-x64-unsigned-NOT-STANDALONE', text)
+        self.assertNotIn('NOT-STANDALONE.txt', text)
         self.assertNotIn('unsigned.exe', text)
-        self.assertIn('bundle-x64-unsigned-NOT-STANDALONE', text)
         self.assertIn('shutil.make_archive', text)
-        self.assertIn('NOT-STANDALONE.txt', text)
         self.assertIn('inspect_imports.ps1', text)
+        self.assertLess(text.index('Verify the portable payload'), text.index('Sign KomiRemote.exe after it is built'))
+        self.assertLess(text.index('Sign KomiRemote.exe after it is built'), text.index('Record the published portable verification'))
+        self.assertNotIn('--package', text)
+        script = (ROOT / '.github/komiremote/prepare_windows_portable.py').read_text()
+        self.assertIn('generate.py', script)
+        self.assertIn('rustdesk-portable-packer.exe', script)
+        self.assertIn("if '--package' in cmd", script)
 
     def test_zip_step_keeps_upstream_binary_names(self):
         w = yaml.load(WORKFLOW.read_text(), Loader=yaml.BaseLoader)
@@ -131,44 +155,67 @@ class ManualWorkflowTests(unittest.TestCase):
         snippet = match.group(1)
         with tempfile.TemporaryDirectory(dir=os.environ.get('TMPDIR')) as tmp:
             root = Path(tmp)
-            (root / 'rustdesk').mkdir()
+            staging = root / 'komiremote-portable-staging'
+            (staging / 'legal').mkdir(parents=True)
             (root / 'komiremote-test-output').mkdir()
-            for name in ('rustdesk.exe', 'librustdesk.dll', 'NOT-STANDALONE.txt'):
-                (root / 'rustdesk' / name).write_bytes(b'fixture, never executed')
+            for name in ('KomiRemote.exe', 'librustdesk.dll',
+                         'legal/GNU-AGPL-3.0.txt', 'legal/LEGAL-NOTICES-KOMIREMOTE.md'):
+                path = staging / name
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_bytes(b'fixture, never executed')
             result = subprocess.run([sys.executable, '-c', snippet], cwd=root, capture_output=True, text=True)
             self.assertEqual(result.returncode, 0, result.stderr)
             archive, = (root / 'komiremote-test-output').glob('*.zip')
             with zipfile.ZipFile(archive) as z:
-                self.assertTrue(all(n.startswith('rustdesk/') for n in z.namelist()))
-                self.assertIn('rustdesk/rustdesk.exe', z.namelist())
-                self.assertIn('rustdesk/librustdesk.dll', z.namelist())
+                names = z.namelist()
+                self.assertTrue(all(n.startswith('komiremote-portable-staging/') for n in names))
+                self.assertIn('komiremote-portable-staging/KomiRemote.exe', names)
+                self.assertIn('komiremote-portable-staging/librustdesk.dll', names)
+                self.assertIn('komiremote-portable-staging/legal/GNU-AGPL-3.0.txt', names)
+                self.assertNotIn('komiremote-portable-staging/rustdesk.exe', names)
+                self.assertFalse(any('NOT-STANDALONE' in n for n in names))
 
-    def test_native_build_path_without_custom_assembler_or_rename(self):
+    def test_native_build_keeps_rustdesk_exe_and_packs_a_renamed_copy(self):
         text = WORKFLOW.read_text()
         self.assertNotIn('assemble.py', text)
-        self.assertNotIn('KomiRemote.exe', text)
         self.assertNotIn('mv rustdesk ', text)
         w = yaml.load(text, Loader=yaml.BaseLoader)
         build = next(s['run'] for s in w['jobs']['windows']['steps']
                      if 'build.py' in s.get('run', ''))
         self.assertIn('mv flutter/build/windows/x64/runner/Release rustdesk', build)
-        for payload in ('usbmmidd_v2', 'drivers/RustDeskPrinterDriver', 'printer_driver_adapter.dll',
-                        'WindowInjection.dll', 'librustdesk.dll', 'dylib_virtual_display.dll'):
+        self.assertLess(
+            build.index('flutter/build/windows/x64/runner/Release/librustdesk.dll'),
+            build.index('mv flutter/build/windows/x64/runner/Release rustdesk'))
+        self.assertNotIn('KomiRemote.exe', build.replace('test ! -e rustdesk/KomiRemote.exe', ''))
+        for payload in ('librustdesk.dll', 'dylib_virtual_display.dll'):
             self.assertIn(payload, build)
+        for banned in ('usbmmidd_v2', 'WindowInjection.dll', 'printer_driver_adapter.dll',
+                       'drivers/RustDeskPrinterDriver'):
+            self.assertIn(f'test ! -e rustdesk/{banned}', build)
+            self.assertNotIn(banned, build.replace(f'test ! -e rustdesk/{banned}', ''))
+        self.assertIn('prepare_windows_portable.py', text)
+        self.assertIn('test -s komiremote-publish/KomiRemote.exe', text)
+        self.assertIn('test -s komiremote-signpath-installer/KomiRemote.exe', text)
 
     def test_manual_readonly_artifacts_only(self):
         self.assertTrue(WORKFLOW.exists(), 'dedicated manual workflow missing')
         workflow = yaml.load(WORKFLOW.read_text(), Loader=yaml.BaseLoader)
         self.assertEqual(set(workflow['on']), {'workflow_dispatch'})
-        self.assertEqual(workflow['permissions'], {'contents': 'read'})
+        self.assertEqual(workflow['permissions'], {'contents': 'read', 'actions': 'read'})
         text = WORKFLOW.read_text()
-        for forbidden in ('secrets.', 'secrets: inherit', 'action-gh-release',
+        for forbidden in ('secrets: inherit', 'action-gh-release',
                           'git push', 'git commit', 'contents: write',
                           'pull_request_target', 'run-service', 'preprocess.py'):
             self.assertNotIn(forbidden, text)
-        for job in workflow['jobs'].values():
+        self.assertIn('SIGNPATH_API_TOKEN', text)
+        self.assertIn('WINDOWS_SIGNING_CERTIFICATE_BASE64', text)
+        self.assertIn('signing: unsigned', text)
+        for name, job in workflow['jobs'].items():
             self.assertNotIn('uses', job, 'do not call upstream reusable workflows')
-            self.assertNotIn('permissions', job)
+            if name in ('signpath-exe', 'signpath-installer'):
+                self.assertEqual(job['permissions'], {'contents': 'read', 'actions': 'read'})
+            else:
+                self.assertNotIn('permissions', job)
             self.assertLessEqual(int(job['timeout-minutes']), 180)
             for step in job['steps']:
                 self.assertNotIn('continue-on-error', step)
@@ -178,7 +225,7 @@ class ManualWorkflowTests(unittest.TestCase):
                 if step['uses'].startswith('actions/checkout@'):
                     self.assertEqual(step['with']['persist-credentials'], 'false')
                 if step['uses'].startswith('actions/upload-artifact@'):
-                    self.assertEqual(step['if'], 'success()')
+                    self.assertIn('success()', str(step.get('if', 'success()')))
                     self.assertEqual(step['with']['if-no-files-found'], 'error')
                     self.assertLessEqual(int(step['with']['retention-days']), 7)
 

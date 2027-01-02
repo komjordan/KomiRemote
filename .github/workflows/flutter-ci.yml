@@ -1,5 +1,9 @@
 name: Full Flutter CI
 
+concurrency:
+  group: flutter-ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 on:
   workflow_dispatch:
   pull_request:
@@ -16,6 +20,12 @@ on:
       - "res/**"
       - "appimage/**"
       - "flatpak/**"
+
+# generate-sbom in the reusable workflow only publishes when upload-artifact
+# is true. This caller keeps contents: read; the called job must not request
+# contents: write or GitHub refuses to start the workflow.
+permissions:
+  contents: read
 
 jobs:
   run-ci:
