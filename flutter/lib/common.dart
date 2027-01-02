@@ -3959,6 +3959,8 @@ class ComboBox extends StatelessWidget {
     }
     var ref = values[index].obs;
     current = keys[index];
+    final BorderRadius menuRadius =
+        BorderRadius.circular(kKomiDropdownMenuRadius);
     return Container(
       decoration: BoxDecoration(
         border: Border.all(
@@ -3966,18 +3968,22 @@ class ComboBox extends StatelessWidget {
               ? MyTheme.color(context).border2 ?? MyTheme.border
               : MyTheme.border,
         ),
-        borderRadius:
-            BorderRadius.circular(8), //border raiuds of dropdown button
+        borderRadius: menuRadius,
       ),
       height: 42, // should be the height of a TextField
       child: Obx(() {
+        final ThemeData menuTheme = komiMenuInkTheme(Theme.of(context))
+            .copyWith(focusColor: Colors.transparent);
         return Theme(
-          data: komiMenuInkTheme(Theme.of(context)),
+          data: menuTheme,
           child: DropdownButton<String>(
             isExpanded: true,
             value: ref.value,
             elevation: 16,
             underline: Container(),
+            borderRadius: menuRadius,
+            dropdownColor:
+                komiDropdownMenuColor(Theme.of(context).brightness),
             style: TextStyle(
                 color: enabled
                     ? Theme.of(context).textTheme.titleMedium?.color
@@ -4007,13 +4013,13 @@ class ComboBox extends StatelessWidget {
             items: values.map<DropdownMenuItem<String>>((String value) {
               return DropdownMenuItem<String>(
                 value: value,
-                child: KomiMenuRow(
+                child: KomiDropdownOption(
                   selected: value == ref.value,
                   child: Text(
                     value,
                     style: const TextStyle(fontSize: 15),
                     overflow: TextOverflow.ellipsis,
-                  ).marginOnly(left: 15),
+                  ),
                 ),
               );
             }).toList(),
@@ -4023,6 +4029,14 @@ class ComboBox extends StatelessWidget {
     ).marginOnly(bottom: 5);
   }
 }
+
+/// Fill of an open settings menu. Dark uses the card (#25282E). Light uses
+/// the panel, the same white as the About card. [DropdownButton] otherwise
+/// paints [ThemeData.canvasColor] (#303030 when Material 3 is off).
+Color komiDropdownMenuColor(Brightness brightness) =>
+    brightness == Brightness.dark
+        ? KomiPalette.dark.card
+        : KomiPalette.light.panel;
 
 Color? disabledTextColor(BuildContext context, bool enabled) {
   return enabled

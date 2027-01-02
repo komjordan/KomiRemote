@@ -42,7 +42,10 @@ class ServerModel with ChangeNotifier {
   bool _clipboardOk = false;
   bool _showElevation = false;
   bool hideCm = false;
-  int _connectStatus = 0; // Rendezvous Server status
+  // 0 until a register latency exists (still connecting). Negative only
+  // after a confirmed outage. See [komiChangeIdEnabled].
+  int _connectStatus = 0;
+  int _connectProbe = 0;
   String _verificationMethod = "";
   String _temporaryPasswordLength = "";
   bool _allowNumericOneTimePassword = false;
@@ -158,12 +161,17 @@ class ServerModel with ChangeNotifier {
     */
 
     timerCallback() async {
+      // Timer.periodic does not wait for the previous async poll. A late
+      // status_num must not overwrite a newer one (0 after -1, or the reverse).
+      final probe = ++_connectProbe;
       final connectionStatus =
           jsonDecode(await bind.mainGetConnectStatus()) as Map<String, dynamic>;
-      final statusNum = connectionStatus['status_num'] as int;
-      if (statusNum != _connectStatus) {
-        _connectStatus = statusNum;
-        notifyListeners();
+      if (probe == _connectProbe) {
+        final statusNum = connectionStatus['status_num'] as int;
+        if (statusNum != _connectStatus) {
+          _connectStatus = statusNum;
+          notifyListeners();
+        }
       }
 
       if (desktopType == DesktopType.cm) {

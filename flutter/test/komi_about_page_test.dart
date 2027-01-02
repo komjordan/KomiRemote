@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_hbb/common/komi_menu_highlight.dart';
 import 'package:flutter_hbb/desktop/komi_about_logic.dart';
 import 'package:flutter_hbb/desktop/komi_about_palette.dart';
 import 'package:flutter_hbb/desktop/komi_settings_layout.dart';
@@ -371,7 +372,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('the selected settings entry uses the mockup green',
+  testWidgets('the selected settings entry uses the menu green',
       (tester) async {
     Future<void> pump(Brightness brightness) async {
       await tester.pumpWidget(MaterialApp(
@@ -389,25 +390,22 @@ void main() {
       ));
     }
 
-    await pump(Brightness.dark);
-    final palette = KomiAboutPalette.dark;
-    final tile = find.byType(KomiSettingsNavTile);
-    final material = tester.widget<Material>(
-      find.descendant(of: tile, matching: find.byType(Material)),
-    );
-    expect(material.color, palette.navSelectedBackground);
-    final box = tester.widget<Container>(
-      find.descendant(of: tile, matching: find.byType(Container)),
-    );
-    final border = (box.decoration! as BoxDecoration).border! as Border;
-    expect(border.left.width, 3);
-    expect(border.left.color, palette.navSelectedForeground);
-    expect(find.byIcon(Icons.info), findsOneWidget);
-
-    await pump(Brightness.light);
-    final light = tester.widget<Material>(
-      find.descendant(of: tile, matching: find.byType(Material)),
-    );
-    expect(light.color, KomiAboutPalette.light.navSelectedBackground);
+    for (final brightness in [Brightness.dark, Brightness.light]) {
+      await pump(brightness);
+      final tile = find.byType(KomiSettingsNavTile);
+      final material = tester.widget<Material>(
+        find.descendant(of: tile, matching: find.byType(Material)),
+      );
+      expect(material.color, KomiMenuHighlight.green);
+      expect(material.borderRadius, BorderRadius.circular(8));
+      expect(
+        tester.widget<Icon>(find.byIcon(Icons.info)).color,
+        KomiMenuHighlight.onGreen,
+      );
+      expect(
+        tester.widget<Text>(find.text('À propos')).style?.color,
+        KomiMenuHighlight.onGreen,
+      );
+    }
   });
 }

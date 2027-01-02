@@ -1,10 +1,68 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
+import 'package:flutter_hbb/common/komi_menu_highlight.dart';
 import 'package:flutter_hbb/desktop/komi_about_palette.dart';
 import 'package:flutter_hbb/desktop/komi_tool_icon.dart';
 
 /// About card cap from the validated mockup.
 const double kKomiAboutCardMaxWidth = 980;
+
+/// Same corner radius as the About card.
+const double kKomiSettingsCardRadius = 14;
+
+/// Settings cards use the palette card in the dark theme. The light fill is
+/// the About card, so both themes share one border and one radius.
+const Color kKomiSettingsCardDark = Color(0xFF25282E);
+
+Color komiSettingsCardFill(Brightness brightness) =>
+    brightness == Brightness.dark
+        ? kKomiSettingsCardDark
+        : KomiAboutPalette.light.card;
+
+/// « Modifier le nom ».
+///
+/// [connectStatus] stays 0 while the rendezvous latency is still unknown:
+/// the ONLINE map is empty at startup, and it is forced back to 0 after two
+/// register timeouts (MAX_FAILS1). That is not a confirmed outage. Treating 0
+/// as offline disabled the button. The dark theme then painted
+/// `disabledBackgroundColor` (white at 10%) over the card, which composites to
+/// #3B3E43 on #25282E. The security page showed that gray while it was still
+/// connecting, then green once a later poll reported a positive latency.
+/// Status -1 is the real outage (four timeouts, or the IPC connection
+/// dropped). The security lock disables the button too.
+bool komiChangeIdEnabled({required bool locked, required int connectStatus}) {
+  if (locked) return false;
+  return connectStatus >= 0;
+}
+
+/// Rounded settings panel. Replaces the Material card (radius 4, no border).
+class KomiSettingsSurface extends StatelessWidget {
+  final Widget child;
+  final EdgeInsetsGeometry margin;
+
+  const KomiSettingsSurface({
+    Key? key,
+    required this.child,
+    this.margin = const EdgeInsets.only(top: 12),
+  }) : super(key: key);
+
+  @override
+  Widget build(BuildContext context) {
+    final brightness = Theme.of(context).brightness;
+    final palette = KomiAboutPalette.of(brightness);
+    return Container(
+      key: const Key('komi-settings-surface'),
+      margin: margin,
+      decoration: BoxDecoration(
+        color: komiSettingsCardFill(brightness),
+        borderRadius: BorderRadius.circular(kKomiSettingsCardRadius),
+        border: Border.all(color: palette.cardBorder),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: child,
+    );
+  }
+}
 
 /// Single-column cap for the other settings pages. Same as About so a wide
 /// window stays readable and still uses the space beside the tab rail.
@@ -272,8 +330,9 @@ class RenderKomiSettingsMasonry extends RenderBox
   }
 }
 
-/// Selected settings entry: green fill and a green left border.
-class KomiSettingsNavTile extends StatelessWidget {
+/// Selected settings entry. Same green as the menus: #4FBB85 with #10261B.
+/// Hover uses the menu hover fill, never the selection fill.
+class KomiSettingsNavTile extends StatefulWidget {
   final bool selected;
   final IconData icon;
   final String label;
@@ -288,54 +347,73 @@ class KomiSettingsNavTile extends StatelessWidget {
   }) : super(key: key);
 
   @override
+  State<KomiSettingsNavTile> createState() => _KomiSettingsNavTileState();
+}
+
+class _KomiSettingsNavTileState extends State<KomiSettingsNavTile> {
+  bool _hover = false;
+
+  @override
   Widget build(BuildContext context) {
-    final palette = KomiAboutPalette.of(Theme.of(context).brightness);
-    final color = selected ? palette.navSelectedForeground : null;
+    final colors = KomiMenuHighlight.of(context);
+    final Color background;
+    final Color? foreground;
+    if (widget.selected) {
+      background = _hover ? colors.selectedHover : colors.selected;
+      foreground = colors.onSelected;
+    } else if (_hover) {
+      background = colors.hover;
+      foreground = colors.onHover;
+    } else {
+      background = Colors.transparent;
+      foreground = null;
+    }
+    const radius = BorderRadius.all(Radius.circular(8));
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
-      child: Material(
-        color: selected ? palette.navSelectedBackground : Colors.transparent,
-        borderRadius: BorderRadius.circular(8),
-        child: KomiHoverTone(
-          active: selected,
+      child: MouseRegion(
+        onEnter: (_) {
+          if (!_hover) setState(() => _hover = true);
+        },
+        onExit: (_) {
+          if (_hover) setState(() => _hover = false);
+        },
+        child: Material(
+          color: background,
+          borderRadius: radius,
           child: InkWell(
-            borderRadius: BorderRadius.circular(8),
-            onTap: onTap,
-            child: Container(
+            borderRadius: radius,
+            hoverColor: Colors.transparent,
+            highlightColor: Colors.transparent,
+            splashColor: Colors.transparent,
+            onTap: widget.onTap,
+            child: SizedBox(
               height: 40,
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(8),
-                border: Border(
-                  left: BorderSide(
-                    color: selected
-                        ? palette.navSelectedForeground
-                        : Colors.transparent,
-                    width: 3,
-                  ),
-                ),
-              ),
-              padding: const EdgeInsets.only(left: 10, right: 8),
-              child: Row(
-                children: [
-                  KomiToolIcon(
-                    icon: icon,
-                    size: 20,
-                    active: selected,
-                    strong: true,
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Text(
-                      label,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        color: color,
-                        fontWeight: FontWeight.w400,
-                        fontSize: 14,
+              child: Padding(
+                // The old 3px bar is gone; keep the icon on the same x.
+                padding: const EdgeInsets.only(left: 13, right: 8),
+                child: Row(
+                  children: [
+                    KomiToolIcon(
+                      icon: widget.icon,
+                      size: 20,
+                      color: foreground,
+                      strong: true,
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        widget.label,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: foreground,
+                          fontWeight: FontWeight.w400,
+                          fontSize: 14,
+                        ),
                       ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
           ),

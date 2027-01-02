@@ -167,6 +167,111 @@ class KomiPopupSelection extends InheritedWidget {
       selected != oldWidget.selected;
 }
 
+/// Radius of an open [DropdownButton] menu, same as the other popup menus.
+/// The widget can round the route through [DropdownButton.borderRadius]; it
+/// cannot paint a themed fill unless [DropdownButton.dropdownColor] is set
+/// (otherwise the menu uses [ThemeData.canvasColor], #303030 in the dark theme).
+const double kKomiDropdownMenuRadius = 8;
+
+/// Open-menu row. The selection is #4FBB85 / #10261B with its own radius.
+/// Pointer hover uses the menu hover fill, which is never the selection fill.
+/// Keyboard focus keeps the selection fill so opening the menu does not
+/// restyle the current value as a hover.
+class KomiDropdownOption extends StatefulWidget {
+  final bool selected;
+  final Widget child;
+
+  const KomiDropdownOption({
+    super.key,
+    required this.selected,
+    required this.child,
+  });
+
+  @override
+  State<KomiDropdownOption> createState() => _KomiDropdownOptionState();
+}
+
+class _KomiDropdownOptionState extends State<KomiDropdownOption> {
+  bool _hovered = false;
+  bool _focused = false;
+  FocusNode? _focus;
+
+  void _onFocus() {
+    final bool focused = _focus?.hasFocus ?? false;
+    if (!mounted || focused == _focused) return;
+    setState(() => _focused = focused);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final FocusNode? next = Focus.maybeOf(context);
+    if (next == _focus) return;
+    _focus?.removeListener(_onFocus);
+    _focus = next;
+    _focused = _focus?.hasFocus ?? false;
+    _focus?.addListener(_onFocus);
+  }
+
+  @override
+  void dispose() {
+    _focus?.removeListener(_onFocus);
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final KomiMenuHighlight colors = KomiMenuHighlight.of(context);
+    final bool hot = _hovered || _focused;
+    final Color? foreground;
+    final Color? fill;
+    if (widget.selected) {
+      foreground = colors.onSelected;
+      fill = _hovered ? colors.selectedHover : colors.selected;
+    } else if (hot) {
+      foreground = colors.onHover;
+      fill = colors.hover;
+    } else {
+      foreground = null;
+      fill = null;
+    }
+    Widget child = widget.child;
+    if (foreground != null) {
+      child = DefaultTextStyle.merge(
+        style: TextStyle(color: foreground),
+        child: IconTheme.merge(
+          data: IconThemeData(color: foreground),
+          child: child,
+        ),
+      );
+    }
+    return MouseRegion(
+      onEnter: (_) {
+        if (!_hovered) setState(() => _hovered = true);
+      },
+      onExit: (_) {
+        if (_hovered) setState(() => _hovered = false);
+      },
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 4),
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            color: fill ?? const Color(0x00000000),
+            borderRadius: BorderRadius.circular(8),
+          ),
+          child: Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              child: child,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 /// Ligne de menu ou de liste. Le fond opaque de la sélection couvre l'encre
 /// du parent. Sans [paintBackground], seul le texte change au survol : utile
 /// pour le bouton fermé d'une liste déroulante.

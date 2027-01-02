@@ -1198,7 +1198,10 @@ class _SafetyState extends State<_Safety> with AutomaticKeepAliveClientMixin {
         child: Consumer<ServerModel>(builder: ((context, model, child) {
           return _Button(
               isKomiRemote ? 'Modifier le nom' : 'Change ID', changeIdDialog,
-              enabled: !locked && model.connectStatus > 0);
+              enabled: komiChangeIdEnabled(
+                locked: locked,
+                connectStatus: model.connectStatus,
+              ));
         })));
   }
 
@@ -2719,26 +2722,37 @@ Widget _Card(
     required List<Widget> children,
     List<Widget>? title_suffix}) {
   return KomiSettingsCardSlot(
-    child: Card(
-      child: Column(
-        children: [
-          Row(
-            children: [
-              Expanded(
-                  child: Text(
-                translate(title),
-                textAlign: TextAlign.start,
-                style: const TextStyle(
-                  fontSize: _kTitleFontSize,
-                ),
-              )),
-              ...?title_suffix
-            ],
-          ).marginOnly(left: _kContentHMargin, top: 10, bottom: 10),
-          ...children.map((e) => e.marginOnly(top: 4, right: _kContentHMargin)),
-        ],
-      ).marginOnly(bottom: 10),
-    ).marginOnly(left: 8, right: 8, top: 12),
+    child: KomiSettingsSurface(
+      child: Builder(builder: (context) {
+        final titleColor =
+            KomiAboutPalette.of(Theme.of(context).brightness).text;
+        return Column(
+          children: [
+            Row(
+              children: [
+                Expanded(
+                    child: Text(
+                  translate(title),
+                  textAlign: TextAlign.start,
+                  style: TextStyle(
+                    fontSize: _kTitleFontSize,
+                    fontWeight: FontWeight.w600,
+                    color: titleColor,
+                  ),
+                )),
+                ...?title_suffix
+              ],
+            ).marginOnly(
+                left: _kContentHMargin,
+                right: _kContentHMargin,
+                top: 14,
+                bottom: 8),
+            ...children
+                .map((e) => e.marginOnly(top: 4, right: _kContentHMargin)),
+          ],
+        ).marginOnly(bottom: 12);
+      }),
+    ),
   );
 }
 
@@ -3092,7 +3106,8 @@ Widget _lock(
   return Offstage(
       offstage: !locked,
       child: KomiSettingsCardSlot(
-        child: Card(
+        child: KomiSettingsSurface(
+          margin: const EdgeInsets.only(top: 8),
           child: ElevatedButton(
             child: SizedBox(
                 height: 25,
@@ -3116,8 +3131,8 @@ Widget _lock(
                 checkUnlockPinDialog(unlockPin, onUnlock);
               }
             },
-          ).marginSymmetric(horizontal: 2, vertical: 4),
-        ).marginOnly(left: 8, right: 8, top: 8),
+          ).marginSymmetric(horizontal: 12, vertical: 8),
+        ),
       ));
 }
 
