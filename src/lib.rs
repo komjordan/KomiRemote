@@ -91,6 +91,15 @@ pub unsafe extern "C" fn komi_ios_directory_context_free(value: *mut std::os::ra
     }
 }
 mod launch_args;
+// Public-name C exports. Platform storage lives in the module. The generated
+// Flutter bridge is unchanged: Dart looks up komi_names_call / komi_names_free.
+#[cfg(any(target_os = "windows", target_os = "macos", target_os = "linux"))]
+#[path = "komi_names.rs"]
+mod komi_names;
+#[cfg(any(target_os = "windows", target_os = "macos", target_os = "linux"))]
+#[allow(unused_imports)]
+use komi_names::{komi_names_call, komi_names_free};
+
 pub mod komi_device_name;
 pub mod komi_cursor_tag;
 pub mod komi_host_priority;

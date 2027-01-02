@@ -83,7 +83,7 @@ void changeIdDialog() {
   TextEditingController controller = TextEditingController();
   final RxString rxId = controller.text.trim().obs;
   // KomiRemote: the native NOT_SUPPORT change-ID call is replaced by the
-  // signed public-name registry (DPAPI key held by librustdesk.dll).
+  // signed public-name registry. The desktop core holds the seed.
   final management = KomiNameManagement.configured();
   final rustdeskId = trimID(gFFI.serverModel.serverId.text);
 

@@ -34,11 +34,6 @@ use std::{
     time::SystemTime,
 };
 
-// Direct C exports use platform-protected storage without bridge regeneration.
-#[cfg(any(target_os = "windows", target_os = "macos"))]
-#[path = "komi_names.rs"]
-mod komi_names;
-
 pub type SessionID = uuid::Uuid;
 
 lazy_static::lazy_static! {

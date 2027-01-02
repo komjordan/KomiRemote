@@ -25,8 +25,12 @@ class DesktopUnion(unittest.TestCase):
         connection = source('src/server/connection.rs')
         self.assertRegex(connection, r'#\[cfg\(target_os = "windows"\)\]\s*if self.view_camera && komi_take_camera_share')
         self.assertNotIn('Windows uniquement', source('flutter/lib/desktop/komi_public_names.dart'))
+        self.assertIn('komiNamesManagedLocally', source('flutter/lib/desktop/komi_public_names.dart'))
+        self.assertIn('librustdesk.so', source('flutter/lib/desktop/komi_public_names.dart'))
         self.assertIn('KEYCHAIN_SERVICE', source('src/komi_names.rs'))
         self.assertIn('CryptProtectData', source('src/komi_names.rs'))
+        self.assertIn('O_NOFOLLOW', source('src/komi_names.rs'))
+        self.assertIn('get_home_dir_trusted', source('src/komi_names.rs'))
         self.assertIn('version: 2.0.0+95', source('flutter/pubspec.yaml'))
         self.assertIn('kKomiCurrentBuild = 95', source('flutter/lib/desktop/komi_update_logic.dart'))
 
