@@ -18,7 +18,6 @@ import 'package:desktop_multi_window/desktop_multi_window.dart';
 import 'package:window_size/window_size.dart' as window_size;
 
 import '../../common.dart';
-import '../../common/komi_menu_highlight.dart';
 import '../komi_tool_icon.dart';
 import '../../models/model.dart';
 import '../../models/platform_model.dart';
@@ -26,6 +25,7 @@ import '../../common/shared_state.dart';
 import './popup_menu.dart';
 import './kb_layout_type_chooser.dart';
 import './remote_toolbar_compact.dart';
+import './session_menu_colors.dart';
 import './komi_video_call_window.dart';
 import 'package:flutter_hbb/utils/scale.dart';
 import 'package:flutter_hbb/common/widgets/custom_scale_base.dart';
@@ -1023,7 +1023,7 @@ class _RemoteToolbarState extends State<RemoteToolbar> {
   ThemeData themeData() {
     return Theme.of(context).copyWith(
       menuButtonTheme: MenuButtonThemeData(
-        style: KomiMenuHighlight.of(context).menuItemStyle().copyWith(
+        style: sessionMenuItemStyle(context).copyWith(
           minimumSize: const MaterialStatePropertyAll(Size(64, 32)),
           textStyle: const MaterialStatePropertyAll(
             TextStyle(fontWeight: FontWeight.normal),
@@ -3468,11 +3468,10 @@ class CkbMenuButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final bool selected = value == true;
-    final KomiMenuHighlight colors = KomiMenuHighlight.of(context);
     Widget button = CheckboxMenuButton(
       key: key,
       value: value,
-      style: colors.menuItemStyle(selected: selected),
+      style: sessionMenuItemStyle(context, selected: selected),
       child: child,
       onChanged: onChanged != null
           ? (bool? value) {
@@ -3484,15 +3483,9 @@ class CkbMenuButton extends StatelessWidget {
           : null,
     );
     if (!selected) return button;
-    return Theme(
-      data: Theme.of(context).copyWith(
-        checkboxTheme: Theme.of(context).checkboxTheme.copyWith(
-              fillColor:
-                  const MaterialStatePropertyAll(KomiMenuHighlight.onGreen),
-              checkColor:
-                  const MaterialStatePropertyAll(KomiMenuHighlight.green),
-            ),
-      ),
+    return sessionMenuCheckedTheme(
+      context: context,
+      checkbox: true,
       child: button,
     );
   }
@@ -3519,11 +3512,10 @@ class RdoMenuButton<T> extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final bool selected = value == groupValue;
-    final KomiMenuHighlight colors = KomiMenuHighlight.of(context);
     Widget button = RadioMenuButton(
       value: value,
       groupValue: groupValue,
-      style: colors.menuItemStyle(selected: selected),
+      style: sessionMenuItemStyle(context, selected: selected),
       child: child,
       closeOnActivate: closeOnActivate,
       onChanged: onChanged != null
@@ -3536,13 +3528,9 @@ class RdoMenuButton<T> extends StatelessWidget {
           : null,
     );
     if (!selected) return button;
-    return Theme(
-      data: Theme.of(context).copyWith(
-        radioTheme: Theme.of(context).radioTheme.copyWith(
-              fillColor:
-                  const MaterialStatePropertyAll(KomiMenuHighlight.onGreen),
-            ),
-      ),
+    return sessionMenuCheckedTheme(
+      context: context,
+      checkbox: false,
       child: button,
     );
   }
