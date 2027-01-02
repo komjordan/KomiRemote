@@ -227,22 +227,24 @@ class _AddressBookState extends State<AddressBook> {
     }
 
     final items = names
-        .map((e) => DropdownMenuItem(value: e, child: buildItem(e)))
+        .map((e) => DropdownMenuItem(
+              value: e,
+              child: KomiMenuRow(
+                selected: e == gFFI.abModel.currentName.value,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  child: buildItem(e),
+                ),
+              ),
+            ))
         .toList();
-    final KomiMenuHighlight colors = KomiMenuHighlight.of(context);
-    final MaterialStateProperty<Color?> overlay =
-        MaterialStateProperty.resolveWith((states) {
-      if (states.contains(MaterialState.pressed)) return colors.selectedHover;
-      if (states.contains(MaterialState.hovered) ||
-          states.contains(MaterialState.focused)) {
-        return colors.hover;
-      }
-      return Colors.transparent;
-    });
+    const MaterialStateProperty<Color?> overlay =
+        MaterialStatePropertyAll(Colors.transparent);
     Widget selectedBuilder(BuildContext context, Widget child) =>
         KomiMenuRow(selected: true, child: child);
     var menuItemStyleData = MenuItemStyleData(
       height: 36,
+      padding: EdgeInsets.zero,
       overlayColor: overlay,
       selectedMenuItemBuilder: selectedBuilder,
     );
@@ -252,6 +254,7 @@ class _AddressBookState extends State<AddressBook> {
       customHeights[1] = 4;
       menuItemStyleData = MenuItemStyleData(
         customHeights: customHeights,
+        padding: EdgeInsets.zero,
         overlayColor: overlay,
         selectedMenuItemBuilder: selectedBuilder,
       );

@@ -3969,13 +3969,8 @@ class ComboBox extends StatelessWidget {
       ),
       height: 42, // should be the height of a TextField
       child: Obx(() {
-        final KomiMenuHighlight colors = KomiMenuHighlight.of(context);
         return Theme(
-          data: Theme.of(context).copyWith(
-            hoverColor: colors.hover,
-            focusColor: colors.hover,
-            highlightColor: colors.selectedHover,
-          ),
+          data: komiMenuInkTheme(Theme.of(context)),
           child: DropdownButton<String>(
             isExpanded: true,
             value: ref.value,

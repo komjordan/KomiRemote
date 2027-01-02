@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_hbb/common/komi_menu_highlight.dart';
 import 'package:flutter_hbb/desktop/komi_tool_icon.dart';
 import 'package:flutter_hbb/desktop/komi_update_logic.dart';
 import 'package:flutter_hbb/desktop/widgets/komi_version_badge.dart';
@@ -180,41 +181,49 @@ class KomiTopBar extends StatelessWidget {
             version: kKomiCurrentVersion,
           ),
           const SizedBox(width: 10),
-          PopupMenuButton<String>(
-            key: const Key('komi-main-menu'),
-            tooltip: komiMenuTooltip(language),
-            padding: EdgeInsets.zero,
-            color: panel,
-            onSelected: onMenuAction,
-            itemBuilder: (context) => [
-              for (final action in menuActions)
-                PopupMenuItem<String>(
-                  value: action.id,
-                  child: KomiHoverTone(
-                    child: Row(
-                      children: [
-                        KomiToolIcon(
-                          icon: action.icon,
-                          size: 18,
-                          strong: true,
-                        ),
-                        const SizedBox(width: 10),
-                        Flexible(
-                          child: Text(
-                            action.label,
-                            style: TextStyle(color: text, fontSize: 13),
-                          ),
-                        ),
-                      ],
+          Theme(
+            data: komiMenuInkTheme(Theme.of(context)),
+            child: PopupMenuButton<String>(
+              key: const Key('komi-main-menu'),
+              tooltip: komiMenuTooltip(language),
+              padding: EdgeInsets.zero,
+              color: panel,
+              onSelected: onMenuAction,
+              itemBuilder: (context) => [
+                for (final action in menuActions)
+                  PopupMenuItem<String>(
+                    value: action.id,
+                    padding: EdgeInsets.zero,
+                    child: KomiMenuLine(
+                      builder: (context, foreground) {
+                        final Color ink = foreground ?? text;
+                        return Row(
+                          children: [
+                            KomiToolIcon(
+                              icon: action.icon,
+                              size: 18,
+                              color: ink,
+                            ),
+                            const SizedBox(width: 10),
+                            Flexible(
+                              child: Text(
+                                action.label,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(color: ink, fontSize: 13),
+                              ),
+                            ),
+                          ],
+                        );
+                      },
                     ),
                   ),
+              ],
+              child: const KomiHoverTone(
+                child: SizedBox(
+                  width: 28,
+                  height: 28,
+                  child: KomiToolIcon(icon: Icons.menu, size: 18),
                 ),
-            ],
-            child: const KomiHoverTone(
-              child: SizedBox(
-                width: 28,
-                height: 28,
-                child: KomiToolIcon(icon: Icons.menu, size: 18),
               ),
             ),
           ),

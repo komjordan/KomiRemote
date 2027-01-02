@@ -14,6 +14,14 @@ class KomiMenuHighlight {
   static const Color darkHover = Color(0xFF346651);
   static const Color onDarkHover = Color(0xFFECEEF1);
 
+  /// Teinte de survol plus claire que l'ancien vert sombre, distincte du
+  /// vert plein de la sélection. Le texte reste #10261B.
+  static const Color visibleHoverLight = Color(0xFFA7DDC2);
+  static const Color visibleHoverDark = Color(0xFF5FBF8C);
+
+  static Color visibleHover(Brightness brightness) =>
+      brightness == Brightness.dark ? visibleHoverDark : visibleHoverLight;
+
   final Color selected;
   final Color onSelected;
   final Color selectedHover;
@@ -214,7 +222,13 @@ class _KomiMenuRowState extends State<KomiMenuRow> {
     Color? fill;
     if (widget.selected) {
       foreground = colors.onSelected;
-      fill = hot ? colors.selectedHover : colors.selected;
+      // Le focus clavier garde le vert plein. Seul le pointeur assombrit.
+      fill = _hovered ? colors.selectedHover : colors.selected;
+    } else if (hot && widget.paintBackground) {
+      // Même vert #4FBB85 et même texte #10261B que la sélection. Le survol
+      // des listes déroulantes standard restait sinon trop sombre.
+      foreground = colors.onSelected;
+      fill = colors.selected;
     } else if (hot) {
       foreground = colors.onHover;
     }
@@ -228,10 +242,17 @@ class _KomiMenuRowState extends State<KomiMenuRow> {
         ),
       );
     }
-    if (widget.paintBackground && fill != null) {
-      child = ColoredBox(color: fill, child: child);
-    }
-    // Pas de LayoutBuilder : le menu mesure ses lignes avec IntrinsicWidth.
+    // Align s'étend si la largeur est bornée et se resserre pendant la mesure
+    // intrinsèque du menu. Le fond couvre alors toute la ligne.
+    child = ColoredBox(
+      color: widget.paintBackground && fill != null
+          ? fill
+          : const Color(0x00000000),
+      child: Align(
+        alignment: AlignmentDirectional.centerStart,
+        child: child,
+      ),
+    );
     return MouseRegion(
       onEnter: (_) {
         if (!_hovered) setState(() => _hovered = true);
@@ -240,6 +261,139 @@ class _KomiMenuRowState extends State<KomiMenuRow> {
         if (_hovered) setState(() => _hovered = false);
       },
       child: child,
+    );
+  }
+}
+
+/// Ligne de menu dont le fond couvre toute la largeur disponible.
+///
+/// [strongHover] peint le survol en #4FBB85, comme la sélection. Sinon le
+/// survol reste une teinte verte visible, avec le même texte #10261B.
+class KomiMenuLine extends StatefulWidget {
+  final bool selected;
+  final bool strongHover;
+  final double minHeight;
+  final EdgeInsetsGeometry padding;
+  final Widget Function(BuildContext context, Color? foreground) builder;
+
+  const KomiMenuLine({
+    super.key,
+    required this.builder,
+    this.selected = false,
+    this.strongHover = true,
+    this.minHeight = kMinInteractiveDimension,
+    this.padding = const EdgeInsets.symmetric(horizontal: 16),
+  });
+
+  @override
+  State<KomiMenuLine> createState() => _KomiMenuLineState();
+}
+
+class _KomiMenuLineState extends State<KomiMenuLine> {
+  bool _hovered = false;
+  bool _focused = false;
+  FocusNode? _focus;
+
+  void _onFocus() {
+    final bool focused = _focus?.hasFocus ?? false;
+    if (!mounted || focused == _focused) return;
+    setState(() => _focused = focused);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final FocusNode? next = Focus.maybeOf(context);
+    if (next == _focus) return;
+    _focus?.removeListener(_onFocus);
+    _focus = next;
+    _focused = _focus?.hasFocus ?? false;
+    _focus?.addListener(_onFocus);
+  }
+
+  @override
+  void dispose() {
+    _focus?.removeListener(_onFocus);
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final KomiMenuHighlight colors = KomiMenuHighlight.of(context);
+    final bool hot = _hovered || _focused;
+    final Color? foreground;
+    final Color? fill;
+    if (widget.selected) {
+      foreground = colors.onSelected;
+      fill = _hovered ? colors.selectedHover : colors.selected;
+    } else if (hot) {
+      foreground = colors.onSelected;
+      fill = widget.strongHover
+          ? colors.selected
+          : KomiMenuHighlight.visibleHover(Theme.of(context).brightness);
+    } else {
+      foreground = null;
+      fill = null;
+    }
+    Widget child = widget.builder(context, foreground);
+    if (foreground != null) {
+      child = DefaultTextStyle.merge(
+        style: TextStyle(color: foreground),
+        child: IconTheme.merge(
+          data: IconThemeData(color: foreground),
+          child: child,
+        ),
+      );
+    }
+    child = ColoredBox(
+      color: fill ?? const Color(0x00000000),
+      child: Align(
+        alignment: AlignmentDirectional.centerStart,
+        child: Padding(
+          padding: widget.padding,
+          child: SizedBox(
+            height: widget.minHeight,
+            child: Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: child,
+            ),
+          ),
+        ),
+      ),
+    );
+    return MouseRegion(
+      onEnter: (_) {
+        if (!_hovered) setState(() => _hovered = true);
+      },
+      onExit: (_) {
+        if (_hovered) setState(() => _hovered = false);
+      },
+      child: child,
+    );
+  }
+}
+
+/// Thème sans encre de survol. Le menu standard capture ce thème et laisse
+/// [KomiMenuLine] peindre le vert.
+ThemeData komiMenuInkTheme(ThemeData theme) => theme.copyWith(
+      hoverColor: Colors.transparent,
+      highlightColor: Colors.transparent,
+      splashColor: Colors.transparent,
+      splashFactory: NoSplash.splashFactory,
+    );
+
+/// Fournit un contexte dont [showMenu] et [PopupMenuButton] capturent
+/// [komiMenuInkTheme].
+class KomiMenuScope extends StatelessWidget {
+  final Widget Function(BuildContext context) builder;
+
+  const KomiMenuScope({super.key, required this.builder});
+
+  @override
+  Widget build(BuildContext context) {
+    return Theme(
+      data: komiMenuInkTheme(Theme.of(context)),
+      child: Builder(builder: builder),
     );
   }
 }

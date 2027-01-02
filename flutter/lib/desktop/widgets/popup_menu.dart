@@ -436,18 +436,14 @@ class MenuEntrySubRadios<T> extends MenuEntryBase<T> {
           const SizedBox(width: MenuConfig.midPadding),
           Text(
             text,
-            style: TextStyle(
-                color: Theme.of(context).textTheme.titleLarge?.color,
+            style: const TextStyle(
                 fontSize: MenuConfig.fontSize,
                 fontWeight: FontWeight.normal),
           ),
           Expanded(
               child: Align(
             alignment: Alignment.centerRight,
-            child: Icon(
-              Icons.keyboard_arrow_right,
-              color: Theme.of(context).textTheme.titleLarge?.color,
-            ),
+            child: const Icon(Icons.keyboard_arrow_right),
           ))
         ]),
       )
@@ -498,10 +494,8 @@ abstract class MenuEntrySwitchBase<T> extends MenuEntryBase<T> {
   @override
   List<mod_menu.PopupMenuEntry<T>> build(
       BuildContext context, MenuConfig conf) {
-    textStyle ??= TextStyle(
-            color: Theme.of(context).textTheme.titleLarge?.color,
-            fontSize: MenuConfig.fontSize,
-            fontWeight: FontWeight.normal)
+    textStyle ??= const TextStyle(
+            fontSize: MenuConfig.fontSize, fontWeight: FontWeight.normal)
         .obs;
     return [
       _MenuEntryButtonItem<T>(
@@ -725,8 +719,7 @@ class MenuEntrySubMenu<T> extends MenuEntryBase<T> {
           Obx(() => Text(
                 text,
                 style: super.enabled!.value
-                    ? enabledStyle(context).copyWith(
-                        color: Theme.of(context).textTheme.titleLarge?.color)
+                    ? enabledStyle(context)
                     : disabledStyle(),
               )),
           Expanded(
@@ -736,9 +729,7 @@ class MenuEntrySubMenu<T> extends MenuEntryBase<T> {
               scale: arrowScale,
               child: Obx(() => Icon(
                     Icons.keyboard_arrow_right,
-                    color: super.enabled!.value
-                        ? Theme.of(context).textTheme.titleLarge?.color
-                        : disabledStyle().color,
+                    color: super.enabled!.value ? null : disabledStyle().color,
                   )),
             ),
           ))
@@ -906,7 +897,8 @@ class _PopupSubMenuItemState<T> extends State<_PopupSubMenuItem<T>> {
 
   @override
   Widget build(BuildContext context) {
-    final highlight = KomiMenuHighlight.of(context).hover;
+    final highlight = KomiMenuHighlight.of(context).selected;
+    final Color onHighlight = KomiMenuHighlight.onGreen;
     final trigger = Obx(() => MouseRegion(
           onEnter: (_) => _hoverTrigger(true),
           onExit: (_) => _hoverTrigger(false),
@@ -928,15 +920,29 @@ class _PopupSubMenuItemState<T> extends State<_PopupSubMenuItem<T>> {
             child: ExcludeFocus(
               child: TextButton(
                 onPressed: widget.enabled.value ? _openSubmenu : null,
-                style: const ButtonStyle(
-                  overlayColor: MaterialStatePropertyAll(Colors.transparent),
+                style: ButtonStyle(
+                  overlayColor:
+                      const MaterialStatePropertyAll(Colors.transparent),
                   splashFactory: NoSplash.splashFactory,
+                  foregroundColor: _submenuOpen
+                      ? MaterialStatePropertyAll(onHighlight)
+                      : null,
+                  iconColor: _submenuOpen
+                      ? MaterialStatePropertyAll(onHighlight)
+                      : null,
                 ),
                 child: Container(
                   alignment: AlignmentDirectional.centerStart,
                   height: widget.height,
                   padding: widget.padding,
-                  child: widget.child,
+                  child: DefaultTextStyle.merge(
+                    style: TextStyle(color: _submenuOpen ? onHighlight : null),
+                    child: IconTheme.merge(
+                      data: IconThemeData(
+                          color: _submenuOpen ? onHighlight : null),
+                      child: widget.child,
+                    ),
+                  ),
                 ),
               ),
             ),

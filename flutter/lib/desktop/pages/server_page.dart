@@ -17,6 +17,7 @@ import 'package:provider/provider.dart';
 import 'package:window_manager/window_manager.dart';
 
 import '../../common.dart';
+import '../../common/komi_menu_highlight.dart';
 import '../komi_tool_icon.dart';
 import '../widgets/komi_video_call_window.dart';
 import '../../common/widgets/chat_page.dart';
@@ -912,7 +913,14 @@ class _CmControlPanel extends StatelessWidget {
         position: RelativeRect.fromLTRB(point.dx, point.dy, point.dx, point.dy),
         items: devices.map((device) => PopupMenuItem<String>(
           value: device[0] as String,
-          child: Text(device[1] as String, overflow: TextOverflow.ellipsis),
+          padding: EdgeInsets.zero,
+          child: KomiMenuLine(
+            builder: (context, foreground) => Text(
+              device[1] as String,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(color: foreground),
+            ),
+          ),
         )).toList(),
       );
       if (selected == null || !context.mounted || client.disconnected ||
@@ -980,15 +988,19 @@ class _CmControlPanel extends StatelessWidget {
               ),
               if (activeVideo)
                 Expanded(
-                  child: buildButton(context,
-                      color: colors.acceptBackground,
-                      onClick: null,
-                      onTapDown: (details) => chooseVideoInput(context, details),
-                      icon: Icon(Icons.videocam_rounded,
-                          color: colors.acceptForeground, size: 14),
-                      text: 'Video input',
-                      tooltip: 'Choisir ma caméra locale',
-                      textColor: colors.acceptForeground),
+                  child: KomiMenuScope(
+                    builder: (menuContext) => buildButton(menuContext,
+                        hoverColor: Theme.of(context).hoverColor,
+                        color: colors.acceptBackground,
+                        onClick: null,
+                        onTapDown: (details) =>
+                            chooseVideoInput(menuContext, details),
+                        icon: Icon(Icons.videocam_rounded,
+                            color: colors.acceptForeground, size: 14),
+                        text: 'Video input',
+                        tooltip: 'Choisir ma caméra locale',
+                        textColor: colors.acceptForeground),
+                  ),
                 ),
               if (!activeVideo)
               Expanded(
@@ -1076,7 +1088,9 @@ class _CmControlPanel extends StatelessWidget {
           child: Row(
             children: [
               Expanded(
-                child: buildButton(context,
+                child: KomiMenuScope(
+                  builder: (menuContext) => buildButton(menuContext,
+                    hoverColor: Theme.of(context).hoverColor,
                     color: colors.acceptBackground,
                     onClick: null, onTapDown: (details) async {
                   final devicesInfo =
@@ -1098,36 +1112,57 @@ class _CmControlPanel extends StatelessWidget {
                   final x = details.globalPosition.dx;
                   final y = details.globalPosition.dy;
                   final position = RelativeRect.fromLTRB(x, y, x, y);
+                  final double labelWidth =
+                      kConnectionManagerWindowSizeClosedChat.width - 80;
                   showMenu(
-                    context: context,
+                    context: menuContext,
                     position: position,
                     items: devices
                         .map((d) => PopupMenuItem<String>(
                               value: d,
-                              height: 18,
+                              height: 36,
                               padding: EdgeInsets.zero,
                               onTap: () => AudioInput.setDevice(d, true, true),
-                              child: IgnorePointer(
-                                  child: RadioMenuButton(
-                                value: d,
-                                groupValue: currentDevice,
-                                onChanged: (v) {
-                                  if (v != null)
-                                    AudioInput.setDevice(v, true, true);
+                              child: KomiMenuLine(
+                                selected: d == currentDevice,
+                                minHeight: 36,
+                                builder: (lineContext, foreground) {
+                                  final Color ink = foreground ??
+                                      (Theme.of(lineContext)
+                                              .textTheme
+                                              .bodyMedium
+                                              ?.color ??
+                                          Theme.of(lineContext)
+                                              .colorScheme
+                                              .onSurface);
+                                  return Row(
+                                    children: [
+                                      IgnorePointer(
+                                        child: Radio<String>(
+                                          value: d,
+                                          groupValue: currentDevice,
+                                          onChanged: (_) {},
+                                          fillColor:
+                                              MaterialStatePropertyAll(ink),
+                                          visualDensity: VisualDensity.compact,
+                                          materialTapTargetSize:
+                                              MaterialTapTargetSize.shrinkWrap,
+                                        ),
+                                      ),
+                                      ConstrainedBox(
+                                        constraints: BoxConstraints(
+                                            maxWidth: labelWidth),
+                                        child: Text(
+                                          d,
+                                          overflow: TextOverflow.ellipsis,
+                                          maxLines: 1,
+                                          style: TextStyle(color: ink),
+                                        ),
+                                      ),
+                                    ],
+                                  );
                                 },
-                                child: Container(
-                                  child: Text(
-                                    d,
-                                    overflow: TextOverflow.ellipsis,
-                                    maxLines: 1,
-                                  ),
-                                  constraints: BoxConstraints(
-                                      maxWidth:
-                                          kConnectionManagerWindowSizeClosedChat
-                                                  .width -
-                                              80),
-                                ),
-                              )),
+                              ),
                             ))
                         .toList(),
                   );
@@ -1139,6 +1174,7 @@ class _CmControlPanel extends StatelessWidget {
                     ),
                     text: "Audio Input",
                     textColor: colors.acceptForeground),
+                ),
               ),
               Expanded(
                 child: buildButton(
@@ -1341,6 +1377,7 @@ class _CmControlPanel extends StatelessWidget {
       required String text,
       required Color? textColor,
       String? tooltip,
+      Color? hoverColor,
       GestureTapDownCallback? onTapDown}) {
     assert(!(onClick == null && onTapDown == null));
     Widget textWidget;
@@ -1366,6 +1403,7 @@ class _CmControlPanel extends StatelessWidget {
           color: color, borderRadius: borderRadius, border: border),
       child: InkWell(
         borderRadius: borderRadius,
+        hoverColor: hoverColor,
         onTap: () {
           if (onClick == null) return;
           checkClickTime(client.id, onClick);

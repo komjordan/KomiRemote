@@ -23,6 +23,8 @@ import 'package:pull_down_button/pull_down_button.dart';
 import 'package:url_launcher/url_launcher_string.dart';
 
 import '../../common.dart';
+import '../komi_menu_highlight.dart';
+import '../komi_peer_view_menu.dart';
 import '../../desktop/komi_branding.dart' show isKomiRemote;
 import '../../desktop/komi_tool_icon.dart';
 import '../../desktop/widgets/komi_peer_tabs.dart';
@@ -935,82 +937,72 @@ class PeerViewDropdown extends StatefulWidget {
   State<PeerViewDropdown> createState() => _PeerViewDropdownState();
 }
 
+String _peerViewLabel(PeerUiType type) {
+  switch (type) {
+    case PeerUiType.grid:
+      return 'Big tiles';
+    case PeerUiType.tile:
+      return 'Small tiles';
+    case PeerUiType.list:
+      return 'List';
+  }
+}
+
+IconData _peerViewIcon(PeerUiType type) {
+  switch (type) {
+    case PeerUiType.grid:
+      return Icons.grid_view_rounded;
+    case PeerUiType.tile:
+      return Icons.view_agenda_rounded;
+    case PeerUiType.list:
+      return Icons.view_list_rounded;
+  }
+}
+
 class _PeerViewDropdownState extends State<PeerViewDropdown> {
   @override
   Widget build(BuildContext context) {
-    final List<PeerUiType> types = [
-      PeerUiType.grid,
-      PeerUiType.tile,
-      PeerUiType.list
-    ];
     final style = TextStyle(
         color: Theme.of(context).textTheme.titleLarge?.color,
         fontSize: MenuConfig.fontSize,
         fontWeight: FontWeight.normal);
-    List<PopupMenuEntry> items = List.empty(growable: true);
-    items.add(PopupMenuItem(
-        height: 36,
-        enabled: false,
-        child: Text(translate("Change view"), style: style)));
-    for (var e in PeerUiType.values) {
-      items.add(PopupMenuItem(
-          height: 36,
-          child: Obx(() => Center(
-                child: SizedBox(
-                  height: 36,
-                  child: getRadio<PeerUiType>(
-                      Tooltip(
-                          message: translate(types.indexOf(e) == 0
-                              ? 'Big tiles'
-                              : types.indexOf(e) == 1
-                                  ? 'Small tiles'
-                                  : 'List'),
-                          child: KomiToolIcon(
-                            icon: e == PeerUiType.grid
-                                ? Icons.grid_view_rounded
-                                : e == PeerUiType.list
-                                    ? Icons.view_list_rounded
-                                    : Icons.view_agenda_rounded,
-                            size: 18,
-                            applyTheme: _komiToolChrome(),
-                            active: _komiToolChrome() &&
-                                peerCardUiType.value == e,
-                          )),
-                      e,
-                      peerCardUiType.value,
-                      dense: true,
-                      isOptionFixed(kOptionPeerCardUiType)
-                          ? null
-                          : (PeerUiType? v) async {
-                              if (v != null) {
-                                peerCardUiType.value = v;
-                                setState(() {});
-                                await bind.setLocalFlutterOption(
-                                  k: kOptionPeerCardUiType,
-                                  v: peerCardUiType.value.index.toString(),
-                                );
-                                if (Navigator.canPop(context)) {
-                                  Navigator.pop(context);
-                                }
-                              }
-                            }),
-                ),
-              ))));
-    }
+    final bool fixed = isOptionFixed(kOptionPeerCardUiType);
+    final items = komiPeerViewMenuEntries(
+      title: translate('Change view'),
+      titleStyle: style,
+      choices: [
+        for (final PeerUiType type in PeerUiType.values)
+          KomiMenuChoice(
+            label: translate(_peerViewLabel(type)),
+            icon: _peerViewIcon(type),
+            selected: peerCardUiType.value == type,
+            onSelected: fixed
+                ? null
+                : () async {
+                    peerCardUiType.value = type;
+                    if (mounted) setState(() {});
+                    await bind.setLocalFlutterOption(
+                      k: kOptionPeerCardUiType,
+                      v: type.index.toString(),
+                    );
+                  },
+          ),
+      ],
+    );
 
     var menuPos = RelativeRect.fromLTRB(0, 0, 0, 0);
-    return _hoverAction(
-        context: context,
+    final Color buttonHover = Theme.of(context).hoverColor;
+    return KomiMenuScope(
+      builder: (menuContext) => _hoverAction(
+        context: menuContext,
+        hoverColor: buttonHover,
         toolTip: translate('Change view'),
         child: KomiToolIcon(
-          icon: peerCardUiType.value == PeerUiType.grid
-              ? Icons.grid_view_rounded
-              : peerCardUiType.value == PeerUiType.list
-                  ? Icons.view_list_rounded
-                  : Icons.view_agenda_rounded,
+          icon: _peerViewIcon(peerCardUiType.value),
           size: 18,
           applyTheme: _komiToolChrome(),
-          fallback: _komiDesktopToolColor(context, active: true),
+          active: _komiToolChrome(),
+          fallback: _komiDesktopToolColor(menuContext, active: true),
         ),
         onTapDown: (details) {
           final x = details.globalPosition.dx;
@@ -1018,11 +1010,13 @@ class _PeerViewDropdownState extends State<PeerViewDropdown> {
           menuPos = RelativeRect.fromLTRB(x, y, x, y);
         },
         onTap: () => showMenu(
-              context: context,
-              position: menuPos,
-              items: items,
-              elevation: 8,
-            ));
+          context: menuContext,
+          position: menuPos,
+          items: items,
+          elevation: 8,
+        ),
+      ),
+    );
   }
 }
 
@@ -1054,52 +1048,50 @@ class _PeerSortDropdownState extends State<PeerSortDropdown> {
         color: Theme.of(context).textTheme.titleLarge?.color,
         fontSize: MenuConfig.fontSize,
         fontWeight: FontWeight.normal);
-    List<PopupMenuEntry> items = List.empty(growable: true);
-    items.add(PopupMenuItem(
-        height: 36,
-        enabled: false,
-        child: Text(translate("Sort by"), style: style)));
-    for (var e in PeerSortType.values) {
-      items.add(PopupMenuItem(
-          height: 36,
-          child: Obx(() => Center(
-                child: SizedBox(
-                  height: 36,
-                  child: getRadio(
-                      Text(translate(e), style: style), e, peerSort.value,
-                      dense: true, (String? v) async {
-                    if (v != null) {
-                      peerSort.value = v;
-                      await bind.setLocalFlutterOption(
-                        k: kOptionPeerSorting,
-                        v: peerSort.value,
-                      );
-                    }
-                  }),
-                ),
-              ))));
-    }
+    final items = komiChoiceMenuEntries(
+      title: translate('Sort by'),
+      titleStyle: style,
+      strongHover: false,
+      choices: [
+        for (final String sort in PeerSortType.values)
+          KomiMenuChoice(
+            label: translate(sort),
+            selected: peerSort.value == sort,
+            onSelected: () async {
+              peerSort.value = sort;
+              await bind.setLocalFlutterOption(
+                k: kOptionPeerSorting,
+                v: peerSort.value,
+              );
+            },
+          ),
+      ],
+    );
 
     var menuPos = RelativeRect.fromLTRB(0, 0, 0, 0);
-    return _hoverAction(
-      context: context,
-      toolTip: translate('Sort by'),
-      child: KomiToolIcon(
-        icon: Icons.sort_rounded,
-        size: 18,
-        applyTheme: _komiToolChrome(),
-        fallback: _komiPeerActionColor(context),
-      ),
-      onTapDown: (details) {
-        final x = details.globalPosition.dx;
-        final y = details.globalPosition.dy;
-        menuPos = RelativeRect.fromLTRB(x, y, x, y);
-      },
-      onTap: () => showMenu(
-        context: context,
-        position: menuPos,
-        items: items,
-        elevation: 8,
+    final Color buttonHover = Theme.of(context).hoverColor;
+    return KomiMenuScope(
+      builder: (menuContext) => _hoverAction(
+        context: menuContext,
+        hoverColor: buttonHover,
+        toolTip: translate('Sort by'),
+        child: KomiToolIcon(
+          icon: Icons.sort_rounded,
+          size: 18,
+          applyTheme: _komiToolChrome(),
+          fallback: _komiPeerActionColor(menuContext),
+        ),
+        onTapDown: (details) {
+          final x = details.globalPosition.dx;
+          final y = details.globalPosition.dy;
+          menuPos = RelativeRect.fromLTRB(x, y, x, y);
+        },
+        onTap: () => showMenu(
+          context: menuContext,
+          position: menuPos,
+          items: items,
+          elevation: 8,
+        ),
       ),
     );
   }
@@ -1174,6 +1166,7 @@ Widget _hoverAction(
     required String toolTip,
     GestureTapDownCallback? onTapDown,
     RxBool? hoverableWhenfalse,
+    Color? hoverColor,
     EdgeInsetsGeometry padding = const EdgeInsets.all(4.0)}) {
   final hover = false.obs;
   final deco = BoxDecoration(
@@ -1188,6 +1181,7 @@ Widget _hoverAction(
           decoration:
               (hover.value || hoverableWhenfalse?.value == false) ? deco : null,
           child: InkWell(
+              hoverColor: hoverColor,
               onHover: (value) => hover.value = value,
               onTap: onTap,
               onTapDown: onTapDown,

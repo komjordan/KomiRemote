@@ -30,6 +30,24 @@ void main() {
     expect(KomiMenuHighlight.light.selected, const Color(0xFF4FBB85));
     expect(KomiMenuHighlight.light.onSelected, const Color(0xFF10261B));
     expect(KomiMenuHighlight.dark.onHover, const Color(0xFFECEEF1));
+    expect(
+      KomiMenuHighlight.contrastRatio(
+        KomiMenuHighlight.visibleHoverDark,
+        KomiMenuHighlight.onGreen,
+      ),
+      greaterThanOrEqualTo(4.5),
+    );
+    expect(
+      KomiMenuHighlight.contrastRatio(
+        KomiMenuHighlight.visibleHoverLight,
+        KomiMenuHighlight.onGreen,
+      ),
+      greaterThanOrEqualTo(4.5),
+    );
+    expect(
+      KomiMenuHighlight.visibleHoverDark,
+      isNot(KomiMenuHighlight.green),
+    );
   });
 
   test('menu style separates rest, hover and the keyboard sentinel', () {

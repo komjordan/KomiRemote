@@ -100,9 +100,11 @@ class _KomiPeerTabState extends State<KomiPeerTab> {
         hoverColor: Colors.transparent,
         highlightColor: Colors.transparent,
         splashColor: Colors.transparent,
-        child: ColoredBox(
-          color: background,
-          child: SizedBox(
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(6),
+          child: ColoredBox(
+            color: background,
+            child: SizedBox(
             height: 42,
             child: Stack(
               alignment: Alignment.center,
@@ -143,6 +145,7 @@ class _KomiPeerTabState extends State<KomiPeerTab> {
               ],
             ),
           ),
+        ),
         ),
       ),
     );
