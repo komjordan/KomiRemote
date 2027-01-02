@@ -1,6 +1,6 @@
 # Plateformes Komi Remote
 
-Base upstream : RustDesk 1.5.5 (`c8fcee54`). Version Komi : 2.0.0+94, identique sur toutes les plateformes.
+Base upstream : RustDesk 1.5.5 (`c8fcee54`). Version Komi : 2.0.0+95, identique sur toutes les plateformes.
 
 Les workflows ci-dessous sont manuels. Ils publient des artefacts de test. Ils ne créent ni release, ni tag, ni publication Play Store ou App Store.
 

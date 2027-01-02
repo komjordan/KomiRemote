@@ -25,6 +25,7 @@ import 'package:flutter_hbb/models/server_model.dart';
 import 'package:flutter_hbb/models/shortcut_model.dart';
 import 'package:flutter_hbb/models/user_model.dart';
 import 'package:flutter_hbb/models/state_model.dart';
+import 'package:flutter_hbb/desktop/komi_connection_log.dart';
 import 'package:flutter_hbb/desktop/widgets/komi_video_call_window.dart';
 import 'package:flutter_hbb/models/desktop_render_texture.dart';
 import 'package:flutter_hbb/models/terminal_model.dart';
@@ -399,7 +400,7 @@ class FfiModel with ChangeNotifier {
       } else if (name == 'add_connection') {
         parent.target?.serverModel.addConnection(evt);
       } else if (name == 'on_client_remove') {
-        parent.target?.serverModel.onClientRemove(evt);
+        await parent.target?.serverModel.onClientRemove(evt);
       } else if (name == 'update_quality_status') {
         parent.target?.qualityMonitorModel.updateQualityStatus(evt);
       } else if (name == 'update_block_input_state') {
@@ -1512,6 +1513,8 @@ class FfiModel with ChangeNotifier {
         bind.isSupportMultiUiSession(version: _pi.version);
     _pi.username = evt['username'];
     _pi.hostname = evt['hostname'];
+    final peerName = _pi.hostname.isNotEmpty ? _pi.hostname : _pi.username;
+    parent.target?.komiNoteOutgoingEstablished(peerId, peerName);
     _pi.platform = evt['platform'];
     _pi.sasEnabled = evt['sas_enabled'] == 'true';
     final currentDisplay = int.parse(evt['current_display']);
@@ -4250,6 +4253,12 @@ class FFI {
   var version = '';
   var connType = ConnType.defaultConn;
   var closed = false;
+  String? komiOutgoingLogId;
+  // In-flight `begin()` so a close that races the open can still `end(id)`.
+  Future<KomiConnectionLogEntry?>? _komiOutgoingBegin;
+  // `end()` started because the session was already closed before `close()`.
+  Future<void>? _komiOutgoingEnd;
+  Future<void>? _komiOutgoingEnding;
 
   /// dialogManager use late to ensure init after main page binding [globalKey]
   late final dialogManager = OverlayDialogManager();
@@ -4591,9 +4600,87 @@ class FFI {
         sessionId: sessionId, code: code, trustThisDevice: trustThisDevice);
   }
 
+  /// Records a real outgoing remote, file or camera session once it is up.
+  void komiNoteOutgoingEstablished(String peerId, String peerName) {
+    if (appName != 'KomiRemote' || !isDesktop) return;
+    if (komiOutgoingLogId != null) return;
+    if (connType != ConnType.defaultConn &&
+        connType != ConnType.fileTransfer &&
+        connType != ConnType.viewCamera) {
+      return;
+    }
+    if (peerId.trim().isEmpty) return;
+    komiOutgoingLogId = '';
+    final session = this;
+    final begin = KomiConnectionLog.instance.begin(
+      direction: KomiConnectionDirection.outgoing,
+      peerId: peerId,
+      peerName: peerName,
+    );
+    _komiOutgoingBegin = begin;
+    unawaited(begin.then((entry) {
+      if (!identical(session._komiOutgoingBegin, begin)) return;
+      session._komiOutgoingBegin = null;
+      if (entry == null) {
+        if (session.komiOutgoingLogId == '') session.komiOutgoingLogId = null;
+        return;
+      }
+      // `close()` owns the write once it has taken the future. If the session
+      // is already closed, keep the `end()` future so `close()` can await it.
+      if (session.closed || session.komiOutgoingLogId == null) {
+        session._komiOutgoingEnd ??= KomiConnectionLog.instance.end(entry.id);
+        return;
+      }
+      session.komiOutgoingLogId = entry.id;
+    }, onError: (Object _) {
+      if (!identical(session._komiOutgoingBegin, begin)) return;
+      session._komiOutgoingBegin = null;
+      if (session.komiOutgoingLogId == '') session.komiOutgoingLogId = null;
+    }));
+  }
+
+  /// Persists `endedAt` before the session-window process can exit.
+  /// A `begin()` still in flight is awaited so a close right after open
+  /// still calls `end(id)`.
+  Future<void> _komiEndOutgoingLog() {
+    final existing = _komiOutgoingEnding;
+    if (existing != null) return existing;
+    final future = _komiEndOutgoingLogNow();
+    _komiOutgoingEnding = future;
+    return future;
+  }
+
+  Future<void> _komiEndOutgoingLogNow() async {
+    final begin = _komiOutgoingBegin;
+    _komiOutgoingBegin = null;
+    var id = komiOutgoingLogId;
+    komiOutgoingLogId = null;
+    if ((id == null || id.isEmpty) && begin != null) {
+      try {
+        final entry = await begin;
+        if (id == null || id.isEmpty) id = entry?.id;
+      } catch (_) {}
+    }
+    final earlyEnd = _komiOutgoingEnd;
+    _komiOutgoingEnd = null;
+    if (earlyEnd != null) {
+      try {
+        await earlyEnd;
+      } catch (_) {}
+    }
+    if (id != null && id.isNotEmpty) {
+      await KomiConnectionLog.instance.end(id);
+    }
+  }
+
   /// Close the remote session.
   Future<void> close({bool closeSession = true}) async {
     closed = true;
+    // Bound the disk write: the session process exits as soon as this
+    // method returns, but a stuck filesystem must not block teardown.
+    await _komiEndOutgoingLog()
+        .timeout(const Duration(seconds: 2))
+        .catchError((Object _) => Future<void>.value());
     await KomiVideoCallUi.releaseSession(sessionId);
     if (isWeb) {
       platformFFI.clearVideoFrameCallback();

@@ -1,44 +1,161 @@
 import 'package:flutter_hbb/desktop/komi_update_logic.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-String manifest({String version = '2.0.0', int build = 70, String url = 'https://komjordan.fr/komi.html'}) =>
-    '{"version":"$version","build":$build,"url":"$url","sha256":"00","notes":"n"}';
+const _html =
+    'https://github.com/komjordan/KomiRemote/releases/tag/v2.1.0';
+
+String release({
+  String tag = 'v2.1.0',
+  String body = 'Notes de version',
+  String? html,
+  List<Map<String, String>> assets = const [],
+}) {
+  final encodedAssets = assets
+      .map((asset) =>
+          '{"name":${jsonString(asset['name']!)},"browser_download_url":${jsonString(asset['url']!)}}')
+      .join(',');
+  return '{"tag_name":${jsonString(tag)},"body":${jsonString(body)},"html_url":${jsonString(html ?? _html)},"assets":[$encodedAssets]}';
+}
+
+String jsonString(String value) {
+  final escaped = value
+      .replaceAll(r'\', r'\\')
+      .replaceAll('"', r'\"')
+      .replaceAll('\n', r'\n')
+      .replaceAll('\r', r'\r')
+      .replaceAll('\t', r'\t');
+  return '"$escaped"';
+}
 
 void main() {
-  test('only https komjordan.fr URLs are allowed', () {
-    expect(komiIsAllowedUpdateUri(Uri.parse('https://komjordan.fr/komi.html')), isTrue);
-    expect(komiIsAllowedUpdateUri(Uri.parse('http://komjordan.fr/komi.html')), isFalse);
-    expect(komiIsAllowedUpdateUri(Uri.parse('https://evil.example/komi.html')), isFalse);
-    expect(komiIsAllowedUpdateUri(Uri.parse('https://komjordan.fr.evil.example/')), isFalse);
-    expect(komiIsAllowedUpdateUri(Uri.parse('https://user@komjordan.fr/')), isFalse);
-    expect(komiIsAllowedUpdateUri(Uri.parse('https://komjordan.fr:8443/')), isFalse);
+  test('only this repository on GitHub is allowed', () {
     expect(komiIsAllowedUpdateUri(Uri.parse(kKomiUpdateManifestUrl)), isTrue);
+    expect(
+        komiIsAllowedUpdateUri(Uri.parse(
+            'https://api.github.com/repos/komjordan/KomiRemote/releases/123')),
+        isTrue);
+    expect(
+        komiIsAllowedUpdateUri(Uri.parse(
+            'https://github.com/komjordan/KomiRemote/releases/download/v2.1.0/KomiRemote.exe')),
+        isTrue);
+    expect(komiIsAllowedUpdateUri(Uri.parse(_html)), isTrue);
+    expect(
+        komiIsAllowedUpdateUri(
+            Uri.parse('http://api.github.com/repos/komjordan/KomiRemote/releases/latest')),
+        isFalse);
+    expect(
+        komiIsAllowedUpdateUri(Uri.parse(
+            'https://user@api.github.com/repos/komjordan/KomiRemote/releases/latest')),
+        isFalse);
+    expect(
+        komiIsAllowedUpdateUri(Uri.parse(
+            'https://api.github.com:8443/repos/komjordan/KomiRemote/releases/latest')),
+        isFalse);
+    expect(
+        komiIsAllowedUpdateUri(Uri.parse(
+            'https://api.github.com.evil/repos/komjordan/KomiRemote/releases/latest')),
+        isFalse);
+    expect(
+        komiIsAllowedUpdateUri(
+            Uri.parse('https://evil.example/komi.html')),
+        isFalse);
+    expect(
+        komiIsAllowedUpdateUri(
+            Uri.parse('https://komjordan.fr/komi-version.json')),
+        isFalse);
+    expect(
+        komiIsAllowedUpdateUri(Uri.parse(
+            'https://api.github.com/repos/other/KomiRemote/releases/latest')),
+        isFalse);
+    expect(
+        komiIsAllowedUpdateUri(Uri.parse(
+            'https://github.com/komjordan/KomiRemote/issues/1')),
+        isFalse);
+    expect(
+        komiIsAllowedUpdateUri(Uri.parse(
+            'https://github.com/komjordan/KomiRemote/releases/download/v2.1.0/../../evil')),
+        isFalse);
+    expect(
+        komiIsAllowedUpdateUri(Uri.parse(
+            'https://api.github.com/repos/komjordan/KomiRemote/releases/latest#frag')),
+        isFalse);
   });
 
-  test('version comparison uses version then build', () {
-    expect(komiCompareVersions('1.5.1', 71, '1.5.1', 70)! > 0, isTrue);
-    expect(komiCompareVersions('1.5.2', 1, '1.5.1', 70)! > 0, isTrue);
-    expect(komiCompareVersions('1.5.1', 70, '1.5.1', 70), 0);
-    expect(komiCompareVersions('1.5.0', 99, '1.5.1', 70)! < 0, isTrue);
-    expect(komiCompareVersions('1.10.0', 0, '1.9.9', 0)! > 0, isTrue);
-    expect(komiCompareVersions('abc', 1, '1.5.1', 70), isNull);
+  test('version comparison is numeric and rejects suffixes', () {
+    expect(komiCompareVersions('2.1.0', 0, '2.0.0', 0)! > 0, isTrue);
+    expect(komiCompareVersions('2.0.0', 0, '2.0.0', 0), 0);
+    expect(komiCompareVersions('1.9.0', 0, '2.0.0', 0)! < 0, isTrue);
+    expect(komiCompareVersions('2.10.0', 0, '2.9.0', 0)! > 0, isTrue);
+    expect(komiCompareVersions('2.0.0', 2, '2.0.0', 1)! > 0, isTrue);
+    expect(komiCompareVersions('abc', 1, '2.0.0', 0), isNull);
+    expect(komiNormalizeReleaseTag('v2.1.0'), '2.1.0');
+    expect(komiNormalizeReleaseTag('2.1.0'), '2.1.0');
+    expect(komiNormalizeReleaseTag('V2.1.0'), '2.1.0');
+    expect(komiNormalizeReleaseTag('2.1.0-beta'), isNull);
+    expect(komiNormalizeReleaseTag('latest'), isNull);
   });
 
-  test('only a newer valid manifest is announced', () {
-    expect(komiNewerUpdate(manifest(build: kKomiCurrentBuild)), isNull);
-    expect(komiNewerUpdate(manifest(build: kKomiCurrentBuild - 1)), isNull);
-    final info = komiNewerUpdate(manifest(build: kKomiCurrentBuild + 1));
+  test('a newer GitHub release is announced and an older one is not', () {
+    expect(komiNewerUpdate(release(tag: 'v2.0.0')), isNull);
+    expect(komiNewerUpdate(release(tag: '2.0.0')), isNull);
+    expect(komiNewerUpdate(release(tag: 'v1.9.9')), isNull);
+    expect(komiNewerUpdate(release(tag: 'v2.1.0-beta')), isNull);
+    final info = komiNewerUpdate(release(tag: 'v2.1.0', body: 'Correctif\nréseau'));
     expect(info, isNotNull);
-    expect(info!.version, '2.0.0');
-    expect(info.url.toString(), 'https://komjordan.fr/komi.html');
-    expect(komiNewerUpdate(manifest(version: '2.1.0', build: 1))!.version, '2.1.0');
-    expect(komiNewerUpdate(manifest(version: '1.6.0', build: 1)), isNull);
-    expect(komiNewerUpdate(manifest(version: '1.6.0', build: 999)), isNull);
-    expect(komiNewerUpdate(manifest(build: kKomiCurrentBuild + 1, url: 'https://evil.example/x.exe')), isNull);
-    expect(komiNewerUpdate(manifest(build: kKomiCurrentBuild + 1, url: 'http://komjordan.fr/komi.html')), isNull);
+    expect(info!.version, '2.1.0');
+    expect(info.build, 0);
+    expect(info.notes, 'Correctif réseau');
+    expect(info.url.toString(), _html);
     expect(komiNewerUpdate('not json'), isNull);
     expect(komiNewerUpdate('[]'), isNull);
-    expect(komiNewerUpdate('{"version":"1.6.0","build":"1","url":"https://komjordan.fr/"}'), isNull);
+    expect(komiNewerUpdate('{"tag_name":"v2.1.0"}'), isNull);
+  });
+
+  test('asset URL is preferred when it matches the platform', () {
+    const linuxDeb =
+        'https://github.com/komjordan/KomiRemote/releases/download/v2.1.0/KomiRemote-linux-x64.deb';
+    const linuxArm =
+        'https://github.com/komjordan/KomiRemote/releases/download/v2.1.0/KomiRemote-linux-arm64.deb';
+    const windows =
+        'https://github.com/komjordan/KomiRemote/releases/download/v2.1.0/KomiRemote-windows-x64.exe';
+    const evil =
+        'https://evil.example/KomiRemote.exe';
+    final body = release(assets: [
+      {'name': 'KomiRemote-android.apk', 'url': linuxDeb.replaceAll('.deb', '.apk')},
+      {'name': 'KomiRemote-linux-arm64.deb', 'url': linuxArm},
+      {'name': 'KomiRemote-linux-x64.deb', 'url': linuxDeb},
+      {'name': 'KomiRemote-windows-x64.exe', 'url': windows},
+      {'name': 'evil.exe', 'url': evil},
+    ]);
+    expect(komiNewerUpdate(body, platform: 'linux', arch: 'x64')!.url.toString(),
+        linuxDeb);
+    expect(komiNewerUpdate(body, platform: 'linux', arch: 'arm64')!.url.toString(),
+        linuxArm);
+    expect(
+        komiNewerUpdate(body, platform: 'windows', arch: 'x64')!.url.toString(),
+        windows);
+    final noAsset = release(assets: [
+      {'name': 'notes.txt', 'url': 'https://github.com/komjordan/KomiRemote/blob/main/README.md'},
+    ]);
+    expect(komiNewerUpdate(noAsset)!.url.toString(), _html);
+    final evilPage = release(
+        html: 'https://komjordan.fr/komi.html',
+        assets: [
+          {'name': 'KomiRemote.exe', 'url': evil},
+        ]);
+    expect(komiNewerUpdate(evilPage, platform: 'windows'), isNull);
+  });
+
+  test('notes are truncated and whitespace is collapsed', () {
+    expect(komiSummarizeNotes('  a \n\n b\t'), 'a b');
+    expect(komiSummarizeNotes('x' * 500).length, 400);
+  });
+
+  test('product label keeps major.minor', () {
+    expect(komiProductVersionLabel(), '2.0');
+    expect(komiProductVersionLabel('2.1.0'), '2.1');
+    expect(kKomiCurrentVersion, '2.0.0');
+    expect(kKomiCurrentBuild, 95);
   });
 
   test('check runs at most once per 24h', () {
@@ -48,29 +165,5 @@ void main() {
     expect(komiUpdateCheckDue(now - day + 1, now), isFalse);
     expect(komiUpdateCheckDue(now - day, now), isTrue);
     expect(komiUpdateCheckDue(now + 5000, now), isTrue);
-  });
-  test('macOS reads optional mac_* fields, Windows ignores them', () {
-    const shared =
-        '"version":"2.0.0","build":72,"url":"https://komjordan.fr/KomiRemote.exe","sha256":"00","notes":"w"';
-    // No mac_url: macOS stays silent, Windows unchanged.
-    expect(komiNewerUpdate('{$shared}', currentBuild: 71, mac: true), isNull);
-    expect(komiNewerUpdate('{$shared}', currentBuild: 71)!.url.toString(),
-        'https://komjordan.fr/KomiRemote.exe');
-    // mac_url only: shared version/build/notes are reused.
-    final m1 = komiNewerUpdate('{$shared,"mac_url":"https://komjordan.fr/komi.html"}',
-        currentBuild: 71, mac: true);
-    expect(m1!.url.toString(), 'https://komjordan.fr/komi.html');
-    expect(m1.build, 72);
-    // mac_build overrides: a Windows-only bump does not reach macOS.
-    final body = '{$shared,"mac_url":"https://komjordan.fr/komi.html","mac_build":71,"mac_notes":"m"}';
-    expect(komiNewerUpdate(body, currentBuild: 71, mac: true), isNull);
-    expect(komiNewerUpdate(body, currentBuild: 71)!.url.toString(),
-        'https://komjordan.fr/KomiRemote.exe');
-    expect(komiNewerUpdate(body, currentBuild: 70, mac: true)!.notes, 'm');
-    // Same URL rules for mac_url, and wrong types are rejected.
-    expect(komiNewerUpdate('{$shared,"mac_url":"https://evil.example/k.dmg"}',
-        currentBuild: 71, mac: true), isNull);
-    expect(komiNewerUpdate('{$shared,"mac_url":"https://komjordan.fr/","mac_build":"73"}',
-        currentBuild: 71, mac: true), isNull);
   });
 }

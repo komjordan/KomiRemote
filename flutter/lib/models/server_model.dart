@@ -14,6 +14,7 @@ import '../common.dart';
 import '../common/formatter/id_formatter.dart';
 import '../desktop/pages/server_page.dart' as desktop;
 import '../desktop/widgets/tabbar_widget.dart';
+import '../desktop/komi_connection_log.dart';
 import '../desktop/widgets/komi_video_call_window.dart';
 import '../mobile/pages/server_page.dart';
 import '../mobile/widgets/android_file_transfer_setup.dart';
@@ -28,6 +29,12 @@ const kUseBothPasswords = "use-both-passwords";
 
 class ServerModel with ChangeNotifier {
   bool _isStart = false; // Android MainService status
+  final Map<int, String> _komiIncomingLogIds = <int, String>{};
+  final Map<int, Future<KomiConnectionLogEntry?>> _komiIncomingBegins =
+      <int, Future<KomiConnectionLogEntry?>>{};
+  final Map<int, Future<void>> _komiIncomingEnds = <int, Future<void>>{};
+  final Map<int, Future<void>> _komiIncomingClosing = <int, Future<void>>{};
+  final Set<int> _komiIncomingClosed = <int>{};
   bool _mediaOk = false;
   bool _inputOk = false;
   bool _audioOk = false;
@@ -456,7 +463,7 @@ class ServerModel with ChangeNotifier {
   /// Stop the screen sharing service.
   Future<void> stopService() async {
     _isStart = false;
-    closeAll();
+    await closeAll();
     await parent.target?.invokeMethod("stop_service");
     await bind.mainStopService();
     notifyListeners();
@@ -533,6 +540,76 @@ class ServerModel with ChangeNotifier {
     }
   }
 
+  void _komiNoteIncoming(Client client) {
+    if (appName != 'KomiRemote' || !isDesktop) return;
+    if (client.isTerminal || client.portForward.isNotEmpty) return;
+    if (client.peerId.trim().isEmpty) return;
+    final id = client.id;
+    if (_komiIncomingLogIds.containsKey(id) ||
+        _komiIncomingBegins.containsKey(id)) {
+      return;
+    }
+    final begin = KomiConnectionLog.instance.begin(
+      direction: KomiConnectionDirection.incoming,
+      peerId: client.peerId,
+      peerName: client.name,
+      connId: id,
+    );
+    _komiIncomingBegins[id] = begin;
+    unawaited(begin.then((entry) {
+      if (!identical(_komiIncomingBegins[id], begin)) return;
+      _komiIncomingBegins.remove(id);
+      if (entry == null) return;
+      final stillOpen = _clients.any((c) => c.id == id && !c.disconnected);
+      if (_komiIncomingClosed.remove(id) || !stillOpen) {
+        // Kept so `closeAll` / a late `end` can await the same write.
+        _komiIncomingEnds[id] ??= KomiConnectionLog.instance.end(entry.id);
+        return;
+      }
+      _komiIncomingLogIds[id] = entry.id;
+    }, onError: (Object _) {
+      if (identical(_komiIncomingBegins[id], begin)) {
+        _komiIncomingBegins.remove(id);
+      }
+    }));
+  }
+
+  /// Finishes the incoming entry, including a `begin()` that has not
+  /// returned yet. Concurrent callers share one future.
+  Future<void> _komiEndIncoming(int id) {
+    final existing = _komiIncomingClosing[id];
+    if (existing != null) return existing;
+    final future = _komiEndIncomingNow(id);
+    _komiIncomingClosing[id] = future;
+    future.whenComplete(() => _komiIncomingClosing.remove(id));
+    return future;
+  }
+
+  Future<void> _komiEndIncomingNow(int id) async {
+    final begin = _komiIncomingBegins.remove(id);
+    var logId = _komiIncomingLogIds.remove(id);
+    if ((logId == null || logId.isEmpty) && begin != null) {
+      try {
+        final entry = await begin;
+        if (logId == null || logId.isEmpty) logId = entry?.id;
+      } catch (_) {}
+    }
+    final earlyEnd = _komiIncomingEnds.remove(id);
+    if (earlyEnd != null) {
+      try {
+        await earlyEnd;
+      } catch (_) {}
+    }
+    if (logId != null && logId.isNotEmpty) {
+      await KomiConnectionLog.instance.end(logId);
+      return;
+    }
+    // `begin()` was not registered yet: the completion handler ends it.
+    if (begin == null && earlyEnd == null) {
+      _komiIncomingClosed.add(id);
+    }
+  }
+
   void addConnection(Map<String, dynamic> evt) {
     try {
       final client = Client.fromJson(jsonDecode(evt["client"]));
@@ -541,6 +618,7 @@ class ServerModel with ChangeNotifier {
         final index = _clients.indexWhere((c) => c.id == client.id);
         if (index < 0) {
           _clients.add(client);
+          _komiNoteIncoming(client);
         } else {
           if (_clients[index].authorized) {
             _clients[index].privacyMode = client.privacyMode;
@@ -558,6 +636,7 @@ class ServerModel with ChangeNotifier {
           return;
         }
         _clients.add(client);
+        _komiNoteIncoming(client);
       }
       _addTab(client);
       // remove disconnected
@@ -704,12 +783,17 @@ class ServerModel with ChangeNotifier {
     }
   }
 
-  void onClientRemove(Map<String, dynamic> evt) {
+  Future<void> onClientRemove(Map<String, dynamic> evt) async {
     try {
       final id = int.parse(evt['id'] as String);
       final close = (evt['close'] as String) == 'true';
       unawaited(KomiVideoCallUi.releaseHost(id));
       if (_clients.any((c) => c.id == id)) {
+        // Await the log before dropping the tab: the last client closes
+        // the CM window, and that process must not exit mid-write.
+        await _komiEndIncoming(id)
+            .timeout(const Duration(seconds: 2))
+            .catchError((Object _) => Future<void>.value());
         final index = _clients.indexWhere((client) => client.id == id);
         if (index >= 0) {
           if (close) {
@@ -736,6 +820,16 @@ class ServerModel with ChangeNotifier {
   /// peers to go. The sessions end either way; only the close reason differs, and with it
   /// whether the peer is allowed to reconnect. See `ipc::Data::CmWindowClosed`.
   Future<void> closeAll({bool byOperator = true}) async {
+    final ids = <int>{
+      ..._komiIncomingLogIds.keys,
+      ..._komiIncomingBegins.keys,
+      ..._komiIncomingEnds.keys,
+      ..._komiIncomingClosing.keys,
+      ..._clients.map((client) => client.id),
+    };
+    await Future.wait(ids.map(_komiEndIncoming))
+        .timeout(const Duration(seconds: 2))
+        .catchError((Object _) => <void>[]);
     await Future.wait(_clients.map((client) => KomiVideoCallUi.releaseHost(client.id)));
     await Future.wait(_clients.map((client) => byOperator
         ? bind.cmCloseConnection(connId: client.id)

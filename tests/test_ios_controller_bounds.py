@@ -17,7 +17,7 @@ def require(cond, message):
 
 
 pubspec = text("flutter/pubspec.yaml")
-require(pubspec.count("version: 2.0.0+94") == 1, "pubspec version is not 2.0.0+94")
+require(pubspec.count("version: 2.0.0+95") == 1, "pubspec version is not 2.0.0+95")
 
 info = text("flutter/ios/Runner/Info.plist")
 require("<string>Komi Remote</string>" in info, "display name missing")
@@ -73,7 +73,7 @@ require("flutter-build.yml" not in workflow, "must not call the release workflow
 require("komiremote-macos-test" not in workflow, "must not dispatch the Mac workflow")
 require("--no-codesign" in workflow, "unsigned build flag missing")
 require("aarch64-apple-ios" in workflow, "device target missing")
-require("2.0.0+94" in workflow, "workflow version gate missing")
+require("2.0.0+95" in workflow, "workflow version gate missing")
 
 ios_tree = "\n".join(p.read_text(encoding="utf-8", errors="ignore") for p in (root / "flutter/ios").rglob("*") if p.is_file() and p.stat().st_size < 2_000_000)
 require("ReplayKit" not in ios_tree, "ReplayKit host extension present")

@@ -54,7 +54,7 @@ jobs:
           set -euo pipefail
           cargo install cargo-expand --version 1.0.95 --locked
           cargo install flutter_rust_bridge_codegen --version 1.80.1 --features uuid --locked
-          grep -q 'version: 2.0.0+94' flutter/pubspec.yaml
+          grep -q 'version: 2.0.0+95' flutter/pubspec.yaml
           sed -i -e 's/extended_text: 14.0.0/extended_text: 13.0.0/g' flutter/pubspec.yaml
           git apply .github/patches/flutter_3.22_bridge_pubspec.lock.diff
           (cd flutter && flutter pub get --enforce-lockfile)
@@ -125,7 +125,7 @@ jobs:
         run: |
           set -euo pipefail
           python3 tests/test_ios_controller_bounds.py
-          test "$(sed -n 's/^version: *//p' flutter/pubspec.yaml)" = "2.0.0+94"
+          test "$(sed -n 's/^version: *//p' flutter/pubspec.yaml)" = "2.0.0+95"
           test ! -f flutter/ios/Runner/bridge_generated.h || test -s flutter/ios/Runner/bridge_generated.h
       - name: Name-resolution unit test
         working-directory: flutter
@@ -207,16 +207,16 @@ jobs:
           set -euo pipefail
           app=flutter/build/ios/iphoneos/Runner.app
           mkdir -p komiremote-ios-output
-          ditto -c -k --keepParent "$app" komiremote-ios-output/KomiRemote-2.0.0-94-iphoneos-arm64-UNSIGNED.zip
+          ditto -c -k --keepParent "$app" komiremote-ios-output/KomiRemote-2.0.0-95-iphoneos-arm64-UNSIGNED.zip
           {
             echo "artifact: unsigned iphoneos arm64 .app inside the zip"
             echo "installable_on_iphone: no — no Apple Developer signature, no provisioning profile"
             echo "role: controller only; iPhone screen sharing and accessibility are not included"
             echo "camera_microphone_emission: not included"
-            echo "version_expected: 2.0.0+94"
-            shasum -a 256 komiremote-ios-output/KomiRemote-2.0.0-94-iphoneos-arm64-UNSIGNED.zip
+            echo "version_expected: 2.0.0+95"
+            shasum -a 256 komiremote-ios-output/KomiRemote-2.0.0-95-iphoneos-arm64-UNSIGNED.zip
             shasum -a 256 "$app/Runner" target/aarch64-apple-ios/release/liblibrustdesk.a
-            stat -f 'zip_bytes: %z' komiremote-ios-output/KomiRemote-2.0.0-94-iphoneos-arm64-UNSIGNED.zip
+            stat -f 'zip_bytes: %z' komiremote-ios-output/KomiRemote-2.0.0-95-iphoneos-arm64-UNSIGNED.zip
             stat -f 'runner_bytes: %z' "$app/Runner"
             echo "commit: $GITHUB_SHA run: $GITHUB_RUN_ID/$GITHUB_RUN_ATTEMPT image: ${ImageOS:-} ${ImageVersion:-}"
             for k in CFBundleDisplayName CFBundleName CFBundleIdentifier CFBundleShortVersionString CFBundleVersion; do
@@ -234,7 +234,7 @@ jobs:
           cp LICENCE komiremote-ios-output/
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
         with:
-          name: KomiRemote-2.0.0-94-iphoneos-arm64-UNSIGNED-${{ github.sha }}
+          name: KomiRemote-2.0.0-95-iphoneos-arm64-UNSIGNED-${{ github.sha }}
           path: komiremote-ios-output/
           retention-days: 7
           if-no-files-found: error

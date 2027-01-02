@@ -21,12 +21,14 @@ import '../../common/widgets/autocomplete.dart';
 import '../../models/platform_model.dart';
 import '../../desktop/widgets/material_mod_popup_menu.dart' as mod_menu;
 import 'package:flutter_hbb/desktop/komi_branding.dart' show isKomiRemote;
+import 'package:flutter_hbb/desktop/komi_connection_log_view.dart';
 
 class OnlineStatusWidget extends StatefulWidget {
-  const OnlineStatusWidget({Key? key, this.onSvcStatusChanged})
+  const OnlineStatusWidget({Key? key, this.onSvcStatusChanged, this.compact = false})
       : super(key: key);
 
   final VoidCallback? onSvcStatusChanged;
+  final bool compact;
 
   @override
   State<OnlineStatusWidget> createState() => _OnlineStatusWidgetState();
@@ -39,8 +41,12 @@ class _OnlineStatusWidgetState extends State<OnlineStatusWidget> {
   final _ipcConnected = false.obs;
   Timer? _updateTimer;
 
-  double get em => 14.0;
-  double? get height => bind.isIncomingOnly() ? null : em * 3;
+  double get em => widget.compact ? 12.0 : 14.0;
+  double? get height => widget.compact
+      ? 32
+      : bind.isIncomingOnly()
+          ? null
+          : em * 3;
 
   void onUsePublicServerGuide() {
     const url = "https://rustdesk.com/pricing";
@@ -123,7 +129,9 @@ class _OnlineStatusWidgetState extends State<OnlineStatusWidget> {
                         stateGlobal.svcStatus.value == SvcStatus.connecting
                     ? kColorWarn
                     : (stateGlobal.svcStatus.value == SvcStatus.ready
-                        ? Color.fromARGB(255, 50, 190, 166)
+                        ? (isKomiRemote
+                            ? const Color(0xFF4FBB85)
+                            : Color.fromARGB(255, 50, 190, 166))
                         : Color.fromARGB(255, 224, 79, 95)),
               ),
             ).marginSymmetric(horizontal: em),
@@ -132,10 +140,10 @@ class _OnlineStatusWidgetState extends State<OnlineStatusWidget> {
               child: _buildConnStatusMsg(),
             ),
             // stop
-            if (!isIncomingOnly) startServiceWidget(),
+            if (!isIncomingOnly && !widget.compact) startServiceWidget(),
             // ready && public
             // No need to show the guide if is custom client.
-            if (!isIncomingOnly) setupServerWidget(),
+            if (!isIncomingOnly && !widget.compact) setupServerWidget(),
           ],
         );
 
@@ -321,16 +329,19 @@ class _ConnectionPageState extends State<ConnectionPage>
           children: [
             Row(
               children: [
-                Flexible(child: _buildRemoteIDTextField(context)),
+                isKomiRemote
+                    ? Expanded(child: _buildRemoteIDTextField(context))
+                    : Flexible(child: _buildRemoteIDTextField(context)),
               ],
-            ).marginOnly(top: 22),
+            ).marginOnly(top: isKomiRemote ? 12 : 22),
             SizedBox(height: 12),
             Divider().paddingOnly(right: 12),
             Expanded(child: PeerTabPage()),
           ],
         ).paddingOnly(left: 12.0)),
-        if (!isOutgoingOnly) const Divider(height: 1),
-        if (!isOutgoingOnly) OnlineStatusWidget()
+        if (isKomiRemote) const KomiConnectionLogBand(),
+        if (!isOutgoingOnly && !isKomiRemote) const Divider(height: 1),
+        if (!isOutgoingOnly && !isKomiRemote) OnlineStatusWidget()
       ],
     );
   }
@@ -425,11 +436,16 @@ class _ConnectionPageState extends State<ConnectionPage>
   /// Search for a peer.
   Widget _buildRemoteIDTextField(BuildContext context) {
     var w = Container(
-      width: 320 + 20 * 2,
-      padding: const EdgeInsets.fromLTRB(20, 24, 20, 22),
+      width: isKomiRemote ? null : 320 + 20 * 2,
+      padding: isKomiRemote
+          ? const EdgeInsets.fromLTRB(0, 4, 12, 0)
+          : const EdgeInsets.fromLTRB(20, 24, 20, 22),
       decoration: BoxDecoration(
           borderRadius: const BorderRadius.all(Radius.circular(13)),
-          border: Border.all(color: Theme.of(context).colorScheme.background)),
+          border: Border.all(
+              color: isKomiRemote
+                  ? KomiPalette.of(context).border
+                  : Theme.of(context).colorScheme.background)),
       child: Ink(
         child: Column(
           children: [
@@ -438,6 +454,7 @@ class _ConnectionPageState extends State<ConnectionPage>
                     : getConnectionPageTitle(context, false))
                 .marginOnly(bottom: 15),
             Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
               children: [
                 Expanded(
                     child: RawAutocomplete<Peer>(
@@ -597,11 +614,32 @@ class _ConnectionPageState extends State<ConnectionPage>
                     );
                   },
                 )),
+                if (isKomiRemote) ...[
+                  const SizedBox(width: 8),
+                  _buildConnectTail(context),
+                ],
               ],
             ),
+            if (!isKomiRemote)
             Padding(
               padding: const EdgeInsets.only(top: 13.0),
               child: Row(mainAxisAlignment: MainAxisAlignment.end, children: [
+                _buildConnectTail(context),
+              ]),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (isKomiRemote) return w;
+    return Container(
+        constraints: const BoxConstraints(maxWidth: 600), child: w);
+  }
+
+  Widget _buildConnectTail(BuildContext context) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
                 SizedBox(
                   width: isKomiRemote ? 150.0 : null,
                   height: isKomiRemote ? 36.0 : 28.0,
@@ -612,11 +650,11 @@ class _ConnectionPageState extends State<ConnectionPage>
                     style: isKomiRemote
                         ? ElevatedButton.styleFrom(
                             backgroundColor: MyTheme.accent,
-                            foregroundColor: const Color(0xFF111419),
+                            foregroundColor: const Color(0xFF10261B),
                             disabledBackgroundColor:
                                 MyTheme.accent.withOpacity(0.55),
                             disabledForegroundColor:
-                                const Color(0xFF111419).withOpacity(0.8),
+                                const Color(0xFF10261B).withOpacity(0.8),
                             overlayColor: MyTheme.accent.withOpacity(0.10),
                             padding: const EdgeInsets.all(6.0),
                             minimumSize: const Size(150.0, 36.0),
@@ -728,13 +766,7 @@ class _ConnectionPageState extends State<ConnectionPage>
                     ),
                   ),
                 ),
-              ]),
-            ),
-          ],
-        ),
-      ),
+      ],
     );
-    return Container(
-        constraints: const BoxConstraints(maxWidth: 600), child: w);
   }
 }

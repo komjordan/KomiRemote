@@ -31,7 +31,7 @@ class AutomaticNameTests(unittest.TestCase):
         self.assertIn("translate('komi_home_device_name')", block)
         self.assertIn('IconButton(', block)
         self.assertIn('tooltip: customizationHint', block)
-        self.assertIn('Pour modifier ce nom, allez dans Paramètres > Sécurité > Personnaliser mon nom de connexion.', block)
+        self.assertIn('Pour modifier ce nom, allez dans Paramètres > Sécurité > Nom de connexion personnalisé.', block)
         self.assertIn('showDialog<void>', block)
         self.assertIn('TextOverflow.ellipsis', block)
 
@@ -43,8 +43,8 @@ class PresentationTests(unittest.TestCase):
         self.assertTrue('color: cardColors.surface' in card)
         self.assertTrue('cardColors.onSurface' in card)
         self.assertIn('seedColor: cardColors.secondary', card)
-        self.assertRegex(card, r'backgroundColor:\s*cardActions\.primary')
-        self.assertRegex(card, r'foregroundColor:\s*cardActions\.onPrimary')
+        self.assertRegex(card, r'backgroundColor:\s*const Color\(0xFF4FBB85\)')
+        self.assertRegex(card, r'foregroundColor:\s*const Color\(0xFF10261B\)')
         self.assertFalse('0xFF171F1C' in card)
         self.assertIn('onTap: onPressed', card)
 

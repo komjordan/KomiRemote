@@ -126,7 +126,7 @@ class _PeerTabPageState extends State<PeerTabPage>
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Obx(() => SizedBox(
-              height: 32,
+              height: isKomiRemote ? 36 : 32,
               child: Container(
                 padding: stateGlobal.isPortrait.isTrue
                     ? EdgeInsets.symmetric(horizontal: 2)
@@ -145,12 +145,32 @@ class _PeerTabPageState extends State<PeerTabPage>
                 )),
               ),
             ).paddingOnly(right: stateGlobal.isPortrait.isTrue ? 0 : 12)),
+        if (isKomiRemote)
+          Padding(
+            padding: const EdgeInsets.only(right: 12, bottom: 6),
+            child: Text(
+              translate('komi_double_click_hint'),
+              style: TextStyle(
+                fontSize: 12,
+                color: KomiPalette.of(context).muted,
+              ),
+            ),
+          ),
         _createPeersView(),
       ],
     );
   }
 
   Widget _createSwitchBar(BuildContext context) {
+    return LayoutBuilder(builder: (context, constraints) {
+      final windowWidth = MediaQuery.sizeOf(context).width;
+      final showLabels = isKomiRemote &&
+          (constraints.maxWidth >= 680 || windowWidth >= 1000);
+      return _createSwitchBarTabs(context, showLabels: showLabels);
+    });
+  }
+
+  Widget _createSwitchBarTabs(BuildContext context, {required bool showLabels}) {
     final model = Provider.of<PeerTabModel>(context);
     var counter = -1;
     return ReorderableListView(
@@ -187,8 +207,21 @@ class _PeerTabPageState extends State<PeerTabPage>
                         decoration: (hover.value
                             ? (selected ? decoBorder : deco)
                             : (selected ? decoBorder : null)),
-                        child: Icon(model.tabIcon(t), color: color)
-                            .paddingSymmetric(horizontal: 4),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(model.tabIcon(t), color: color, size: 18),
+                            if (showLabels)
+                              Padding(
+                                padding:
+                                    const EdgeInsets.only(left: 4, right: 2),
+                                child: Text(
+                                  model.tabLabel(t),
+                                  style: TextStyle(color: color, fontSize: 13),
+                                ),
+                              ),
+                          ],
+                        ).paddingSymmetric(horizontal: 4),
                       ).paddingSymmetric(horizontal: 4),
                       onTap: isOptionFixed(kOptionPeerTabIndex)
                           ? null
