@@ -224,6 +224,8 @@ void main() {
         button.borderRadius,
         BorderRadius.circular(kKomiDropdownMenuRadius),
       );
+      expect(button.focusColor, isNotNull);
+      expect(button.focusColor, isNot(Colors.transparent));
       await tester.tap(find.byType(DropdownButton<String>));
       await tester.pumpAndSettle();
     }

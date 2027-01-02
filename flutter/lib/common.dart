@@ -3972,7 +3972,11 @@ class ComboBox extends StatelessWidget {
       ),
       height: 42, // should be the height of a TextField
       child: Obx(() {
-        final ThemeData menuTheme = komiMenuInkTheme(Theme.of(context))
+        // The open menu captures this theme. A transparent focus color keeps
+        // the autofocused row from washing out the green pill. The closed
+        // button keeps the outer focus color through its own property.
+        final ThemeData outer = Theme.of(context);
+        final ThemeData menuTheme = komiMenuInkTheme(outer)
             .copyWith(focusColor: Colors.transparent);
         return Theme(
           data: menuTheme,
@@ -3981,9 +3985,9 @@ class ComboBox extends StatelessWidget {
             value: ref.value,
             elevation: 16,
             underline: Container(),
+            focusColor: outer.focusColor,
             borderRadius: menuRadius,
-            dropdownColor:
-                komiDropdownMenuColor(Theme.of(context).brightness),
+            dropdownColor: komiDropdownMenuColor(outer.brightness),
             style: TextStyle(
                 color: enabled
                     ? Theme.of(context).textTheme.titleMedium?.color

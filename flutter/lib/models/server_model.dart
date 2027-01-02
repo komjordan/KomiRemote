@@ -43,7 +43,7 @@ class ServerModel with ChangeNotifier {
   bool _showElevation = false;
   bool hideCm = false;
   // 0 until a register latency exists (still connecting). Negative only
-  // after a confirmed outage. See [komiChangeIdEnabled].
+  // after a confirmed outage. See komiChangeIdEnabled.
   int _connectStatus = 0;
   int _connectProbe = 0;
   String _verificationMethod = "";

@@ -10,8 +10,8 @@ const double kKomiAboutCardMaxWidth = 980;
 /// Same corner radius as the About card.
 const double kKomiSettingsCardRadius = 14;
 
-/// Settings cards use the palette card in the dark theme. The light fill is
-/// the About card, so both themes share one border and one radius.
+/// Dark fill is #25282E. The light fill is the About card. Both themes use
+/// that card's border and a radius of 14.
 const Color kKomiSettingsCardDark = Color(0xFF25282E);
 
 Color komiSettingsCardFill(Brightness brightness) =>
