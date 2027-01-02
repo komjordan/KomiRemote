@@ -9,10 +9,14 @@ const String kKomiWindowsInstallFactsKey = 'komi-windows-install-facts';
 
 /// Mockup sentence for the portable banner. The shared `install_tip` still
 /// says RustDesk, so the KomiRemote wording stays in this file.
+const String kKomiPortableTitleFr = 'Version portable';
+
 const String kKomiPortableBannerFr =
     'KomiRemote n’est pas installé, ce qui peut limiter son utilisation à cause de l’UAC. Cliquez ci-dessous pour l’installer.';
 
 const String kKomiPortableActionFr = 'Installer';
+
+const String kKomiPortableTitleEn = 'Portable version';
 
 const String kKomiPortableBannerEn =
     'KomiRemote is not installed, which can limit its use because of UAC. Click below to install it.';
@@ -23,18 +27,25 @@ bool _frenchLocale(String locale) {
 }
 
 class KomiPortableCopy {
+  final String title;
   final String message;
   final String action;
 
-  const KomiPortableCopy({required this.message, required this.action});
+  const KomiPortableCopy({
+    required this.title,
+    required this.message,
+    required this.action,
+  });
 }
 
 const KomiPortableCopy kKomiPortableCopyFr = KomiPortableCopy(
+  title: kKomiPortableTitleFr,
   message: kKomiPortableBannerFr,
   action: kKomiPortableActionFr,
 );
 
 const KomiPortableCopy kKomiPortableCopyEn = KomiPortableCopy(
+  title: kKomiPortableTitleEn,
   message: kKomiPortableBannerEn,
   action: 'Install',
 );
@@ -52,7 +63,11 @@ KomiPortableCopy komiPortableCopyForLocale(
   } else {
     message = message.replaceAll('RustDesk', 'KomiRemote');
   }
+  final title = translate('komi_portable_banner_title').trim();
   return KomiPortableCopy(
+    title: title.isEmpty || title == 'komi_portable_banner_title'
+        ? kKomiPortableTitleEn
+        : title,
     message: message,
     action: action.isEmpty ? kKomiPortableCopyEn.action : action,
   );
@@ -166,14 +181,18 @@ bool komiWindowsPathIsInside(String current, String directory) {
 
 /// True when this process is the installed Windows binary.
 ///
-/// A registry install location wins when the current executable lives in it.
-/// Otherwise the Windows service must be registered and the executable must
-/// be the installed file or sit in that install directory. The portable
-/// packer sets `RUSTDESK_APPNAME`, which always counts as portable. When the
-/// Rust facts are missing, the previous file-exists check is kept.
+/// The real install path wins, even when `RUSTDESK_APPNAME` was inherited by
+/// that binary. A registry install location matches when the current
+/// executable lives in it. Otherwise the Windows service must be registered
+/// and the executable must be the installed file or sit in that install
+/// directory. When the Rust facts are missing, a portable runtime name stays
+/// portable and the previous file-exists check is kept.
 bool komiCurrentBinaryIsInstalled(KomiInstallFacts facts) {
-  if (facts.portableRuntimeName.trim().isNotEmpty) return false;
-  if (!facts.available) return facts.legacyInstallFileExists;
+  final portableRuntime = facts.portableRuntimeName.trim().isNotEmpty;
+  if (!facts.available) {
+    if (portableRuntime) return false;
+    return facts.legacyInstallFileExists;
+  }
   final current = komiNormalizeWindowsPath(facts.currentExecutable);
   if (current.isEmpty) return false;
   if (komiWindowsPathIsInside(current, facts.registeredLocation)) return true;
@@ -197,6 +216,7 @@ KomiHelpCardChoice komiWindowsHelpCardChoice({
   required bool serviceStopped,
   required bool outgoingOnly,
   required bool binaryInstalled,
+  bool hideHelpCards = false,
 }) {
   if (installationDisabled) return KomiHelpCardChoice.none;
   final installed = isKomiRemote ? binaryInstalled : legacyInstalled;
@@ -204,9 +224,13 @@ KomiHelpCardChoice komiWindowsHelpCardChoice({
     return KomiHelpCardChoice.daemonInstall;
   }
   if (!installed) {
-    return isKomiRemote
-        ? KomiHelpCardChoice.portableBanner
-        : KomiHelpCardChoice.systemInstall;
+    if (isKomiRemote) {
+      // Same rule as the old install card: hide-help-cards removes it.
+      // The service card above stays visible.
+      if (hideHelpCards) return KomiHelpCardChoice.none;
+      return KomiHelpCardChoice.portableBanner;
+    }
+    return KomiHelpCardChoice.systemInstall;
   }
   return KomiHelpCardChoice.none;
 }
@@ -227,7 +251,7 @@ class KomiPortableBanner extends StatelessWidget {
     final text =
         copy ?? komiPortableCopyForLocale(localeName, translate: translate);
     return Padding(
-      padding: const EdgeInsets.only(top: 12),
+      padding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
       child: DecoratedBox(
         decoration: BoxDecoration(
           color: palette.card,
@@ -245,6 +269,17 @@ class KomiPortableBanner extends StatelessWidget {
                 Icons.install_desktop_outlined,
                 size: 20,
                 color: palette.accent,
+              ),
+              const SizedBox(height: 4),
+              Text(
+                text.title,
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  color: palette.muted,
+                  fontSize: 12,
+                  height: 1.3,
+                  fontWeight: FontWeight.w600,
+                ),
               ),
               const SizedBox(height: 4),
               Text(

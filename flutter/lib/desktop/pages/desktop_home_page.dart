@@ -624,6 +624,8 @@ class _DesktopHomePageState extends State<DesktopHomePage>
         serviceStopped: mainGetBoolOptionSync(kOptionStopService),
         outgoingOnly: bind.isOutgoingOnly(),
         binaryInstalled: komiBinaryInstalled,
+        hideHelpCards:
+            bind.mainGetBuildinOption(key: kOptionHideHelpCards) == 'Y',
       );
     }
     if (windowsChoice == KomiHelpCardChoice.daemonInstall) {

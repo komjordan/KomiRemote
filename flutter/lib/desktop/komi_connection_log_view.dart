@@ -161,6 +161,55 @@ String _displayId(String peerId) {
   return formatted.isEmpty ? trimmed : formatted;
 }
 
+/// Document glyph from the C-final journal header (page, two tabs, lines).
+class KomiConnectionLogIcon extends StatelessWidget {
+  const KomiConnectionLogIcon({
+    super.key,
+    required this.color,
+    this.size = 18,
+  });
+
+  final Color color;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    return CustomPaint(
+      size: Size.square(size),
+      painter: _KomiConnectionLogIconPainter(color),
+    );
+  }
+}
+
+class _KomiConnectionLogIconPainter extends CustomPainter {
+  const _KomiConnectionLogIconPainter(this.color);
+
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final scale = size.shortestSide / 24;
+    canvas.scale(scale);
+    final paint = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.8
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round;
+    canvas.drawRect(const Rect.fromLTWH(5, 4, 14, 17), paint);
+    canvas.drawLine(const Offset(8, 3), const Offset(8, 5), paint);
+    canvas.drawLine(const Offset(16, 3), const Offset(16, 5), paint);
+    canvas.drawLine(const Offset(8, 9), const Offset(16, 9), paint);
+    canvas.drawLine(const Offset(8, 13), const Offset(16, 13), paint);
+    canvas.drawLine(const Offset(8, 17), const Offset(13, 17), paint);
+  }
+
+  @override
+  bool shouldRepaint(covariant _KomiConnectionLogIconPainter oldDelegate) {
+    return oldDelegate.color != color;
+  }
+}
+
 /// Collapsible connection journal for the desktop home page (layout C).
 class KomiConnectionLogBand extends StatefulWidget {
   const KomiConnectionLogBand({
@@ -297,7 +346,7 @@ class KomiConnectionLogTable extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 13),
           child: Row(
             children: [
-              Icon(Icons.event_note_outlined, size: 18, color: palette.accent),
+              KomiConnectionLogIcon(color: palette.accent),
               const SizedBox(width: 8),
               Expanded(
                 child: expanded

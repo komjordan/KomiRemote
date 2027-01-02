@@ -145,7 +145,7 @@ void main() {
     );
     expect(komiCurrentBinaryIsInstalled(portableBesideInstall), isFalse);
 
-    final packer = _facts(
+    final packerOnInstalledBinary = _facts(
       current: r'C:\Program Files\KomiRemote\KomiRemote.exe',
       registered: r'C:\Program Files\KomiRemote',
       directory: r'C:\Program Files\KomiRemote',
@@ -154,7 +154,29 @@ void main() {
       service: true,
       portableRuntimeName: 'KomiRemote.exe',
     );
-    expect(komiCurrentBinaryIsInstalled(packer), isFalse);
+    expect(komiCurrentBinaryIsInstalled(packerOnInstalledBinary), isTrue);
+
+    final packerBesideInstall = _facts(
+      current: r'D:\Telechargements\KomiRemote.exe',
+      registered: r'C:\Program Files\KomiRemote',
+      directory: r'C:\Program Files\KomiRemote',
+      exe: r'C:\Program Files\KomiRemote\KomiRemote.exe',
+      file: true,
+      service: true,
+      portableRuntimeName: 'KomiRemote.exe',
+    );
+    expect(komiCurrentBinaryIsInstalled(packerBesideInstall), isFalse);
+
+    final inheritedRegistryOnly = _facts(
+      current: r'C:\Program Files\KomiRemote\KomiRemote.exe',
+      registered: r'C:\Program Files\KomiRemote',
+      directory: r'C:\Program Files\KomiRemote',
+      exe: r'C:\Program Files\KomiRemote\KomiRemote.exe',
+      file: true,
+      service: false,
+      portableRuntimeName: 'KomiRemote.exe',
+    );
+    expect(komiCurrentBinaryIsInstalled(inheritedRegistryOnly), isTrue);
 
     final copiedWithoutService = _facts(
       current: r'C:\Program Files\KomiRemote\KomiRemote.exe',
@@ -205,6 +227,15 @@ void main() {
     );
     expect(broken.available, isFalse);
     expect(komiCurrentBinaryIsInstalled(broken), isFalse);
+
+    final inheritedWithoutFacts = komiInstallFactsFromJson(
+      '',
+      currentExecutable: r'C:\Program Files\KomiRemote\KomiRemote.exe',
+      portableRuntimeName: 'KomiRemote.exe',
+      legacyInstallFileExists: true,
+    );
+    expect(inheritedWithoutFacts.available, isFalse);
+    expect(komiCurrentBinaryIsInstalled(inheritedWithoutFacts), isFalse);
 
     final parsed = komiInstallFactsFromJson(
       jsonEncode(<String, Object>{
@@ -320,6 +351,32 @@ void main() {
       ),
       KomiHelpCardChoice.none,
     );
+    expect(
+      komiWindowsHelpCardChoice(
+        isKomiRemote: true,
+        installationDisabled: false,
+        legacyInstalled: false,
+        serviceInstalled: false,
+        serviceStopped: false,
+        outgoingOnly: false,
+        binaryInstalled: false,
+        hideHelpCards: true,
+      ),
+      KomiHelpCardChoice.none,
+    );
+    expect(
+      komiWindowsHelpCardChoice(
+        isKomiRemote: true,
+        installationDisabled: false,
+        legacyInstalled: true,
+        serviceInstalled: false,
+        serviceStopped: false,
+        outgoingOnly: false,
+        binaryInstalled: true,
+        hideHelpCards: true,
+      ),
+      KomiHelpCardChoice.daemonInstall,
+    );
   });
 
   test('french portable banner uses the mockup sentence', () {
@@ -327,9 +384,10 @@ void main() {
       'fr',
       translate: (_) => 'RustDesk n’est pas installé.',
     );
+    expect(french.title, kKomiPortableTitleFr);
     expect(french.message, kKomiPortableBannerFr);
     expect(french.action, 'Installer');
-    expectPlainFrench(<String>[french.message, french.action]);
+    expectPlainFrench(<String>[french.title, french.message, french.action]);
 
     final german = komiPortableCopyForLocale('de_DE', translate: (key) {
       if (key == 'install_tip') {
@@ -338,6 +396,7 @@ void main() {
       if (key == 'Install') return 'Installieren';
       return key;
     });
+    expect(german.title, kKomiPortableTitleEn);
     expect(german.message, 'KomiRemote ist nicht installiert.');
     expect(german.message.contains('RustDesk'), isFalse);
     expect(german.action, 'Installieren');
@@ -388,6 +447,12 @@ void main() {
       ));
 
       expect(find.text('Journal des connexions'), findsOneWidget);
+      expect(find.byIcon(Icons.event_note_outlined), findsNothing);
+      final logIcon = tester.widget<KomiConnectionLogIcon>(
+        find.byType(KomiConnectionLogIcon),
+      );
+      expect(logIcon.color, KomiPalette.dark.accent);
+      expect(logIcon.size, 18);
       expect(find.text('Sens'), findsOneWidget);
       expect(find.text('Poste / ID'), findsOneWidget);
       expect(find.text('Date et heure'), findsOneWidget);
@@ -488,9 +553,18 @@ void main() {
         ),
       ),
     ));
+    expect(find.text(kKomiPortableTitleFr), findsOneWidget);
     expect(find.text(kKomiPortableBannerFr), findsOneWidget);
     expect(find.text('Installer'), findsOneWidget);
     expect(find.byIcon(Icons.install_desktop_outlined), findsOneWidget);
+    final title = tester.widget<Text>(find.text(kKomiPortableTitleFr));
+    expect(title.textAlign, TextAlign.center);
+    expect(title.style?.fontSize, 12);
+    expect(title.style?.color, KomiPalette.dark.muted);
+    final outer = tester.widgetList<Padding>(find.byType(Padding)).firstWhere(
+          (padding) => padding.child is DecoratedBox,
+        );
+    expect(outer.padding, const EdgeInsets.fromLTRB(12, 12, 12, 12));
     final button = tester.getSize(find.byType(ElevatedButton));
     expect(button.width, 150);
     expect(button.height, 40);
