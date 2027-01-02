@@ -7,7 +7,6 @@ import 'package:flutter_hbb/desktop/komi_update.dart';
 import 'package:flutter_hbb/desktop/komi_update_logic.dart';
 import 'package:flutter_hbb/desktop/widgets/komi_version_badge.dart';
 import 'package:flutter_hbb/models/platform_model.dart';
-import 'package:flutter_svg/flutter_svg.dart';
 import 'package:url_launcher/url_launcher_string.dart';
 
 /// Loads the real version, build date, platform and executable fingerprint.
@@ -179,8 +178,8 @@ class _KomiAboutPageState extends State<KomiAboutPage> {
     final identity = Row(
       crossAxisAlignment: CrossAxisAlignment.center,
       children: [
-        SvgPicture.asset(
-          'assets/icon.svg',
+        Image.asset(
+          'assets/icon.png',
           width: 76,
           height: 76,
           key: const Key('komi-about-logo'),

@@ -1474,7 +1474,8 @@ class _TabDropDownButtonState extends State<_TabDropDownButton> {
         .where((e) => widget.tabkeys.contains(e.key))
         .map((e) => e.key)
         .toList();
-    return ActionIcon(
+    return KomiMenuScope(
+      builder: (menuContext) => ActionIcon(
       onTapDown: (details) {
         final x = details.globalPosition.dx;
         final y = details.globalPosition.dy;
@@ -1483,7 +1484,7 @@ class _TabDropDownButtonState extends State<_TabDropDownButton> {
       icon: Icons.arrow_drop_down,
       onTap: () {
         showMenu(
-          context: context,
+          context: menuContext,
           position: position,
           items: sortedKeys.map((e) {
             var label = e;
@@ -1498,58 +1499,60 @@ class _TabDropDownButtonState extends State<_TabDropDownButton> {
             var index = widget.controller.state.value.tabs
                 .indexWhere((t) => t.key == e);
             label = '${index + 1}. $label';
-            final menuHover = false.obs;
             final btnHover = false.obs;
             return PopupMenuItem<String>(
               value: e,
               height: 32,
+              padding: EdgeInsets.zero,
               onTap: () {
                 widget.controller.jumpToByKey(e);
                 if (Navigator.of(context).canPop()) {
                   Navigator.of(context).pop();
                 }
               },
-              child: MouseRegion(
-                onHover: (event) => setState(() => menuHover.value = true),
-                onExit: (event) => setState(() => menuHover.value = false),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: InkWell(child: Text(label)),
-                    ),
-                    if (tabInfo?.onTabCloseButton != null)
-                      Obx(
-                        () {
-                          if (menuHover.value) {
-                            return InkWell(
-                                onTap: () {
-                                  tabInfo?.onTabCloseButton?.call();
-                                  if (Navigator.of(context).canPop()) {
-                                    Navigator.of(context).pop();
-                                  }
-                                },
-                                child: MouseRegion(
-                                    cursor: SystemMouseCursors.click,
-                                    onHover: (event) =>
-                                        setState(() => btnHover.value = true),
-                                    onExit: (event) =>
-                                        setState(() => btnHover.value = false),
-                                    child: Icon(Icons.close,
-                                        color: btnHover.value
-                                            ? Colors.red
-                                            : null)));
-                          } else {
-                            return Offstage();
-                          }
-                        },
+              child: KomiMenuLine(
+                minHeight: 32,
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+                builder: (lineContext, foreground) {
+                  final Color ink = foreground ??
+                      (Theme.of(lineContext).textTheme.titleLarge?.color ??
+                          Theme.of(lineContext).colorScheme.onSurface);
+                  return Row(
+                    children: [
+                      Expanded(
+                        child: Text(label, style: TextStyle(color: ink)),
                       ),
-                  ],
-                ),
+                      if (tabInfo?.onTabCloseButton != null &&
+                          foreground != null)
+                        Obx(
+                          () => InkWell(
+                            onTap: () {
+                              tabInfo?.onTabCloseButton?.call();
+                              if (Navigator.of(context).canPop()) {
+                                Navigator.of(context).pop();
+                              }
+                            },
+                            child: MouseRegion(
+                              cursor: SystemMouseCursors.click,
+                              onEnter: (_) => btnHover.value = true,
+                              onExit: (_) => btnHover.value = false,
+                              child: Icon(
+                                Icons.close,
+                                size: 16,
+                                color: btnHover.value ? Colors.red : ink,
+                              ),
+                            ),
+                          ),
+                        ),
+                    ],
+                  );
+                },
               ),
             );
           }).toList(),
         );
       },
+    ),
     );
   }
 }

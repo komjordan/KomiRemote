@@ -164,6 +164,12 @@ void main() {
     expect(card.center.dx, closeTo(700, 1));
 
     final logo = tester.getRect(find.byKey(const Key('komi-about-logo')));
+    final logoImage =
+        tester.widget<Image>(find.byKey(const Key('komi-about-logo')));
+    expect(logoImage.image, isA<AssetImage>());
+    expect((logoImage.image as AssetImage).assetName, 'assets/icon.png');
+    expect(logoImage.width, 76);
+    expect(logoImage.height, 76);
     final button = tester.getRect(find.text(kKomiAboutUpdateLabel));
     expect(button.left, greaterThan(logo.right));
     expect(logo.height, 76);

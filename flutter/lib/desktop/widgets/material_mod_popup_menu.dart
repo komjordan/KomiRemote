@@ -390,10 +390,8 @@ class PopupMenuItemState<T, W extends PopupMenuItem<T>> extends State<W> {
     final Color foreground;
     if (!widget.enabled) {
       foreground = theme.disabledColor;
-    } else if (selected) {
+    } else if (selected || hot) {
       foreground = colors.onSelected;
-    } else if (hot) {
-      foreground = colors.onHover;
     } else {
       foreground = theme.textTheme.titleLarge?.color ??
           style.color ??
@@ -404,6 +402,9 @@ class PopupMenuItemState<T, W extends PopupMenuItem<T>> extends State<W> {
     bool rowHot(Set<MaterialState> states) =>
         states.contains(MaterialState.hovered) ||
         states.contains(MaterialState.focused) ||
+        states.contains(MaterialState.pressed);
+    bool pointerHot(Set<MaterialState> states) =>
+        states.contains(MaterialState.hovered) ||
         states.contains(MaterialState.pressed);
 
     Widget item = IconTheme.merge(
@@ -426,6 +427,30 @@ class PopupMenuItemState<T, W extends PopupMenuItem<T>> extends State<W> {
       ),
     );
 
+    final bool strongRow = widget.enabled && (selected || hot);
+    item = Theme(
+      data: strongRow
+          ? theme.copyWith(
+              radioTheme: theme.radioTheme.copyWith(
+                fillColor:
+                    const MaterialStatePropertyAll(KomiMenuHighlight.onGreen),
+              ),
+              checkboxTheme: theme.checkboxTheme.copyWith(
+                fillColor:
+                    const MaterialStatePropertyAll(KomiMenuHighlight.onGreen),
+                checkColor:
+                    const MaterialStatePropertyAll(KomiMenuHighlight.green),
+              ),
+              switchTheme: theme.switchTheme.copyWith(
+                thumbColor: const MaterialStatePropertyAll(Colors.white),
+                trackColor:
+                    const MaterialStatePropertyAll(KomiMenuHighlight.onGreen),
+              ),
+            )
+          : theme,
+      child: item,
+    );
+
     return MergeSemantics(
       child: Semantics(
         enabled: widget.enabled,
@@ -443,17 +468,18 @@ class PopupMenuItemState<T, W extends PopupMenuItem<T>> extends State<W> {
           onPressed: widget.enabled ? handleTap : null,
           style: ButtonStyle(
             shape: const MaterialStatePropertyAll(RoundedRectangleBorder()),
+            foregroundColor: MaterialStatePropertyAll(foreground),
+            iconColor: MaterialStatePropertyAll(foreground),
             backgroundColor: MaterialStateProperty.resolveWith((states) {
               if (!widget.enabled) return Colors.transparent;
-              final bool active = rowHot(states);
-              if (selected && active) return colors.selectedHover;
+              if (selected && pointerHot(states)) return colors.selectedHover;
               if (selected) return colors.selected;
               return Colors.transparent;
             }),
-            // Résolu au moment de l'encre, pour que le fondu parte de l'alpha réel.
+            // Le survol non sélectionné est le même vert #4FBB85, en encre pleine.
             overlayColor: MaterialStateProperty.resolveWith((states) {
               if (!widget.enabled || selected) return Colors.transparent;
-              if (rowHot(states)) return colors.hover;
+              if (rowHot(states)) return colors.selected;
               return Colors.transparent;
             }),
           ),
@@ -464,6 +490,8 @@ class PopupMenuItemState<T, W extends PopupMenuItem<T>> extends State<W> {
                   .copyWith(
                 overlayColor: const MaterialStatePropertyAll(Colors.transparent),
                 splashFactory: NoSplash.splashFactory,
+                foregroundColor: MaterialStatePropertyAll(foreground),
+                iconColor: MaterialStatePropertyAll(foreground),
               ),
             ),
             child: item,

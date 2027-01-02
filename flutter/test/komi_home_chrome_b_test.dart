@@ -348,6 +348,13 @@ void main() {
     expect(underline.width, closeTo(tab.width, 0.5));
     expect(underline.height, 2);
     expect(underline.bottom, closeTo(tab.bottom, 0.5));
+    final clip = tester.widget<ClipRRect>(find
+        .descendant(
+          of: find.byType(KomiPeerTab).first,
+          matching: find.byType(ClipRRect),
+        )
+        .first);
+    expect(clip.borderRadius, BorderRadius.circular(6));
   });
 
   testWidgets('carte de poste : hauteur, identifiant et menu points',

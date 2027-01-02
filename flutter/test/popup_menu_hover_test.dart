@@ -8,9 +8,9 @@ import 'package:flutter_hbb/desktop/widgets/popup_menu.dart';
 
 import 'request_approval_menu_test.dart' as menu;
 
-Color _menuHover(ThemeData theme) => theme.brightness == Brightness.dark
-    ? KomiMenuHighlight.dark.hover
-    : KomiMenuHighlight.light.hover;
+Color _menuHover(ThemeData theme) => theme.brightness == Brightness.light
+    ? KomiMenuHighlight.green
+    : KomiMenuHighlight.green;
 
 void main() {
   testWidgets('submenu highlight stays steady while opening', (tester) async {
@@ -53,6 +53,10 @@ void main() {
           find.ancestor(of: text, matching: find.byType(TextButton)).first;
       final rowInk = Material.of(tester.element(innerButton)) as RenderObject;
       expect(rowInk, paints..rect(color: _menuHover(theme)));
+      expect(
+        DefaultTextStyle.of(tester.element(text)).style.color,
+        KomiMenuHighlight.onGreen,
+      );
       final innerInk = Material.of(tester.element(text)) as RenderObject;
       expect(innerInk, paints..rect(color: Colors.transparent));
       await tester.tap(text);
@@ -181,7 +185,7 @@ void main() {
     final context = tester.element(button);
     expect(
         Material.of(context) as RenderObject,
-        paints..rect(color: KomiMenuHighlight.of(context).hover));
+        paints..rect(color: KomiMenuHighlight.green));
     await tester.tap(target);
     await tester.pump(const Duration(milliseconds: 600));
     await tester.pumpAndSettle();
