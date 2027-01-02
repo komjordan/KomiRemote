@@ -17,7 +17,7 @@ String komiTopBarVersionText([String version = kKomiCurrentVersion]) =>
 
 /// Même libellé dans le pied de page, précédé du nom, sans badge.
 String komiFooterVersionText([String version = kKomiCurrentVersion]) =>
-    'KomiRemote ${komiTopBarVersionText(version)}';
+    '$kKomiDisplayName ${komiTopBarVersionText(version)}';
 
 String komiMenuTooltip(String languageCode) {
   final code = languageCode.toLowerCase();

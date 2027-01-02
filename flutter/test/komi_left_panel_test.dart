@@ -793,7 +793,7 @@ void main() {
       expect(panel, contains('BorderRadius.circular(10)'));
       expect(panel, isNot(contains('_kKomiIdentityAccentWidth')));
       expect(panel, contains("Image.asset(\n          'assets/icon.png'"));
-      expect(panel, contains("const TextSpan(text: 'Komi')"));
+      expect(panel, contains("const TextSpan(text: 'Komi ')"));
       expect(panel, contains("text: 'Remote'"));
       expect(panel, contains('KomiLogoZoneBackdrop('));
       expect(panel, contains('child: _KomiBrand()'));

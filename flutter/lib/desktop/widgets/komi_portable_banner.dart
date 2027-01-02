@@ -12,14 +12,14 @@ const String kKomiWindowsInstallFactsKey = 'komi-windows-install-facts';
 const String kKomiPortableTitleFr = 'Version portable';
 
 const String kKomiPortableBannerFr =
-    'KomiRemote n’est pas installé, ce qui peut limiter son utilisation à cause de l’UAC. Cliquez ci-dessous pour l’installer.';
+    'Komi Remote n’est pas installé, ce qui peut limiter son utilisation à cause de l’UAC. Cliquez ci-dessous pour l’installer.';
 
 const String kKomiPortableActionFr = 'Installer';
 
 const String kKomiPortableTitleEn = 'Portable version';
 
 const String kKomiPortableBannerEn =
-    'KomiRemote is not installed, which can limit its use because of UAC. Click below to install it.';
+    'Komi Remote is not installed, which can limit its use because of UAC. Click below to install it.';
 
 bool _frenchLocale(String locale) {
   final language = locale.trim().toLowerCase().split(RegExp(r'[_-]')).first;
@@ -61,7 +61,7 @@ KomiPortableCopy komiPortableCopyForLocale(
   if (message.isEmpty || message == 'install_tip') {
     message = kKomiPortableBannerEn;
   } else {
-    message = message.replaceAll('RustDesk', 'KomiRemote');
+    message = message.replaceAll('RustDesk', 'Komi Remote');
   }
   final title = translate('komi_portable_banner_title').trim();
   return KomiPortableCopy(

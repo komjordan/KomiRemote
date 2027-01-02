@@ -10,7 +10,7 @@ void main() {
 
   test('missing hostname uses the same neutral name as the native engine', () {
     for (final hostname in ['', '  ', '\u0000\n\t\u007f']) {
-      expect(komiAutomaticDeviceName(hostname), 'KomiRemote');
+      expect(komiAutomaticDeviceName(hostname), 'Komi Remote');
     }
   });
 
@@ -52,7 +52,7 @@ void main() {
   test('missing hostname and configured name use the neutral fallback', () {
     expect(
       komiVisibleMachineName(hostname: '', configuredDeviceName: ''),
-      'KomiRemote',
+      'Komi Remote',
     );
   });
 }

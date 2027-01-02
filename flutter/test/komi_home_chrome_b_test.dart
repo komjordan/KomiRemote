@@ -30,7 +30,7 @@ void main() {
     expect(komiTopBarVersionText(), 'Version 2.0');
     expect(komiTopBarVersionText('2.0.0'), 'Version 2.0');
     expect(komiTopBarVersionText('2.1.0'), 'Version 2.1');
-    expect(komiFooterVersionText(), 'KomiRemote Version 2.0');
+    expect(komiFooterVersionText(), 'Komi Remote Version 2.0');
     expect(KomiAboutPalette.dark.badgeBackground, const Color(0xFF1F3A2C));
     expect(KomiAboutPalette.dark.badgeForeground, const Color(0xFF4FBB85));
     expect(KomiAboutPalette.light.badgeBackground, const Color(0xFFE7F4ED));

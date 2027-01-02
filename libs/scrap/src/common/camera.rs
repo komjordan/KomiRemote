@@ -88,7 +88,7 @@ impl Cameras {
         // Permission is requested by the GUI. Discovery must not prompt.
         #[cfg(target_os = "macos")]
         if !nokhwa::nokhwa_check() {
-            bail!("Camera permission required: authorize camera access in the local KomiRemote window");
+            bail!("Camera permission required: authorize camera access in the local Komi Remote window");
         }
         match query(ApiBackend::Auto) {
             Ok(cameras) => {
@@ -186,7 +186,7 @@ impl Cameras {
         }
         #[cfg(target_os = "macos")]
         if !nokhwa::nokhwa_check() {
-            bail!("Camera permission required: authorize camera access in the local KomiRemote window");
+            bail!("Camera permission required: authorize camera access in the local Komi Remote window");
         }
         let format_type = if cfg!(target_os = "linux") {
             RequestedFormatType::None

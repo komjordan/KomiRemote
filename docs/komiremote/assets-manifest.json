@@ -66,16 +66,19 @@
   {
     "target": "flutter/assets/logo_dark.png",
     "source": "png/komiremote-wordmark-dark-bg-1600.png",
-    "sha256": "59cad734b83b4bd6ecbeb34537e599683ea51b51bdb8c2636ad2841693f2d668"
+    "sha256": "0c5d48e1d10a58b63a7b7130d10b953bc89c6a7ee3bf79fccd87b5af67e1c4c5",
+    "derived": "horizontal wordmark with the space, 1710x320, integer scale 5 of the validated 342x64 SVG, transparent background"
   },
   {
     "target": "flutter/assets/logo_light.png",
     "source": "png/komiremote-wordmark-light-bg-1600.png",
-    "sha256": "80b2ca1ed19e82233011d8368a0b82d75d8fdf45dfeefd573f778cbb2af1ca1b"
+    "sha256": "2099a80370ac1b5a83ab7658b7b248ba0f359c3aeb312ae475f753a6ec47d2ef",
+    "derived": "horizontal wordmark with the space, 1710x320, integer scale 5 of the validated 342x64 SVG, transparent background"
   },
   {
     "target": "flutter/assets/logo.png",
     "source": "png/komiremote-wordmark-dark-bg-1600.png",
-    "sha256": "59cad734b83b4bd6ecbeb34537e599683ea51b51bdb8c2636ad2841693f2d668"
+    "sha256": "0c5d48e1d10a58b63a7b7130d10b953bc89c6a7ee3bf79fccd87b5af67e1c4c5",
+    "derived": "horizontal wordmark with the space, 1710x320, integer scale 5 of the validated 342x64 SVG, transparent background"
   }
 ]

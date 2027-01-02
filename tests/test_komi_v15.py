@@ -116,7 +116,7 @@ class KomiV15Recording(unittest.TestCase):
             ("komi_recording_saved_to", "Enregistrement sauvegardé dans :", "Recording saved to:"),
             ("komi_open_folder", "Ouvrir le dossier", "Open folder"),
             ("komi_ok", "OK", "OK"),
-            ("komi_update_available", "Nouvelle version de KomiRemote disponible ({})", "New KomiRemote version available ({})"),
+            ("komi_update_available", "Nouvelle version de Komi Remote disponible ({})", "New Komi Remote version available ({})"),
             ("komi_update_download", "Télécharger", "Download"),
             ("komi_update_later", "Plus tard", "Later"),
         ]:

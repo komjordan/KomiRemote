@@ -742,7 +742,7 @@ class _KomiBrand extends StatelessWidget {
             TextSpan(
               style: word,
               children: [
-                const TextSpan(text: 'Komi'),
+                const TextSpan(text: 'Komi '),
                 TextSpan(
                   text: 'Remote',
                   style: word.copyWith(

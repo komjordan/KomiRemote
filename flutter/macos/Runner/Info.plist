@@ -13,7 +13,7 @@
 	<key>CFBundleInfoDictionaryVersion</key>
 	<string>6.0</string>
 	<key>CFBundleName</key>
-	<string>$(PRODUCT_NAME)</string>
+	<string>Komi Remote</string>
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
@@ -42,11 +42,11 @@
 	<key>NSMainNibFile</key>
 	<string>MainMenu</string>
 	<key>NSCameraUsageDescription</key>
-	<string>KomiRemote utilise votre caméra pour la prévisualisation locale et pour transmettre votre image lorsque vous acceptez un appel vidéo ou choisissez de partager votre caméra.</string>
+	<string>Komi Remote utilise votre caméra pour la prévisualisation locale et pour transmettre votre image lorsque vous acceptez un appel vidéo ou choisissez de partager votre caméra.</string>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>KomiRemote utilise le micro uniquement pour transmettre le son pendant une session de bureau à distance.</string>
+	<string>Komi Remote utilise le micro uniquement pour transmettre le son pendant une session de bureau à distance.</string>
 	<key>NSAppleEventsUsageDescription</key>
-	<string>KomiRemote a besoin de cette autorisation pour installer et mettre à jour son service en arrière-plan.</string>
+	<string>Komi Remote a besoin de cette autorisation pour installer et mettre à jour son service en arrière-plan.</string>
 	<key>NSPrincipalClass</key>
 	<string>NSApplication</string>
     <key>LSUIElement</key>

@@ -23,7 +23,10 @@ class KomiUpdateInfo {
   const KomiUpdateInfo(this.version, this.build, this.url, this.notes);
 }
 
-/// Product label shown as "KomiRemote v2.0" from [kKomiCurrentVersion].
+/// Visible product name. The technical application name stays `KomiRemote`.
+const String kKomiDisplayName = 'Komi Remote';
+
+/// Product label shown as "Komi Remote 2.0" from [kKomiCurrentVersion].
 String komiProductVersionLabel([String version = kKomiCurrentVersion]) {
   final parts = version.split('.');
   if (parts.length >= 2 &&

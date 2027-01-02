@@ -39,6 +39,7 @@ import 'desktop/pages/file_manager_page.dart' as desktop_file_manager;
 import 'desktop/pages/view_camera_page.dart' as desktop_view_camera;
 import 'package:flutter_hbb/desktop/widgets/remote_toolbar.dart';
 import 'package:flutter_hbb/desktop/komi_branding.dart' show isKomiRemote;
+import 'package:flutter_hbb/desktop/komi_update_logic.dart' show kKomiDisplayName;
 import 'package:flutter_hbb/desktop/komi_public_names.dart';
 import 'models/model.dart';
 import 'models/platform_model.dart';
@@ -3302,7 +3303,8 @@ int versionCmp(String v1, String v2) {
 }
 
 String getWindowName({WindowType? overrideType}) {
-  final name = bind.mainGetAppNameSync();
+  final technical = bind.mainGetAppNameSync();
+  final name = technical == 'KomiRemote' ? kKomiDisplayName : technical;
   switch (overrideType ?? kWindowType) {
     case WindowType.Main:
       return name;

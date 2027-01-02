@@ -17,7 +17,7 @@ lazy_static::lazy_static! {
 
 fn totp_issuer(app_name: &str) -> &'static str {
     if app_name == "KomiRemote" {
-        "KomiRemote Connection"
+        "Komi Remote Connection"
     } else {
         "RustDesk Connection"
     }
@@ -29,7 +29,7 @@ mod komi_totp_tests {
 
     #[test]
     fn issuer_is_komi_only_and_not_an_arbitrary_app_name() {
-        assert_eq!(totp_issuer("KomiRemote"), "KomiRemote Connection");
+        assert_eq!(totp_issuer("KomiRemote"), "Komi Remote Connection");
         assert_eq!(totp_issuer("RustDesk"), "RustDesk Connection");
         assert_eq!(totp_issuer("Other"), "RustDesk Connection");
     }

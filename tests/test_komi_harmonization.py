@@ -60,7 +60,7 @@ class KomiHarmonization(unittest.TestCase):
         self.assertIn("accent: KomiPalette.of(context).accent", source)
         self.assertRegex(source, r"return active \? palette\.accent : palette\.muted")
         self.assertIn(
-            "fallback: _komiDesktopToolColor(context, active: true)",
+            "fallback: _komiDesktopToolColor(menuContext, active: true)",
             source,
         )
         self.assertIn("svgAsset: 'assets/checkbox-outline.svg'", source)
@@ -68,7 +68,18 @@ class KomiHarmonization(unittest.TestCase):
             "fallback: _komiDesktopToolColor(context, active: false)",
             source,
         )
-        self.assertRegex(tabs, r"selected \? accent : muted")
+        # L'onglet sélectionné suit la surbrillance des menus. L'accent
+        # historique ne reste que s'il contraste encore avec ce fond.
+        self.assertIn("KomiMenuHighlight.of(context)", tabs)
+        self.assertIn(
+            "background = _hover ? colors.selectedHover : colors.selected",
+            tabs,
+        )
+        self.assertIn("foreground = colors.onSelected", tabs)
+        self.assertIn(
+            "KomiMenuHighlight.contrastRatio(widget.accent, background) >= 3",
+            tabs,
+        )
         self.assertIn("const Color(0xFF4FBB85)", tabs)
 
     def test_about_is_simplified_and_has_horizontal_logo(self):
@@ -81,7 +92,7 @@ class KomiHarmonization(unittest.TestCase):
         self.assertIn("KomiAboutLink(kKomiAboutSourceLabel, kKomiSourceUrl)", logic)
         self.assertNotIn('"Projet d\'origine"', source)
         self.assertNotIn('"Projet d\'origine"', page)
-        self.assertIn("assets/icon.svg", page)
+        self.assertIn("assets/icon.png", page)
 
     def test_printer_controls_are_hidden_only_for_komiremote(self):
         source = SETTINGS.read_text(encoding="utf-8")

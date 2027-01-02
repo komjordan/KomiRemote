@@ -15,7 +15,7 @@ String sanitizeKomiDeviceName(String value) {
 /// as a public name; keep the fallback aligned with the native advertised name.
 String komiAutomaticDeviceName(String hostname) {
   final cleanHostname = sanitizeKomiDeviceName(hostname);
-  return cleanHostname.isNotEmpty ? cleanHostname : 'KomiRemote';
+  return cleanHostname.isNotEmpty ? cleanHostname : 'Komi Remote';
 }
 
 /// Name shown when no custom connection name is reserved.

@@ -205,6 +205,7 @@ class _KomiAboutPageState extends State<KomiAboutPage> {
                           ),
                           children: [
                             const TextSpan(text: kKomiAboutProductNameLead),
+                            const TextSpan(text: ' '),
                             TextSpan(
                               text: kKomiAboutProductNameAccent,
                               style: TextStyle(color: palette.accent),

@@ -140,7 +140,7 @@ void main() {
     ));
     await tester.pumpAndSettle();
 
-    expect(find.text('KomiRemote', findRichText: true), findsOneWidget);
+    expect(find.text('Komi Remote', findRichText: true), findsOneWidget);
     expect(find.text('Version 2.0'), findsOneWidget);
     expect(find.text(kKomiAboutTagline), findsOneWidget);
     expect(find.text(kKomiAboutUpdateLabel), findsOneWidget);

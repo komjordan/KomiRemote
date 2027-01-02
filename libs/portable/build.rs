@@ -4,8 +4,8 @@ fn main() {
         use std::io::Write;
         let mut res = winres::WindowsResource::new();
         res.set_icon("../../res/icon.ico")
-            .set("ProductName", "KomiRemote")
-            .set("FileDescription", "KomiRemote Portable")
+            .set("ProductName", "Komi Remote")
+            .set("FileDescription", "Komi Remote Portable")
             .set("InternalName", "KomiRemote")
             .set("OriginalFilename", "KomiRemote.exe")
             .set_language(winapi::um::winnt::MAKELANGID(

@@ -424,7 +424,7 @@ void main() {
       return key;
     });
     expect(german.title, kKomiPortableTitleEn);
-    expect(german.message, 'KomiRemote ist nicht installiert.');
+    expect(german.message, 'Komi Remote ist nicht installiert.');
     expect(german.message.contains('RustDesk'), isFalse);
     expect(german.action, 'Installieren');
 
