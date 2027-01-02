@@ -38,8 +38,6 @@ class SettingsPage extends StatefulWidget implements PageShape {
   State<SettingsPage> createState() => _SettingsState();
 }
 
-const url = 'https://rustdesk.com/';
-
 enum KeepScreenOn {
   never,
   duringControlled,
@@ -1061,19 +1059,20 @@ class _SettingsState extends State<SettingsPage> with WidgetsBindingObserver {
           tiles: [
             SettingsTile(
                 onPressed: (context) async {
-                  await launchUrl(Uri.parse(isIOS
-                      ? 'https://github.com/komjordan/KomiRemote'
-                      : url));
+                  await launchUrl(Uri.parse(kKomiSourceUrl));
                 },
-                title: Text('${translate('Version')}: $version'),
+                title: Text('Komi Remote 2.0'),
                 value: Padding(
                   padding: EdgeInsets.symmetric(vertical: 8),
-                  child: Text('rustdesk.com',
+                  child: Text('https://github.com/komjordan/KomiRemote',
                       style: TextStyle(
                         decoration: TextDecoration.underline,
                       )),
                 ),
                 leading: Icon(Icons.info)),
+            SettingsTile(
+                title: Text('basé sur RustDesk 1.5.5 (AGPL-3.0)'),
+                leading: Icon(Icons.info_outline)),
             SettingsTile(
                 title: Text(translate("Build Date")),
                 value: Padding(
@@ -1101,7 +1100,7 @@ class _SettingsState extends State<SettingsPage> with WidgetsBindingObserver {
             SettingsTile(
               title: Text(translate("Privacy Statement")),
               onPressed: (context) =>
-                  launchUrlString('https://rustdesk.com/privacy.html'),
+                  launchUrlString('https://komjordan.fr/privacy.html'),
               leading: Icon(Icons.privacy_tip),
             )
           ],
@@ -1209,19 +1208,17 @@ void showThemeSettings(OverlayDialogManager dialogManager) async {
 void showAbout(OverlayDialogManager dialogManager) {
   dialogManager.show((setState, close, context) {
     return CustomAlertDialog(
-      title: Text(isIOS ? 'Komi Remote' : translate('About RustDesk')),
+      title: Text('Komi Remote 2.0'),
       content: Wrap(direction: Axis.vertical, spacing: 12, children: [
-        Text('Version: $version'),
+        Text('Komi Remote 2.0'),
+        Text('basé sur RustDesk 1.5.5 (AGPL-3.0)'),
         InkWell(
             onTap: () async {
-              final url = isIOS
-                  ? 'https://github.com/komjordan/KomiRemote'
-                  : 'https://rustdesk.com/';
-              await launchUrl(Uri.parse(url));
+              await launchUrl(Uri.parse(kKomiSourceUrl));
             },
             child: Padding(
               padding: EdgeInsets.symmetric(vertical: 8),
-              child: Text(isIOS ? 'github.com/komjordan/KomiRemote' : 'rustdesk.com',
+              child: Text('https://github.com/komjordan/KomiRemote',
                   style: TextStyle(
                     decoration: TextDecoration.underline,
                   )),

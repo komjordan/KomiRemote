@@ -13,9 +13,9 @@
 </p>
 
 <p align="center">
-  <strong>Version actuelle&nbsp;: <a href="https://github.com/komjordan/KomiRemote/tree/v1.5.1-komi.71">v1.5.1-komi.71</a></strong>
+  <strong>Version actuelle&nbsp;: <a href="https://github.com/komjordan/KomiRemote">Komi Remote 2.0</a></strong>
   <br>
-  <sub>Windows portable · première build publiée</sub>
+  <sub>Windows portable · code source à la racine du dépôt</sub>
 </p>
 
 > [!IMPORTANT]
@@ -56,11 +56,11 @@ L’exécutable n’est pas signé : Windows SmartScreen peut afficher un averti
 
 ## Code source correspondant
 
-La version portable publiée correspond au tag [`v1.5.1-komi.71`](https://github.com/komjordan/KomiRemote/tree/v1.5.1-komi.71). `main` contient les évolutions suivantes, dont les appels vidéo et les pastilles de session.
+Le code source actuel est à la racine du dépôt : <https://github.com/komjordan/KomiRemote>. La première version portable publiée correspond au tag historique [`v1.5.1-komi.71`](https://github.com/komjordan/KomiRemote/tree/v1.5.1-komi.71). `main` contient les évolutions suivantes, dont les appels vidéo et les pastilles de session.
 
 ## État des plateformes
 
-Base upstream : RustDesk **1.5.5**. Numérotation Komi : **1.5.1+93**. Les procédures de build et les noms de secrets sont dans [docs/komiremote/PLATFORMS.md](docs/komiremote/PLATFORMS.md).
+Base upstream : RustDesk **1.5.5**. Numérotation Komi : **2.0.0+94**. Les procédures de build et les noms de secrets sont dans [docs/komiremote/PLATFORMS.md](docs/komiremote/PLATFORMS.md).
 
 - **Windows :** identité KomiRemote, défauts Komi, pastilles, appel vidéo et priorité hôte conservés. Le workflow manuel produit `KomiRemote.exe`, un portable qui s’extrait dans `%LOCALAPPDATA%\komiremote` et s’installe depuis l’application. La signature SignPath Foundation est préparée et reste inactive tant que ses secrets sont absents. La variante OV/EV est secondaire et désactivée.
 - **macOS :** builds de test Apple Silicon et Intel, signature ad hoc, sans notarisation. Les étapes Developer ID et notarisation restent en place et sont ignorées sans secrets Apple.
@@ -153,7 +153,7 @@ git checkout 1e6ef555c89d41d11a4607edae7bc05752b869b9
 git submodule update --init --recursive
 ```
 
-Suivre ensuite la recette du [workflow macOS](https://github.com/komjordan/KomiRemote/blob/1e6ef555c89d41d11a4607edae7bc05752b869b9/.github/workflows/komiremote-macos-test.yml) : bridge, dépendances natives, Flutter 3.24.5, Rust 1.81, puis compilation et signature ad hoc. Apple Silicon et Intel n’utilisent pas les mêmes options.
+Suivre ensuite la recette décrite dans [docs/komiremote/PLATFORMS.md](docs/komiremote/PLATFORMS.md) : bridge, dépendances natives, Flutter 3.24.5, Rust 1.81, puis compilation et signature ad hoc. Apple Silicon et Intel n’utilisent pas les mêmes options.
 
 ## Licence et copyright
 

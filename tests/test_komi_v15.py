@@ -4,7 +4,6 @@ import re
 import unittest
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
-TAG = "work/sync-upstream-1.5.5"
 
 
 def read(rel):
@@ -52,22 +51,22 @@ class KomiV15About(unittest.TestCase):
         self.assertEqual(positions, sorted(positions))
         self.assertEqual(info.count("Version modifiée de RustDesk"), 1)
 
-    def test_source_and_legal_links_use_published_tag(self):
+    def test_source_and_legal_links_use_the_published_repo(self):
         urls = about_urls()
-        self.assertEqual(urls["kKomiWindowsSourceUrl"], f"https://github.com/komjordan/KomiRemote/tree/{TAG}")
-        self.assertEqual(urls["kKomiMacSourceUrl"], f"https://github.com/komjordan/KomiRemote/tree/{TAG}")
+        repo = "https://github.com/komjordan/KomiRemote"
+        self.assertEqual(urls["kKomiWindowsSourceUrl"], repo)
+        self.assertEqual(urls["kKomiMacSourceUrl"], repo)
         settings = read("flutter/lib/desktop/pages/desktop_setting_page.dart")
         self.assertIn("Platform.isMacOS ? kKomiMacSourceUrl : kKomiWindowsSourceUrl", settings)
         self.assertNotIn("tree/komiremote-macos", settings)
+        self.assertNotIn("work/sync-upstream-1.5.5", settings)
         workflow = read(".github/workflows/komiremote-macos-test.yml")
-        self.assertIn("assert t.count(old) == 1", workflow)
-        self.assertIn("os.environ['GITHUB_SHA']", workflow)
-        self.assertIn("const String kKomiMacSourceUrl =", workflow)
-        self.assertIn(f"tree/{TAG}", workflow)
+        self.assertNotIn("kKomiMacSourceUrl", workflow)
+        self.assertNotIn("os.environ['GITHUB_SHA']", workflow)
         self.assertNotIn("tree/komiremote-macos", workflow)
         self.assertEqual(
             urls["kKomiLegalNoticesUrl"],
-            f"https://github.com/komjordan/KomiRemote/blob/{TAG}/docs/komiremote/LEGAL-NOTICES-KOMIREMOTE.md",
+            f"{repo}/blob/main/docs/komiremote/LEGAL-NOTICES-KOMIREMOTE.md",
         )
         self.assertTrue((ROOT / "docs/komiremote/LEGAL-NOTICES-KOMIREMOTE.md").is_file())
         self.assertTrue((ROOT / "LICENCE").is_file())
