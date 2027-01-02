@@ -262,7 +262,11 @@ class _KomiDropdownOptionState extends State<KomiDropdownOption> {
           child: Align(
             alignment: AlignmentDirectional.centerStart,
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 12),
+              // The menu's 16px padding is offset by its 16px margin, so the
+              // row lines up with the closed button. That button still uses
+              // marginOnly(left: 15); this left inset keeps the same place.
+              // The right inset keeps the label out of the rounded corner.
+              padding: const EdgeInsets.only(left: 15, right: 12),
               child: child,
             ),
           ),

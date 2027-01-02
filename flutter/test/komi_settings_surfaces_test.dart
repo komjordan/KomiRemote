@@ -7,6 +7,7 @@ import 'package:flutter_hbb/common.dart'
 import 'package:flutter_hbb/common/komi_menu_highlight.dart';
 import 'package:flutter_hbb/desktop/komi_about_palette.dart';
 import 'package:flutter_hbb/desktop/komi_settings_layout.dart';
+import 'package:flutter_hbb/models/server_model.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -183,6 +184,38 @@ void main() {
     }
   });
 
+  test('an invalid connect status does not block a parsed one', () {
+    expect(komiConnectStatusNum(''), isNull);
+    expect(komiConnectStatusNum('   '), isNull);
+    expect(komiConnectStatusNum('{'), isNull);
+    expect(komiConnectStatusNum('null'), isNull);
+    expect(komiConnectStatusNum('[]'), isNull);
+    expect(komiConnectStatusNum('{}'), isNull);
+    expect(komiConnectStatusNum('{"status_num":"1"}'), isNull);
+    expect(komiConnectStatusNum('{"status_num":1.5}'), isNull);
+    expect(komiConnectStatusNum('{"status_num":0}'), 0);
+    expect(komiConnectStatusNum('{"status_num":-1}'), -1);
+    expect(
+      komiConnectStatusNum('{"status_num":12,"ipc_connected":true}'),
+      12,
+    );
+
+    final guard = KomiConnectStatusGuard();
+    final older = guard.begin();
+    final failed = guard.begin();
+    expect(failed, greaterThan(older));
+    expect(guard.accepts(older, 4, 0), isTrue);
+    final latest = guard.begin();
+    expect(guard.accepts(latest, -1, 4), isTrue);
+    expect(guard.accepts(older, 9, -1), isFalse);
+
+    final fresh = KomiConnectStatusGuard();
+    final early = fresh.begin();
+    final late = fresh.begin();
+    expect(fresh.accepts(late, 7, 0), isTrue);
+    expect(fresh.accepts(early, -1, 7), isFalse);
+  });
+
   testWidgets('an open combo menu uses the theme fill and a rounded selection',
       (tester) async {
     tester.view.physicalSize = const Size(800, 600);
@@ -198,15 +231,22 @@ void main() {
         key: ValueKey(brightness),
         theme: theme,
         home: Scaffold(
-          body: Align(
-            alignment: Alignment.topLeft,
-            child: SizedBox(
-              width: 280,
-              child: ComboBox(
-                keys: const ['fr', 'en'],
-                values: const ['Français', 'English'],
-                initialKey: 'fr',
-                onChanged: (_) {},
+          body: Padding(
+            padding: const EdgeInsets.only(left: 80, top: 40),
+            child: Align(
+              alignment: Alignment.topLeft,
+              child: SizedBox(
+                width: 280,
+                child: ComboBox(
+                  keys: const ['fr', 'en', 'long'],
+                  values: const [
+                    'Français',
+                    'English',
+                    'Parametres avances de la langue du systeme',
+                  ],
+                  initialKey: 'fr',
+                  onChanged: (_) {},
+                ),
               ),
             ),
           ),
@@ -244,8 +284,39 @@ void main() {
       return box!.decoration as BoxDecoration;
     }
 
+    Rect pillOf(String label) {
+      return tester.getRect(
+        find
+            .ancestor(
+              of: find.text(label).last,
+              matching: find.byType(DecoratedBox),
+            )
+            .first,
+      );
+    }
+
+    void expectLabelInsidePill(String label) {
+      final Rect text = tester.getRect(find.text(label).last);
+      final Rect pill = pillOf(label);
+      expect(text.left, greaterThanOrEqualTo(pill.left));
+      expect(text.right, lessThanOrEqualTo(pill.right + 0.1));
+      expect(text.top, greaterThanOrEqualTo(pill.top - 0.1));
+      expect(text.bottom, lessThanOrEqualTo(pill.bottom + 0.1));
+      expect(text.width, greaterThan(0));
+      expect(text.height, greaterThan(0));
+    }
+
     await open(Brightness.dark);
     expect(komiDropdownMenuColor(Brightness.dark), const Color(0xFF25282E));
+    expect(
+      (tester.getTopLeft(find.text('Français').last).dx -
+              tester.getTopLeft(find.text('Français').first).dx)
+          .abs(),
+      lessThan(1),
+    );
+    expectLabelInsidePill('Français');
+    expectLabelInsidePill('Parametres avances de la langue du systeme');
+    expect(tester.takeException(), isNull);
     final BoxDecoration selected = decorationOf('Français');
     expect(selected.color, KomiMenuHighlight.green);
     expect(selected.borderRadius, BorderRadius.circular(8));
