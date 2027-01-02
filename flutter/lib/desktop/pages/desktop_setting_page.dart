@@ -27,18 +27,25 @@ import 'package:url_launcher/url_launcher_string.dart';
 
 import '../../common/widgets/dialog.dart';
 import '../../common/widgets/login.dart';
+import 'package:flutter_hbb/desktop/komi_about_palette.dart';
 import 'package:flutter_hbb/desktop/komi_branding.dart';
 import 'package:flutter_hbb/desktop/komi_settings_layout.dart';
-import 'package:flutter_hbb/desktop/komi_update.dart';
+import 'package:flutter_hbb/desktop/pages/komi_about_page.dart';
 
-const double _kTabWidth = 200;
-const double _kTabHeight = 42;
+export 'package:flutter_hbb/desktop/komi_about_logic.dart'
+    show
+        kKomiLegalNoticesUrl,
+        kKomiLicenceUrl,
+        kKomiMacSourceUrl,
+        kKomiSourceUrl,
+        kKomiWindowsSourceUrl;
+
+const double _kTabWidth = 210;
 const double _kCardLeftMargin = 15;
 const double _kContentHMargin = 15;
 const double _kContentHSubMargin = _kContentHMargin + 33;
 const double _kCheckBoxLeftMargin = 10;
 const double _kRadioLeftMargin = 10;
-const double _kListViewBottomMargin = 15;
 const double _kTitleFontSize = 20;
 const double _kContentFontSize = 15;
 const Color _accentColor = MyTheme.accent;
@@ -130,6 +137,7 @@ class _DesktopSettingPageState extends State<DesktopSettingPage>
 
   final RxBool _block = false.obs;
   final RxBool _canBeBlocked = false.obs;
+  final ScrollController _tabScrollController = ScrollController();
   Timer? _videoConnTimer;
 
   _DesktopSettingPageState(SettingsTabKey initialTabkey) {
@@ -179,6 +187,7 @@ class _DesktopSettingPageState extends State<DesktopSettingPage>
   @override
   void dispose() {
     _videoConnTimer?.cancel();
+    _tabScrollController.dispose();
     WidgetsBinding.instance.removeObserver(this);
     Get.delete<PageController>(tag: _kSettingPageControllerTag);
     Get.delete<Rx<SettingsTabKey>>(tag: _kSettingPageTabKeyTag);
@@ -247,7 +256,7 @@ class _DesktopSettingPageState extends State<DesktopSettingPage>
           children.add(const _Printer());
           break;
         case SettingsTabKey.about:
-          children.add(const _About());
+          children.add(isKomiRemote ? const KomiAboutPage() : const _About());
           break;
       }
     }
@@ -310,13 +319,14 @@ class _DesktopSettingPageState extends State<DesktopSettingPage>
   }
 
   Widget _header(BuildContext context) {
+    final nav = KomiAboutPalette.of(Theme.of(context).brightness);
     final settingsText = Text(
       translate('Settings'),
       textAlign: TextAlign.left,
-      style: const TextStyle(
-        color: _accentColor,
+      style: TextStyle(
+        color: nav.navSelectedForeground,
         fontSize: _kTitleFontSize,
-        fontWeight: FontWeight.w400,
+        fontWeight: FontWeight.w500,
       ),
     );
     return Row(
@@ -349,50 +359,29 @@ class _DesktopSettingPageState extends State<DesktopSettingPage>
   }
 
   Widget _listView({required List<_TabInfo> tabs}) {
-    final scrollController = ScrollController();
     return ListView(
-      controller: scrollController,
+      controller: _tabScrollController,
       children: tabs.map((tab) => _listItem(tab: tab)).toList(),
     );
   }
 
   Widget _listItem({required _TabInfo tab}) {
     return Obx(() {
-      bool selected = tab.key == selectedTab.value;
-      return SizedBox(
-        width: _kTabWidth,
-        height: _kTabHeight,
-        child: InkWell(
-          onTap: () {
-            if (selectedTab.value != tab.key) {
-              int index = DesktopSettingPage.tabKeys.indexOf(tab.key);
-              if (index == -1) {
-                return;
-              }
-              controller.jumpToPage(index);
+      final selected = tab.key == selectedTab.value;
+      return KomiSettingsNavTile(
+        selected: selected,
+        icon: selected ? tab.selected : tab.unselected,
+        label: translate(tab.label),
+        onTap: () {
+          if (selectedTab.value != tab.key) {
+            int index = DesktopSettingPage.tabKeys.indexOf(tab.key);
+            if (index == -1) {
+              return;
             }
-            selectedTab.value = tab.key;
-          },
-          child: Row(children: [
-            Container(
-              width: 4,
-              height: _kTabHeight * 0.7,
-              color: selected ? _accentColor : null,
-            ),
-            Icon(
-              selected ? tab.selected : tab.unselected,
-              color: selected ? _accentColor : null,
-              size: 20,
-            ).marginOnly(left: 13, right: 10),
-            Text(
-              translate(tab.label),
-              style: TextStyle(
-                  color: selected ? _accentColor : null,
-                  fontWeight: FontWeight.w400,
-                  fontSize: _kContentFontSize),
-            ),
-          ]),
-        ),
+            controller.jumpToPage(index);
+          }
+          selectedTab.value = tab.key;
+        },
       );
     });
   }
@@ -415,9 +404,7 @@ class _GeneralState extends State<_General> {
 
   @override
   Widget build(BuildContext context) {
-    final scrollController = ScrollController();
-    return ListView(
-      controller: scrollController,
+    return KomiSettingsBody(
       children: [
         if (!isWeb) service(),
         theme(),
@@ -429,7 +416,7 @@ class _GeneralState extends State<_General> {
         other(),
         if (!bind.isIncomingOnly()) keyboardShortcuts(),
       ],
-    ).marginOnly(bottom: _kListViewBottomMargin);
+    );
   }
 
   Widget keyboardShortcuts() {
@@ -1036,35 +1023,29 @@ class _SafetyState extends State<_Safety> with AutomaticKeepAliveClientMixin {
   @override
   bool get wantKeepAlive => true;
   bool locked = bind.mainIsInstalled();
-  final scrollController = ScrollController();
 
   @override
   Widget build(BuildContext context) {
     super.build(context);
-    return SingleChildScrollView(
-        controller: scrollController,
-        child: Column(
-          children: [
-            _lock(locked, 'Unlock Security Settings', () {
-              locked = false;
-              setState(() => {});
-            }),
-            preventMouseKeyBuilder(
-              block: locked,
-              child: Column(children: [
-                permissions(context),
-                password(context),
-                _Card(title: '2FA', children: [tfa()]),
-                if (!isChangeIdDisabled())
-                  _Card(
-                    title: isKomiRemote ? 'Nom de connexion personnalisé' : 'ID',
-                    children: [changeId()],
-                  ),
-                more(context),
-              ]),
-            ),
-          ],
-        )).marginOnly(bottom: _kListViewBottomMargin);
+    Widget block(Widget child) =>
+        preventMouseKeyBuilder(block: locked, child: child);
+    return KomiSettingsBody(
+      leading: _lock(locked, 'Unlock Security Settings', () {
+        locked = false;
+        setState(() => {});
+      }),
+      children: [
+        block(permissions(context)),
+        block(password(context)),
+        block(_Card(title: '2FA', children: [tfa()])),
+        if (!isChangeIdDisabled())
+          block(_Card(
+            title: isKomiRemote ? 'Nom de connexion personnalisé' : 'ID',
+            children: [changeId()],
+          )),
+        block(more(context)),
+      ],
+    );
   }
 
   Widget tfa() {
@@ -1163,15 +1144,16 @@ class _SafetyState extends State<_Safety> with AutomaticKeepAliveClientMixin {
               child: _OptionCheckBox(context, "Enable trusted devices",
                   kOptionEnableTrustedDevices,
                   optSetter: (key, value) async {
-                try {
-                  await mainSetBoolOption(key, value);
-                } catch (error) {
-                  showToast(error.toString());
-                }
-              },
-                  enabled: !locked, update: (v) {
-                setState(() {});
-              }),
+                    try {
+                      await mainSetBoolOption(key, value);
+                    } catch (error) {
+                      showToast(error.toString());
+                    }
+                  },
+                  enabled: !locked,
+                  update: (v) {
+                    setState(() {});
+                  }),
             ),
           ),
           if (mainGetBoolOptionSync(kOptionEnableTrustedDevices))
@@ -1212,8 +1194,7 @@ class _SafetyState extends State<_Safety> with AutomaticKeepAliveClientMixin {
         value: gFFI.serverModel,
         child: Consumer<ServerModel>(builder: ((context, model, child) {
           return _Button(
-              isKomiRemote ? 'Modifier le nom' : 'Change ID',
-              changeIdDialog,
+              isKomiRemote ? 'Modifier le nom' : 'Change ID', changeIdDialog,
               enabled: !locked && model.connectStatus > 0);
         })));
   }
@@ -1836,23 +1817,18 @@ class _NetworkState extends State<_Network> with AutomaticKeepAliveClientMixin {
   bool get wantKeepAlive => true;
   bool locked = !isWeb && bind.mainIsInstalled();
 
-  final scrollController = ScrollController();
-
   @override
   Widget build(BuildContext context) {
     super.build(context);
-    return ListView(controller: scrollController, children: [
-      _lock(locked, 'Unlock Network Settings', () {
+    return KomiSettingsBody(
+      leading: _lock(locked, 'Unlock Network Settings', () {
         locked = false;
         setState(() => {});
       }),
-      preventMouseKeyBuilder(
-        block: locked,
-        child: Column(children: [
-          network(context),
-        ]),
-      ),
-    ]).marginOnly(bottom: _kListViewBottomMargin);
+      children: [
+        preventMouseKeyBuilder(block: locked, child: network(context)),
+      ],
+    );
   }
 
   Widget network(BuildContext context) {
@@ -2050,17 +2026,18 @@ class _Display extends StatefulWidget {
 class _DisplayState extends State<_Display> {
   @override
   Widget build(BuildContext context) {
-    final scrollController = ScrollController();
-    return ListView(controller: scrollController, children: [
-      viewStyle(context),
-      scrollStyle(context),
-      imageQuality(context),
-      codec(context),
-      if (isDesktop) trackpadSpeed(context),
-      if (shouldShowKeyboardModeSetting()) keyboardMode(),
-      if (!isWeb) privacyModeImpl(context),
-      other(context),
-    ]).marginOnly(bottom: _kListViewBottomMargin);
+    return KomiSettingsBody(
+      children: [
+        viewStyle(context),
+        scrollStyle(context),
+        imageQuality(context),
+        codec(context),
+        if (isDesktop) trackpadSpeed(context),
+        if (shouldShowKeyboardModeSetting()) keyboardMode(),
+        if (!isWeb) privacyModeImpl(context),
+        other(context),
+      ],
+    );
   }
 
   Widget viewStyle(BuildContext context) {
@@ -2345,13 +2322,11 @@ class _Account extends StatefulWidget {
 class _AccountState extends State<_Account> {
   @override
   Widget build(BuildContext context) {
-    final scrollController = ScrollController();
-    return ListView(
-      controller: scrollController,
+    return KomiSettingsBody(
       children: [
         _Card(title: 'Account', children: [accountAction(), useInfo()]),
       ],
-    ).marginOnly(bottom: _kListViewBottomMargin);
+    );
   }
 
   Widget accountAction() {
@@ -2489,11 +2464,12 @@ class _Printer extends StatefulWidget {
 class __PrinterState extends State<_Printer> {
   @override
   Widget build(BuildContext context) {
-    final scrollController = ScrollController();
-    return ListView(controller: scrollController, children: [
-      outgoing(context),
-      incoming(context),
-    ]).marginOnly(bottom: _kListViewBottomMargin);
+    return KomiSettingsBody(
+      children: [
+        outgoing(context),
+        incoming(context),
+      ],
+    );
   }
 
   Widget outgoing(BuildContext context) {
@@ -2640,9 +2616,7 @@ class _AboutState extends State<_About> {
       final license = await bind.mainGetLicense();
       final version = await bind.mainGetVersion();
       final buildDate = await bind.mainGetBuildDate();
-      final fingerprint = isKomiRemote
-          ? await buildExecutableSha256()
-          : await bind.mainGetFingerprint();
+      final fingerprint = await bind.mainGetFingerprint();
       final myId = await bind.mainGetMyId();
       return {
         'license': license,
@@ -2659,265 +2633,78 @@ class _AboutState extends State<_About> {
       final myId = data['myId'].toString();
       const linkStyle = TextStyle(decoration: TextDecoration.underline);
       final scrollController = ScrollController();
-      if (isKomiRemote) {
-        return SingleChildScrollView(
-          controller: scrollController,
-          child: _Card(title: 'À propos de KomiRemote', title_suffix: [
-            _komiAboutLogo()
-          ], children: [
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                ..._komiAboutInfo(linkStyle, buildDate, fingerprint),
-                const KomiUpdatePanel(),
-              ],
-            ).marginOnly(left: _kContentHMargin)
-          ]),
-        );
-      }
       return SingleChildScrollView(
         controller: scrollController,
-        child: _Card(
-            title: isKomiRemote
-                ? 'À propos de KomiRemote'
-                : translate('About RustDesk'),
+        child: _Card(title: translate('About RustDesk'), children: [
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const SizedBox(
-                    height: 8.0,
-                  ),
-                  SelectionArea(
-                      child: Text('${translate('Version')}: $version')
-                          .marginSymmetric(vertical: 4.0)),
-                  SelectionArea(
-                      child: Text('${translate('Build Date')}: $buildDate')
-                          .marginSymmetric(vertical: 4.0)),
-                  if (!isWeb)
-                    SelectionArea(
-                        child: Text('${translate('Fingerprint')}: $fingerprint')
-                            .marginSymmetric(vertical: 4.0)),
-                  SelectionArea(
-                      child: Text('${translate('ID')}: $myId')
-                          .marginSymmetric(vertical: 4.0)),
-                  if (!isKomiRemote)
-                    InkWell(
-                        onTap: () {
-                          launchUrlString('https://rustdesk.com/privacy.html');
-                        },
-                        child: Text(
-                          translate('Privacy Statement'),
-                          style: linkStyle,
-                        ).marginSymmetric(vertical: 4.0)),
-                  if (!isKomiRemote)
-                    InkWell(
-                        onTap: () {
-                          launchUrlString('https://rustdesk.com');
-                        },
-                        child: Text(
-                          translate('Website'),
-                          style: linkStyle,
-                        ).marginSymmetric(vertical: 4.0)),
-                  Container(
-                    decoration: const BoxDecoration(color: Color(0xFF2c8cff)),
-                    padding:
-                        const EdgeInsets.symmetric(vertical: 24, horizontal: 8),
-                    child: SelectionArea(
-                        child: Row(
-                      children: [
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                'Copyright © ${DateTime.now().toString().substring(0, 4)} Purslane Tech Pte. Ltd.\n$license',
-                                style: const TextStyle(color: Colors.white),
-                              ),
-                              Text(
-                                translate('Slogan_tip'),
-                                style: TextStyle(
-                                    fontWeight: FontWeight.w800,
-                                    color: Colors.white),
-                              )
-                            ],
+              const SizedBox(
+                height: 8.0,
+              ),
+              SelectionArea(
+                  child: Text('${translate('Version')}: $version')
+                      .marginSymmetric(vertical: 4.0)),
+              SelectionArea(
+                  child: Text('${translate('Build Date')}: $buildDate')
+                      .marginSymmetric(vertical: 4.0)),
+              if (!isWeb)
+                SelectionArea(
+                    child: Text('${translate('Fingerprint')}: $fingerprint')
+                        .marginSymmetric(vertical: 4.0)),
+              SelectionArea(
+                  child: Text('${translate('ID')}: $myId')
+                      .marginSymmetric(vertical: 4.0)),
+              InkWell(
+                  onTap: () {
+                    launchUrlString('https://rustdesk.com/privacy.html');
+                  },
+                  child: Text(
+                    translate('Privacy Statement'),
+                    style: linkStyle,
+                  ).marginSymmetric(vertical: 4.0)),
+              InkWell(
+                  onTap: () {
+                    launchUrlString('https://rustdesk.com');
+                  },
+                  child: Text(
+                    translate('Website'),
+                    style: linkStyle,
+                  ).marginSymmetric(vertical: 4.0)),
+              Container(
+                decoration: const BoxDecoration(color: Color(0xFF2c8cff)),
+                padding:
+                    const EdgeInsets.symmetric(vertical: 24, horizontal: 8),
+                child: SelectionArea(
+                    child: Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Copyright © ${DateTime.now().toString().substring(0, 4)} Purslane Tech Pte. Ltd.\n$license',
+                            style: const TextStyle(color: Colors.white),
                           ),
-                        ),
-                      ],
-                    )),
-                  ).marginSymmetric(vertical: 4.0)
-                ],
-              ).marginOnly(left: _kContentHMargin)
-            ]),
+                          Text(
+                            translate('Slogan_tip'),
+                            style: const TextStyle(
+                                fontWeight: FontWeight.w800,
+                                color: Colors.white),
+                          )
+                        ],
+                      ),
+                    ),
+                  ],
+                )),
+              ).marginSymmetric(vertical: 4.0)
+            ],
+          ).marginOnly(left: _kContentHMargin)
+        ]),
       );
     });
   }
 }
-
-const String kKomiLicenceUrl =
-    'https://github.com/komjordan/KomiRemote/blob/main/LICENCE';
-const String kKomiWindowsSourceUrl = 'https://github.com/komjordan/KomiRemote';
-const String kKomiMacSourceUrl = 'https://github.com/komjordan/KomiRemote';
-String get kKomiSourceUrl =>
-    Platform.isMacOS ? kKomiMacSourceUrl : kKomiWindowsSourceUrl;
-const String kKomiLegalNoticesUrl =
-    'https://github.com/komjordan/KomiRemote/blob/main/docs/komiremote/LEGAL-NOTICES-KOMIREMOTE.md';
-
-// Compact KomiRemote product information. Full modification, attribution and
-// no-warranty notices remain in LICENCE and LEGAL-NOTICES-KOMIREMOTE.md.
-List<Widget> _komiAboutInfo(
-    TextStyle linkStyle, String buildDate, String fingerprint) {
-  Widget line(String text) =>
-      SelectionArea(child: Text(text).marginSymmetric(vertical: 3.0));
-  Widget link(String label, String text, String url) => InkWell(
-      onTap: () => launchUrlString(url),
-      child: Text('$label : $text', style: linkStyle)
-          .marginSymmetric(vertical: 3.0));
-  return [
-    line('Description : Bureau à distance'),
-    Builder(builder: (context) {
-      final isDark = Theme.of(context).brightness == Brightness.dark;
-      final accent = isDark ? const Color(0xFF4FBB85) : const Color(0xFF2E8B5E);
-      return Container(
-        width: double.infinity,
-        margin: const EdgeInsets.only(top: 8, bottom: 10),
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-        decoration: BoxDecoration(
-          color: isDark ? const Color(0xFF25282E) : const Color(0xFFECEEF2),
-          border: Border.all(color: const Color(0xFF4FBB85), width: 1),
-          borderRadius: BorderRadius.circular(8),
-        ),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Icon(Icons.language_outlined, color: accent, size: 22),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Éditeur : Axel KAMGAING KOM',
-                    style: TextStyle(
-                        color: isDark
-                            ? const Color(0xFFE8ECEA)
-                            : const Color(0xFF202329),
-                        fontWeight: FontWeight.w600),
-                  ),
-                  const SizedBox(height: 6),
-                  InkWell(
-                    onTap: () => launchUrlString('https://komjordan.fr'),
-                    child: Text(
-                      'Portfolio : https://komjordan.fr',
-                      style: TextStyle(
-                          color: accent,
-                          decoration: TextDecoration.underline),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
-      );
-    }),
-    // The licence is named once; its name opens the LICENCE file.
-    Builder(builder: (context) {
-      final style = DefaultTextStyle.of(context).style;
-      return Text.rich(
-        TextSpan(
-          style: style,
-          children: [
-            const TextSpan(text: 'Licence : '),
-            WidgetSpan(
-              alignment: PlaceholderAlignment.baseline,
-              baseline: TextBaseline.alphabetic,
-              child: InkWell(
-                onTap: () => launchUrlString(kKomiLicenceUrl),
-                child: Text('GNU AGPL-3.0', style: linkStyle),
-              ),
-            ),
-            const TextSpan(text: ', sans aucune garantie'),
-          ],
-        ),
-      ).marginSymmetric(vertical: 3.0);
-    }),
-    line('Version modifiée de RustDesk, 2026.'),
-    link('Code source', kKomiSourceUrl, kKomiSourceUrl),
-    line('Date de compilation : $buildDate'),
-    line('Komi Remote 2.0'),
-    line('basé sur RustDesk 1.5.5 (AGPL-3.0)'),
-    line('Empreinte numérique :'),
-    Builder(builder: (context) {
-      final isDark = Theme.of(context).brightness == Brightness.dark;
-      return Container(
-        width: double.infinity,
-        margin: const EdgeInsets.only(top: 3, bottom: 6),
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-        decoration: BoxDecoration(
-          color: isDark ? const Color(0xFF25282E) : const Color(0xFFECEEF2),
-          border: Border.all(color: const Color(0xFF4FBB85), width: 1),
-          borderRadius: BorderRadius.circular(6),
-        ),
-        child: SelectableText(
-          fingerprint,
-          style: TextStyle(
-            fontFamily: 'monospace',
-            fontSize: 12,
-            color: isDark ? const Color(0xFFDCEBE3) : const Color(0xFF202329),
-          ),
-        ),
-      );
-    }),
-    const SizedBox(height: 18),
-    Builder(builder: (context) {
-      final isDark = Theme.of(context).brightness == Brightness.dark;
-      return Container(
-        width: double.infinity,
-        margin: const EdgeInsets.symmetric(horizontal: 4),
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-        decoration: BoxDecoration(
-          color: isDark ? const Color(0xFF25282E) : const Color(0xFFECEEF2),
-          border: Border.all(color: const Color(0xFF4FBB85), width: 1),
-          borderRadius: BorderRadius.circular(8),
-        ),
-        child: Column(
-          children: [
-            Text(
-              'Copyright © 2026 Purslane Tech Pte. Ltd.',
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                  color: isDark
-                      ? const Color(0xFFE8ECEA)
-                      : const Color(0xFF202329)),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              'Fait avec cœur dans ce monde chaotique',
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                  color: isDark
-                      ? const Color(0xFF4FBB85)
-                      : const Color(0xFF2E8B5E)),
-            ),
-          ],
-        ),
-      );
-    }),
-    link('Mentions légales', 'LEGAL-NOTICES-KOMIREMOTE.md', kKomiLegalNoticesUrl),
-    const SizedBox(height: 8),
-  ];
-}
-
-Widget _komiAboutLogo() => SizedBox(
-      width: 150,
-      height: 38,
-      child: FittedBox(
-        fit: BoxFit.contain,
-        alignment: Alignment.centerRight,
-        child: loadLogo(),
-      ),
-    );
 
 //#endregion
 
@@ -2945,11 +2732,10 @@ Widget _Card(
               ...?title_suffix
             ],
           ).marginOnly(left: _kContentHMargin, top: 10, bottom: 10),
-          ...children
-              .map((e) => e.marginOnly(top: 4, right: _kContentHMargin)),
+          ...children.map((e) => e.marginOnly(top: 4, right: _kContentHMargin)),
         ],
       ).marginOnly(bottom: 10),
-    ).marginOnly(left: _kCardLeftMargin, right: 16, top: 15),
+    ).marginOnly(left: 8, right: 8, top: 12),
   );
 }
 
@@ -3307,15 +3093,14 @@ Widget _lock(
           child: ElevatedButton(
             child: SizedBox(
                 height: 25,
-                child: Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      const Icon(
-                        Icons.security_sharp,
-                        size: 20,
-                      ),
-                      Text(translate(label)).marginOnly(left: 5),
-                    ]).marginSymmetric(vertical: 2)),
+                child:
+                    Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                  const Icon(
+                    Icons.security_sharp,
+                    size: 20,
+                  ),
+                  Text(translate(label)).marginOnly(left: 5),
+                ]).marginSymmetric(vertical: 2)),
             onPressed: () async {
               final unlockPin = bind.mainGetUnlockPin();
               if (unlockPin.isEmpty || isUnlockPinDisabled()) {
@@ -3328,7 +3113,7 @@ Widget _lock(
               }
             },
           ).marginSymmetric(horizontal: 2, vertical: 4),
-        ).marginOnly(left: _kCardLeftMargin, right: 16, top: 10),
+        ).marginOnly(left: 8, right: 8, top: 8),
       ));
 }
 

@@ -147,10 +147,14 @@ mod tests {
 
     #[test]
     fn about_shows_komi_2_0_and_rustdesk_1_5_5_attribution() {
-        let about = read_rel("flutter/lib/desktop/pages/desktop_setting_page.dart");
-        assert!(about.contains("line('Komi Remote 2.0')"));
-        assert!(about.contains("line('basé sur RustDesk 1.5.5 (AGPL-3.0)')"));
+        let about = read_rel("flutter/lib/desktop/pages/komi_about_page.dart");
+        let logic = read_rel("flutter/lib/desktop/komi_about_logic.dart");
+        assert!(logic.contains("kKomiUpstreamVersion = '1.5.5'"));
+        assert!(about.contains("komiAboutEngineValue"));
+        assert!(logic.contains("Basé sur RustDesk"));
+        assert!(logic.contains("Purslane Tech Pte. Ltd."));
         assert!(!about.contains("line('Version : 1.5.1')"));
+        assert!(!logic.contains("Fait avec cœur"));
     }
 
     #[test]

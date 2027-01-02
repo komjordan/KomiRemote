@@ -82,31 +82,41 @@ class KomiUiSimplification(unittest.TestCase):
 
     def test_about_is_compact_and_uses_executable_build_sha256(self):
         source = SETTINGS.read_text(encoding="utf-8")
+        page = (ROOT / "flutter/lib/desktop/pages/komi_about_page.dart").read_text(
+            encoding="utf-8"
+        )
+        logic = (ROOT / "flutter/lib/desktop/komi_about_logic.dart").read_text(
+            encoding="utf-8"
+        )
+        palette = (ROOT / "flutter/lib/desktop/komi_about_palette.dart").read_text(
+            encoding="utf-8"
+        )
         branding = (ROOT / "flutter/lib/desktop/komi_branding.dart").read_text(
+            encoding="utf-8"
+        )
+        badge = (ROOT / "flutter/lib/desktop/widgets/komi_version_badge.dart").read_text(
             encoding="utf-8"
         )
         self.assertIn("buildExecutableSha256", branding)
         self.assertIn("Platform.resolvedExecutable", branding)
-        self.assertIn("Empreinte numérique", source)
-        self.assertIn("line('Komi Remote 2.0')", source)
-        self.assertIn("line('basé sur RustDesk 1.5.5 (AGPL-3.0)')", source)
-        self.assertIn("SelectableText(", source)
-        self.assertIn("fontFamily: 'monospace'", source)
-        self.assertIn("const Color(0xFF25282E)", source)
-        self.assertIn("const Color(0xFF202329)", source)
-        self.assertIn("const Color(0xFFECEEF2)", source)
-        self.assertIn("const Color(0xFF4FBB85)", source)
-        self.assertIn("textAlign: TextAlign.center", source)
-        self.assertIn("Portfolio", source)
-        self.assertIn("Icons.language_outlined", source)
-        self.assertIn("Axel KAMGAING KOM", source)
-        # v15: the source link is back, pinned to the published release tag.
-        self.assertIn("link('Code source', kKomiSourceUrl, kKomiSourceUrl)", source)
-        komi_branch = source[source.index("if (isKomiRemote) {") : source.index(
-            "return SingleChildScrollView(", source.index("if (isKomiRemote) {") + 1
-        )]
-        self.assertNotIn("${translate('ID')}: $myId", komi_branch)
-        self.assertIn("LEGAL-NOTICES-KOMIREMOTE.md", source)
+        self.assertIn("buildExecutableSha256", page)
+        self.assertIn("Empreinte numérique", logic)
+        self.assertIn("KomiVersionBadge(", page)
+        self.assertIn("komiVersionBadgeLabel", badge)
+        self.assertIn("kKomiUpstreamVersion = '1.5.5'", logic)
+        self.assertIn("SelectableText(", page)
+        self.assertIn("fontFamily: 'monospace'", page)
+        self.assertIn("Color(0xFF23262B)", palette)
+        self.assertIn("Color(0xFF202329)", palette)
+        self.assertIn("Color(0xFF4FBB85)", palette)
+        self.assertIn("kKomiAboutGradientTopDark", palette)
+        self.assertNotIn("Portfolio", page)
+        self.assertNotIn("Éditeur :", page)
+        self.assertIn("Axel KAMGAING KOM", logic)
+        self.assertIn("KomiAboutLink(kKomiAboutSourceLabel, kKomiSourceUrl)", logic)
+        self.assertIn("isKomiRemote ? const KomiAboutPage() : const _About()", source)
+        self.assertNotIn("${translate('ID')}: $myId", page)
+        self.assertIn("LEGAL-NOTICES-KOMIREMOTE.md", logic)
 
     def test_legal_notice_is_accessible_in_corresponding_source(self):
         notice = ROOT / "docs/komiremote/LEGAL-NOTICES-KOMIREMOTE.md"

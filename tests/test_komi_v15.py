@@ -10,56 +10,64 @@ def read(rel):
     return (ROOT / rel).read_text(encoding="utf-8")
 
 
-def about_info():
-    page = read("flutter/lib/desktop/pages/desktop_setting_page.dart")
-    start = page.index("List<Widget> _komiAboutInfo(")
-    return page[start : page.index("Widget _komiAboutLogo()", start)]
+def about_page():
+    return read("flutter/lib/desktop/pages/komi_about_page.dart")
+
+
+def about_logic():
+    return read("flutter/lib/desktop/komi_about_logic.dart")
 
 
 def about_urls():
-    page = read("flutter/lib/desktop/pages/desktop_setting_page.dart")
-    return dict(re.findall(r"const String (kKomi\w+Url) =\s*'([^']+)';", page))
+    return dict(re.findall(r"const String (kKomi\w+Url) =\s*'([^']+)';", about_logic()))
 
 
 class KomiV15About(unittest.TestCase):
     def test_licence_named_once_and_linked(self):
-        info = about_info()
-        self.assertEqual(info.count("AGPL-3.0"), 2)
-        self.assertNotIn("Voir la licence", info)
-        self.assertIn("onTap: () => launchUrlString(kKomiLicenceUrl)", info)
+        logic = about_logic()
+        page = about_page()
+        self.assertIn("'Licence AGPL-3.0'", logic)
+        self.assertIn("Licence GNU AGPL-3.0.", logic)
+        self.assertNotIn("Voir la licence", logic)
+        self.assertNotIn(": https://", page)
+        self.assertIn("launchUrlString(link.url)", page)
         self.assertEqual(
             about_urls()["kKomiLicenceUrl"],
             "https://github.com/komjordan/KomiRemote/blob/main/LICENCE",
         )
 
     def test_order_licence_modified_source_then_build_date(self):
-        info = about_info()
+        page = about_page()
+        logic = about_logic()
         order = [
-            "line('Description : Bureau à distance')",
-            "'Éditeur : Axel KAMGAING KOM'",
-            "const TextSpan(text: 'Licence : ')",
-            "', sans aucune garantie'",
-            "line('Version modifiée de RustDesk, 2026.')",
-            "link('Code source', kKomiSourceUrl, kKomiSourceUrl)",
-            "line('Date de compilation : $buildDate')",
-            "line('Komi Remote 2.0')",
-            "line('basé sur RustDesk 1.5.5 (AGPL-3.0)')",
-            "'Copyright © 2026 Purslane Tech Pte. Ltd.'",
-            "link('Mentions légales', 'LEGAL-NOTICES-KOMIREMOTE.md', kKomiLegalNoticesUrl)",
+            "kKomiAboutVersionLabel",
+            "kKomiAboutBuildDateLabel",
+            "kKomiAboutEngineLabel",
+            "kKomiAboutFingerprintLabel",
         ]
-        positions = [info.index(item) for item in order]
+        positions = [page.index(item) for item in order]
         self.assertEqual(positions, sorted(positions))
-        self.assertEqual(info.count("Version modifiée de RustDesk"), 1)
+        links = [
+            "kKomiAboutSourceLabel",
+            "kKomiAboutLegalLabel",
+            "kKomiAboutLicenceLabel",
+        ]
+        link_positions = [logic.index(item) for item in links]
+        self.assertEqual(link_positions, sorted(link_positions))
+        self.assertLess(page.index("_table("), page.index("_links("))
+        self.assertLess(page.index("_links("), page.index("_footer("))
+        self.assertNotIn("Éditeur :", page)
+        self.assertNotIn("Fait avec cœur", page)
 
     def test_source_and_legal_links_use_the_published_repo(self):
         urls = about_urls()
         repo = "https://github.com/komjordan/KomiRemote"
         self.assertEqual(urls["kKomiWindowsSourceUrl"], repo)
         self.assertEqual(urls["kKomiMacSourceUrl"], repo)
-        settings = read("flutter/lib/desktop/pages/desktop_setting_page.dart")
-        self.assertIn("Platform.isMacOS ? kKomiMacSourceUrl : kKomiWindowsSourceUrl", settings)
-        self.assertNotIn("tree/komiremote-macos", settings)
-        self.assertNotIn("work/sync-upstream-1.5.5", settings)
+        logic = about_logic()
+        self.assertIn("Platform.isMacOS ? kKomiMacSourceUrl : kKomiWindowsSourceUrl", logic)
+        self.assertNotIn("tree/komiremote-macos", logic)
+        self.assertNotIn("work/sync-upstream-1.5.5", logic)
         workflow = read(".github/workflows/komiremote-macos-test.yml")
         self.assertNotIn("kKomiMacSourceUrl", workflow)
         self.assertNotIn("os.environ['GITHUB_SHA']", workflow)
