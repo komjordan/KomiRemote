@@ -57,43 +57,48 @@ class KomiPeerCardFace extends StatelessWidget {
       child: ClipRRect(
         borderRadius: BorderRadius.circular(kKomiPeerCardRadius - 1),
         child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Expanded(
               child: ColoredBox(
+                key: const Key('komi-peer-card-art'),
                 color: palette.device,
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    icon,
-                    const SizedBox(height: 5),
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 8),
-                      child: Text(
-                        name,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          color: palette.deviceText,
-                          fontSize: 12,
-                        ),
-                      ),
-                    ),
-                    if (note != null && note!.isNotEmpty)
+                child: Center(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      icon,
+                      const SizedBox(height: 5),
                       Padding(
                         padding: const EdgeInsets.symmetric(horizontal: 8),
                         child: Text(
-                          note!,
+                          name,
+                          key: const Key('komi-peer-card-name'),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           textAlign: TextAlign.center,
                           style: TextStyle(
-                            color: palette.deviceText.withOpacity(0.7),
-                            fontSize: 10,
+                            color: palette.deviceText,
+                            fontSize: 12,
                           ),
                         ),
                       ),
-                  ],
+                      if (note != null && note!.isNotEmpty)
+                        Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 8),
+                          child: Text(
+                            note!,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              color: palette.deviceText.withOpacity(0.7),
+                              fontSize: 10,
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
                 ),
               ),
             ),

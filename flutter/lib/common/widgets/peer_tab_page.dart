@@ -28,6 +28,15 @@ import '../../desktop/komi_branding.dart' show isKomiRemote;
 import '../../desktop/widgets/komi_peer_tabs.dart';
 import '../../models/platform_model.dart';
 
+/// Outils de la maquette : recherche et sélection en gris, vue active en accent.
+Color _komiDesktopToolColor(BuildContext context, {required bool active}) {
+  if (isKomiRemote && !isMobile) {
+    final palette = KomiPalette.of(context);
+    return active ? palette.accent : palette.muted;
+  }
+  return _komiPeerActionColor(context, active: active);
+}
+
 Color _komiPeerActionColor(BuildContext context,
     {bool active = true, bool enabled = true}) {
   if (!isKomiRemote) {
@@ -156,16 +165,16 @@ class _PeerTabPageState extends State<PeerTabPage>
                 )),
                 ),
               ),
-            ).paddingOnly(right: stateGlobal.isPortrait.isTrue ? 0 : 12)),
+            ).paddingOnly(
+                right: stateGlobal.isPortrait.isTrue ? 0 : kKomiPaneInset)),
         if (isKomiRemote)
           Padding(
-            padding: const EdgeInsets.only(right: 12, bottom: 6),
-            child: Text(
-              translate('komi_double_click_hint'),
-              style: TextStyle(
-                fontSize: 12,
-                color: KomiPalette.of(context).muted,
-              ),
+            padding: EdgeInsets.only(
+              right: stateGlobal.isPortrait.isTrue ? 0 : kKomiPaneInset,
+            ),
+            child: KomiPeerHint(
+              text: translate('komi_double_click_hint'),
+              color: KomiPalette.of(context).muted,
             ),
           ),
         _createPeersView(),
@@ -292,9 +301,18 @@ class _PeerTabPageState extends State<PeerTabPage>
         child = entries[0].widget;
       }
     }
+    final komiDesktop =
+        isKomiRemote && !isMobile && !stateGlobal.isPortrait.isTrue;
     return Expanded(
+      child: Padding(
+        padding: EdgeInsets.only(right: komiDesktop ? kKomiPaneInset : 0),
         child: child.marginSymmetric(
-            vertical: (isDesktop || isWebDesktop) ? 12.0 : 6.0));
+          vertical: (isDesktop || isWebDesktop)
+              ? (isKomiRemote ? 0.0 : 12.0)
+              : 6.0,
+        ),
+      ),
+    );
   }
 
   Widget _createRefresh(
@@ -342,7 +360,7 @@ class _PeerTabPageState extends State<PeerTabPage>
         "assets/checkbox-outline.svg",
         width: 18,
         height: 18,
-        colorFilter: svgColor(_komiPeerActionColor(context)),
+        colorFilter: svgColor(_komiDesktopToolColor(context, active: false)),
       ),
     );
   }
@@ -796,7 +814,8 @@ class _PeerSearchBarState extends State<PeerSearchBar> {
             },
             child: Icon(
               Icons.search_rounded,
-              color: _komiPeerActionColor(context),
+              size: isKomiRemote && !isMobile ? 17 : null,
+              color: _komiDesktopToolColor(context, active: false),
             ));
   }
 
@@ -822,7 +841,8 @@ class _PeerSearchBarState extends State<PeerSearchBar> {
                   children: [
                     Icon(
                       Icons.search_rounded,
-                      color: _komiPeerActionColor(context),
+                      size: isKomiRemote && !isMobile ? 17 : null,
+                      color: _komiDesktopToolColor(context, active: false),
                     ).marginSymmetric(horizontal: 4),
                     Expanded(
                       child: TextField(
@@ -959,7 +979,7 @@ class _PeerViewDropdownState extends State<PeerViewDropdown> {
                   ? Icons.view_list_rounded
                   : Icons.view_agenda_rounded,
           size: 18,
-          color: _komiPeerActionColor(context),
+          color: _komiDesktopToolColor(context, active: true),
         ),
         onTapDown: (details) {
           final x = details.globalPosition.dx;

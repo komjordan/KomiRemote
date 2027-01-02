@@ -3,6 +3,14 @@ import 'package:flutter/material.dart';
 /// Large fenêtre : libellés visibles. 900 px les masque, 1400 px les montre.
 const double kKomiPeerTabsWideWindow = 1100;
 
+/// Même retrait horizontal que la carte de connexion.
+const double kKomiPaneInset = 12;
+
+/// Bandeau sous les onglets, comme `.hint` de la maquette C-final.
+const double kKomiPeerHintHeight = 30;
+const double kKomiPeerHintGap = 6;
+const double kKomiPeerHintIcon = 14;
+
 bool komiPeerTabsShowLabels(double windowWidth) =>
     windowWidth >= kKomiPeerTabsWideWindow;
 
@@ -56,33 +64,42 @@ class KomiPeerTab extends StatelessWidget {
       onTap: onTap,
       child: SizedBox(
         height: 42,
-        child: Column(
+        child: Stack(
+          alignment: Alignment.center,
           children: [
-            Expanded(
-              child: Padding(
-                padding: EdgeInsets.symmetric(horizontal: showLabel ? 12 : 13),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(icon, size: 18, color: color),
-                    if (showLabel) ...[
-                      const SizedBox(width: 7),
-                      Text(
-                        label,
-                        style: TextStyle(
-                          color: color,
-                          fontSize: 13,
-                          fontWeight: FontWeight.w600,
-                        ),
+            Padding(
+              padding: EdgeInsets.symmetric(horizontal: showLabel ? 12 : 13),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(icon, size: 18, color: color),
+                  if (showLabel) ...[
+                    const SizedBox(width: 7),
+                    Text(
+                      label,
+                      style: TextStyle(
+                        color: color,
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
                       ),
-                    ],
+                    ),
                   ],
-                ),
+                ],
               ),
             ),
-            Container(
-              height: 2,
-              color: selected ? const Color(0xFF4FBB85) : const Color(0x00000000),
+            Positioned(
+              left: 0,
+              right: 0,
+              bottom: 0,
+              child: SizedBox(
+                key: selected ? const Key('komi-peer-tab-underline') : null,
+                height: 2,
+                child: ColoredBox(
+                  color: selected
+                      ? const Color(0xFF4FBB85)
+                      : const Color(0x00000000),
+                ),
+              ),
             ),
           ],
         ),
@@ -90,6 +107,72 @@ class KomiPeerTab extends StatelessWidget {
     );
     if (showLabel) return tab;
     return Tooltip(message: label, child: tab);
+  }
+}
+
+/// Curseur de la maquette : `m5 3 14 8-6 2-3 6Z`, trait, sans remplissage.
+class KomiHintCursorPainter extends CustomPainter {
+  final Color color;
+
+  const KomiHintCursorPainter(this.color);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final sx = size.width / 24;
+    final sy = size.height / 24;
+    final path = Path()
+      ..moveTo(5 * sx, 3 * sy)
+      ..lineTo(19 * sx, 11 * sy)
+      ..lineTo(13 * sx, 13 * sy)
+      ..lineTo(10 * sx, 19 * sy)
+      ..close();
+    canvas.drawPath(
+      path,
+      Paint()
+        ..color = color
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.8 * sx
+        ..strokeJoin = StrokeJoin.round
+        ..strokeCap = StrokeCap.round,
+    );
+  }
+
+  @override
+  bool shouldRepaint(KomiHintCursorPainter oldDelegate) =>
+      oldDelegate.color != color;
+}
+
+/// Indication « Double-cliquez… » avec le curseur, haute de 30 px.
+class KomiPeerHint extends StatelessWidget {
+  final String text;
+  final Color color;
+
+  const KomiPeerHint({super.key, required this.text, required this.color});
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      key: const Key('komi-peer-hint'),
+      height: kKomiPeerHintHeight,
+      child: Row(
+        children: [
+          CustomPaint(
+            key: const Key('komi-peer-hint-cursor'),
+            size: const Size(kKomiPeerHintIcon, kKomiPeerHintIcon),
+            painter: KomiHintCursorPainter(color),
+          ),
+          const SizedBox(width: kKomiPeerHintGap),
+          Expanded(
+            child: Text(
+              text,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(color: color, fontSize: 12, height: 1.2),
+            ),
+          ),
+        ],
+      ),
+    );
   }
 }
 

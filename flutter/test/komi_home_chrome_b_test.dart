@@ -83,6 +83,9 @@ void main() {
     expect(komiPeerCardWidth(616), closeTo((616 - 12 * 2) / 3, 0.001));
     expect(kKomiPeerCardHeight, 122);
     expect(kKomiTitleBarHeight, 42);
+    expect(kKomiPaneInset, 12);
+    expect(kKomiPeerHintHeight, 30);
+    expect(kKomiPeerHintGap, 6);
   });
 
   test('les fichiers partagés gardent le journal et évitent les onglets dupliqués',
@@ -91,6 +94,8 @@ void main() {
         File('lib/desktop/pages/desktop_tab_page.dart').readAsStringSync();
     final connection =
         File('lib/desktop/pages/connection_page.dart').readAsStringSync();
+    final peers =
+        File('lib/common/widgets/peer_tab_page.dart').readAsStringSync();
     final consts = File('lib/consts.dart').readAsStringSync();
     expect(tabPage.contains('select: false'), isTrue);
     expect(tabPage.contains('onKomiMenuAction'), isTrue);
@@ -101,6 +106,9 @@ void main() {
     expect(connection.contains('KomiConnectSplitButton'), isTrue);
     expect(connection.contains('_buildKomiConnectionTitle'), isFalse);
     expect(connection.contains('IDTextInputFormatter'), isTrue);
+    expect(connection.contains('kKomiPaneInset'), isTrue);
+    expect(peers.contains('KomiPeerHint'), isTrue);
+    expect(peers.contains('kKomiPaneInset'), isTrue);
     expect(consts.contains('const String kTabLabelHomePage = "Home";'), isTrue);
     expect(
         consts.contains('const String kTabLabelSettingPage = "Settings";'),
@@ -266,6 +274,12 @@ void main() {
     expect(find.text('Favoris'), findsOneWidget);
     expect(find.text('Réseau'), findsOneWidget);
     expect(find.byTooltip('Sessions récentes'), findsNothing);
+    final tab = tester.getRect(find.byType(KomiPeerTab).first);
+    final underline =
+        tester.getRect(find.byKey(const Key('komi-peer-tab-underline')));
+    expect(underline.width, closeTo(tab.width, 0.5));
+    expect(underline.height, 2);
+    expect(underline.bottom, closeTo(tab.bottom, 0.5));
   });
 
   testWidgets('carte de poste : hauteur, identifiant et menu points',
@@ -296,5 +310,155 @@ void main() {
     expect(find.text('123 456 789'), findsOneWidget);
     expect(find.text('•••'), findsOneWidget);
     expect(find.byTooltip('En ligne'), findsOneWidget);
+  });
+
+  testWidgets(
+      'la vignette intégrée remplit la largeur et centre le nom',
+      (tester) async {
+    const darkDevice = Color(0xFF1C4135);
+
+    Future<void> pumpCard(double cardWidth) {
+      return tester.pumpWidget(MaterialApp(
+        theme: ThemeData(brightness: Brightness.dark),
+        home: Scaffold(
+          body: Align(
+            alignment: Alignment.topLeft,
+            child: SizedBox(
+              width: cardWidth,
+              height: kKomiPeerCardHeight,
+              child: Container(
+                foregroundDecoration: BoxDecoration(
+                  border: Border.all(color: Colors.transparent, width: 2),
+                  borderRadius: BorderRadius.circular(kKomiPeerCardRadius),
+                ),
+                child: const KomiPeerCardFace(
+                  icon: Icon(
+                    Icons.computer,
+                    key: Key('komi-peer-card-icon'),
+                    size: kKomiPeerCardIconSize,
+                  ),
+                  name: 'kj-lab-win2',
+                  idText: '295 013 346',
+                  online: true,
+                  onlineTooltip: 'En ligne',
+                  trailing: KomiPeerCardDots(),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ));
+    }
+
+    void expectFullBleedAndCentered(double cardWidth) {
+      final card = tester.getRect(find.byType(KomiPeerCardFace));
+      final art = tester.getRect(find.byKey(const Key('komi-peer-card-art')));
+      final icon = tester.getRect(find.byKey(const Key('komi-peer-card-icon')));
+      final name = tester.getRect(find.text('kj-lab-win2'));
+      final painted =
+          tester.widget<ColoredBox>(find.byKey(const Key('komi-peer-card-art')));
+      expect(painted.color, darkDevice);
+      expect(card.width, closeTo(cardWidth, 0.5));
+      expect(art.left, closeTo(card.left, 0.5));
+      expect(art.right, closeTo(card.right, 0.5));
+      expect(art.width, closeTo(card.width, 0.5));
+      expect(art.top, closeTo(card.top, 0.5));
+      expect(art.bottom, closeTo(card.bottom - kKomiPeerCardFootHeight, 0.5));
+      expect(art.width, greaterThan(cardWidth * 0.95));
+      expect(icon.center.dx, closeTo(art.center.dx, 1));
+      expect(name.center.dx, closeTo(art.center.dx, 1));
+      final blockTop = icon.top < name.top ? icon.top : name.top;
+      final blockBottom = icon.bottom > name.bottom ? icon.bottom : name.bottom;
+      expect((blockTop + blockBottom) / 2, closeTo(art.center.dy, 2));
+    }
+
+    await pumpCard(236);
+    expectFullBleedAndCentered(236);
+    await pumpCard(340);
+    expectFullBleedAndCentered(340);
+  });
+
+  testWidgets(
+      'onglets, indication et carte alignés sur le bord de la connexion',
+      (tester) async {
+    const hint = 'Double-cliquez sur un poste pour vous connecter';
+    await tester.pumpWidget(MaterialApp(
+      theme: ThemeData(brightness: Brightness.dark),
+      home: Scaffold(
+        body: Padding(
+          padding: const EdgeInsets.only(left: kKomiPaneInset),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const Padding(
+                padding: EdgeInsets.only(right: kKomiPaneInset),
+                child: KomiConnectCard(
+                  title: 'Contrôler un bureau à distance',
+                  helpTooltip: 'Aide',
+                  input: SizedBox(height: 20),
+                  connectButton: SizedBox(width: 40, height: 46),
+                ),
+              ),
+              const Padding(
+                padding: EdgeInsets.only(right: kKomiPaneInset),
+                child: KomiPeerTabStrip(
+                  showLabels: true,
+                  tabs: [
+                    KomiPeerTabSpec(Icons.schedule, 'Sessions récentes'),
+                    KomiPeerTabSpec(Icons.star_border, 'Favoris'),
+                    KomiPeerTabSpec(Icons.explore_outlined, 'Réseau'),
+                  ],
+                  selectedIndex: 0,
+                ),
+              ),
+              const Padding(
+                padding: EdgeInsets.only(right: kKomiPaneInset),
+                child: KomiPeerHint(
+                  text: hint,
+                  color: Color(0xFFA7ADB7),
+                ),
+              ),
+              const Padding(
+                padding: EdgeInsets.only(right: kKomiPaneInset),
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: SizedBox(
+                    width: 180,
+                    height: kKomiPeerCardHeight,
+                    child: KomiPeerCardFace(
+                      icon: Icon(Icons.computer, size: kKomiPeerCardIconSize),
+                      name: 'PC Bureau',
+                      idText: '123 456 701',
+                      online: true,
+                      onlineTooltip: 'En ligne',
+                      trailing: KomiPeerCardDots(),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    ));
+
+    final connect = tester.getRect(find.byKey(const Key('komi-connect-card')));
+    final tabs = tester.getRect(find.byType(KomiPeerTabStrip));
+    final hintBox = tester.getRect(find.byKey(const Key('komi-peer-hint')));
+    final cursor =
+        tester.getRect(find.byKey(const Key('komi-peer-hint-cursor')));
+    final text = tester.getRect(find.text(hint));
+    final card = tester.getRect(find.byType(KomiPeerCardFace));
+    expect(tabs.left, closeTo(connect.left, 0.5));
+    expect(hintBox.left, closeTo(connect.left, 0.5));
+    expect(card.left, closeTo(connect.left, 0.5));
+    expect(cursor.left, closeTo(connect.left, 0.5));
+    expect(hintBox.height, kKomiPeerHintHeight);
+    expect(hintBox.top, closeTo(tabs.bottom, 0.5));
+    expect(card.top, closeTo(hintBox.bottom, 0.5));
+    expect(cursor.right, lessThan(text.left));
+    expect(text.left - cursor.right, closeTo(kKomiPeerHintGap, 1));
+    expect(hint.contains('!'), isFalse);
+    expect(hint.contains('\u2014'), isFalse);
   });
 }
