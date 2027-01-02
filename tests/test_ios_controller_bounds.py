@@ -55,7 +55,14 @@ require('#[cfg(not(any(target_os = "ios")))]' in voice, "voice emission no longe
 
 names = text("flutter/lib/desktop/komi_public_names.dart")
 require("class KomiIosDirectoryContext" in names, "iOS directory adapter missing")
-require("Windows et macOS uniquement" in names, "management gate removed")
+require("komiNamesManagedLocally()" in names, "management gate removed")
+require(
+    "Platform.isWindows || Platform.isMacOS || Platform.isLinux" in names,
+    "linux excluded from name management",
+)
+require("librustdesk.so" in names, "linux core library missing")
+require("Windows, macOS et Linux uniquement" in names, "management gate removed")
+require("Windows et macOS uniquement" not in names, "linux still rejected by the name service")
 
 connect = text("flutter/lib/common.dart")
 require("KomiIosDirectoryContext.read()" in connect, "iOS connect path missing")

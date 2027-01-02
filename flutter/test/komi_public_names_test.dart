@@ -137,6 +137,16 @@ void main() {
     expect(komiNameDialogOperation('papa', 'papa'), isNull);
   });
 
+  test('local name management includes linux and stays off elsewhere', () {
+    expect(
+      komiNamesManagedLocally(),
+      Platform.isWindows || Platform.isMacOS || Platform.isLinux,
+    );
+    if (Platform.isLinux) {
+      expect(komiNamesManagedLocally(), isTrue);
+    }
+  });
+
   test('komiActivePublicName notifies listeners on update', () {
     String? captured;
     void listener() {
