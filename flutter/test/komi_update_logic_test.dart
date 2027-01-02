@@ -118,6 +118,10 @@ void main() {
         'https://github.com/komjordan/KomiRemote/releases/download/v2.1.0/KomiRemote-linux-arm64.deb';
     const windows =
         'https://github.com/komjordan/KomiRemote/releases/download/v2.1.0/KomiRemote-windows-x64.exe';
+    const macArm =
+        'https://github.com/komjordan/KomiRemote/releases/download/v2.1.0/KomiRemote-macos-arm64.dmg';
+    const macIntel =
+        'https://github.com/komjordan/KomiRemote/releases/download/v2.1.0/KomiRemote-macos-x86_64.dmg';
     const evil =
         'https://evil.example/KomiRemote.exe';
     final body = release(assets: [
@@ -125,6 +129,8 @@ void main() {
       {'name': 'KomiRemote-linux-arm64.deb', 'url': linuxArm},
       {'name': 'KomiRemote-linux-x64.deb', 'url': linuxDeb},
       {'name': 'KomiRemote-windows-x64.exe', 'url': windows},
+      {'name': 'KomiRemote-macos-x86_64.dmg', 'url': macIntel},
+      {'name': 'KomiRemote-macos-arm64.dmg', 'url': macArm},
       {'name': 'evil.exe', 'url': evil},
     ]);
     expect(komiNewerUpdate(body, platform: 'linux', arch: 'x64')!.url.toString(),
@@ -134,6 +140,18 @@ void main() {
     expect(
         komiNewerUpdate(body, platform: 'windows', arch: 'x64')!.url.toString(),
         windows);
+    expect(komiNewerUpdate(body, platform: 'macos', arch: 'arm64')!.url.toString(),
+        macArm);
+    expect(komiNewerUpdate(body, platform: 'macos', arch: 'x64')!.url.toString(),
+        macIntel);
+    final windowsOnly = release(assets: [
+      {'name': 'KomiRemote-windows-x64.exe', 'url': windows},
+    ]);
+    expect(
+        komiNewerUpdate(windowsOnly, platform: 'macos', arch: 'arm64')!
+            .url
+            .toString(),
+        _html);
     final noAsset = release(assets: [
       {'name': 'notes.txt', 'url': 'https://github.com/komjordan/KomiRemote/blob/main/README.md'},
     ]);

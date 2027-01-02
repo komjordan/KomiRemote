@@ -1101,7 +1101,11 @@ jobs:
           mv apple-codesign-0.22.0-macos-universal/rcodesign /usr/local/bin
           popd
 
+      # Apple silicon still installs LLVM and create-dmg from Homebrew bottles.
+      # Intel is Homebrew Tier 3: those formulae compile from source and stall the job.
       - name: Install build runtime
+        if: "${{ matrix.job.arch != 'x86_64' }}"
+        timeout-minutes: 15
         run: |
           brew install llvm create-dmg
           # pkg-config is handled in a separate step, because it may be already installed by `macos-latest`(14.7.1) runner
@@ -1110,6 +1114,18 @@ jobs:
           else
               brew install pkg-config
           fi
+
+      - name: Install build runtime for Intel
+        if: "${{ matrix.job.arch == 'x86_64' }}"
+        timeout-minutes: 15
+        shell: bash
+        run: bash .github/scripts/install-macos-intel-runtime.sh
+
+      - name: Verify Intel build runtime
+        if: "${{ matrix.job.arch == 'x86_64' }}"
+        timeout-minutes: 5
+        shell: bash
+        run: bash .github/scripts/install-macos-intel-runtime.sh --verify
 
       - name: Install NASM
         run: |
