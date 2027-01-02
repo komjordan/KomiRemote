@@ -8,6 +8,7 @@ import 'package:flutter_hbb/common/shared_state.dart';
 import 'package:flutter_hbb/common/widgets/dialog.dart';
 import 'package:flutter_hbb/common/widgets/login.dart';
 import 'package:flutter_hbb/consts.dart';
+import 'package:flutter_hbb/desktop/komi_tool_icon.dart';
 import 'package:flutter_hbb/desktop/widgets/remote_toolbar.dart';
 import 'package:flutter_hbb/models/model.dart';
 import 'package:flutter_hbb/models/platform_model.dart';
@@ -1551,7 +1552,12 @@ List<Widget> getVirtualDisplayMenuChildren(
                             sessionId: ffi.sessionId, index: 0, on: false);
                         clickCallBack?.call();
                       },
-                child: Icon(Icons.remove),
+                child: KomiToolIcon(
+                  icon: Icons.remove,
+                  applyTheme: isDesktop,
+                  strong: true,
+                  hoverable: true,
+                ),
               ),
               Text(count.toString()),
               TextButton(
@@ -1562,7 +1568,12 @@ List<Widget> getVirtualDisplayMenuChildren(
                             sessionId: ffi.sessionId, index: 0, on: true);
                         clickCallBack?.call();
                       },
-                child: Icon(Icons.add),
+                child: KomiToolIcon(
+                  icon: Icons.add,
+                  applyTheme: isDesktop,
+                  strong: true,
+                  hoverable: true,
+                ),
               ),
             ],
           )),

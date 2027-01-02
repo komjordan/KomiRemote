@@ -12,6 +12,7 @@ import 'package:provider/provider.dart';
 import '../../common.dart';
 import '../../common/formatter/id_formatter.dart';
 import '../../desktop/komi_device_name.dart';
+import '../../desktop/komi_tool_icon.dart';
 import '../../desktop/widgets/komi_peer_card.dart';
 import '../../models/peer_model.dart';
 import '../../models/platform_model.dart';
@@ -532,12 +533,12 @@ class _PeerCardState extends State<_PeerCard>
     if (peerTabModel.multiSelectionMode) {
       final checkbox = Padding(
         padding: const EdgeInsets.all(12),
-        child: selected
-            ? Icon(
-                Icons.check_box,
-                color: MyTheme.accent,
-              )
-            : Icon(Icons.check_box_outline_blank),
+        child: KomiToolIcon(
+          icon: selected ? Icons.check_box : Icons.check_box_outline_blank,
+          applyTheme: _komiPeerChrome(),
+          active: selected,
+          fallback: selected ? MyTheme.accent : null,
+        ),
       );
       return isWebDesktop
           ? Semantics(
@@ -567,12 +568,12 @@ class _PeerCardState extends State<_PeerCard>
     final PeerTabModel peerTabModel = Provider.of(context);
     final selected = peerTabModel.isPeerSelected(peer.id);
     if (peerTabModel.multiSelectionMode) {
-      final icon = selected
-          ? Icon(
-              Icons.check_box,
-              color: MyTheme.accent,
-            )
-          : Icon(Icons.check_box_outline_blank);
+      final icon = KomiToolIcon(
+        icon: selected ? Icons.check_box : Icons.check_box_outline_blank,
+        applyTheme: _komiPeerChrome(),
+        active: selected,
+        fallback: selected ? MyTheme.accent : null,
+      );
       final checkbox = isWebDesktop
           ? Semantics(
               container: true,
@@ -1633,9 +1634,19 @@ Widget getOnline(double rightPadding, bool online) {
               radius: 3, backgroundColor: online ? Colors.green : kColorWarn)));
 }
 
+bool _komiPeerChrome() => !isMobile && appName == 'KomiRemote';
+
 Widget build_more(BuildContext context,
     {bool invert = false, VoidCallback? onTap}) {
   final RxBool hover = false.obs;
+  final komi = _komiPeerChrome();
+  final brightness = Theme.of(context).brightness;
+  final idle = komi
+      ? komiToolRestColor(brightness)
+      : Theme.of(context).textTheme.titleLarge?.color?.withOpacity(0.5);
+  final hot = komi
+      ? komiToolAccentColor(brightness)
+      : Theme.of(context).textTheme.titleLarge?.color;
   final button = InkWell(
       borderRadius: BorderRadius.circular(14),
       onTap: onTap ?? () {},
@@ -1650,14 +1661,7 @@ Widget build_more(BuildContext context,
                   ? Theme.of(context).scaffoldBackgroundColor
                   : Theme.of(context).colorScheme.background),
           child: Icon(Icons.more_vert,
-              size: 18,
-              color: hover.value
-                  ? Theme.of(context).textTheme.titleLarge?.color
-                  : Theme.of(context)
-                      .textTheme
-                      .titleLarge
-                      ?.color
-                      ?.withOpacity(0.5)))));
+              size: 18, color: hover.value ? hot : idle))));
   if (onTap == null) return button;
   // Serial taps preserve cancellation without waiting for the card's double tap.
   return RawGestureDetector(

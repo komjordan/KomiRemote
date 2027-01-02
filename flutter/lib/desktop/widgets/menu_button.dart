@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../komi_tool_icon.dart';
+
 class MenuButton extends StatefulWidget {
   final GestureTapCallback? onPressed;
   final Color color;
@@ -54,7 +56,10 @@ class _MenuButtonState extends State<MenuButton> {
               splashColor: widget.splashColor,
               enableFeedback: widget.enableFeedback,
               onTap: widget.onPressed,
-              child: widget.child,
+              child: KomiIconTone(
+                hovered: _isHover && widget.onPressed != null,
+                child: widget.child,
+              ),
             ),
           ),
         ),

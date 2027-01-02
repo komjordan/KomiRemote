@@ -8,6 +8,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart' hide TabBarTheme;
 import 'package:flutter_hbb/common.dart';
 import 'package:flutter_hbb/consts.dart';
+import 'package:flutter_hbb/desktop/komi_tool_icon.dart';
 import 'package:flutter_hbb/desktop/pages/remote_page.dart';
 import 'package:flutter_hbb/desktop/pages/view_camera_page.dart';
 import 'package:flutter_hbb/main.dart';
@@ -1337,12 +1338,12 @@ class _CloseButton extends StatelessWidget {
                   hoverColor: MyTheme.tabbar(context).closeHoverColor,
                   customBorder: const CircleBorder(),
                   onTap: () => onClose(),
-                  child: Icon(
-                    Icons.close,
-                    size: _kIconSize,
-                    color: tabSelected
-                        ? MyTheme.tabbar(context).selectedIconColor
-                        : MyTheme.tabbar(context).unSelectedIconColor,
+                  child: KomiHoverTone(
+                    child: KomiToolIcon(
+                      icon: Icons.close,
+                      size: _kIconSize,
+                      strong: tabSelected,
+                    ),
                   ),
                 );
               } else {
@@ -1404,8 +1405,11 @@ class _ActionIconState extends State<ActionIcon> {
               : Obx(
                   () => Icon(
                     widget.icon,
-                    color: hover.value && widget.isClose
-                        ? Colors.white
+                    color: hover.value
+                        ? (widget.isClose
+                            ? Colors.white
+                            : komiToolAccentColor(
+                                Theme.of(context).brightness))
                         : MyTheme.tabbar(context).unSelectedIconColor,
                     size: widget.iconSize,
                   ),

@@ -10,6 +10,7 @@ import 'package:flutter_hbb/models/state_model.dart';
 import 'package:get/get.dart';
 
 import '../../common.dart';
+import '../../desktop/komi_tool_icon.dart';
 
 class MyGroup extends StatefulWidget {
   final EdgeInsets? menuPadding;
@@ -296,8 +297,13 @@ class _MyGroupState extends State<MyGroup> {
                 Container(
                   width: 20,
                   height: 20,
-                  child: Icon(IconFont.deviceGroupOutline,
-                      color: MyTheme.accent, size: 19),
+                  child: KomiToolIcon(
+                    icon: IconFont.deviceGroupOutline,
+                    size: 19,
+                    applyTheme: !isMobile,
+                    active: selected,
+                    fallback: MyTheme.accent,
+                  ),
                 ).marginOnly(right: 4),
                 Expanded(child: Text(name)),
               ],
