@@ -29,7 +29,7 @@ KomiRemote 2.0 reprend le moteur de bureau à distance de RustDesk OSS (base ups
 - transfert de fichiers bidirectionnel, presse-papiers partagé, appel vidéo et partage de caméra en session ;
 - enregistrement de session, avec confirmation une fois le fichier sauvegardé ;
 - approbation manuelle des connexions entrantes par défaut, et nom de connexion personnalisé ;
-- vérification manuelle des mises à jour via les releases GitHub (`komjordan/KomiRemote`), sans téléchargement ni installation silencieuse.
+- vérification manuelle des mises à jour depuis la page À propos, via les releases GitHub (`komjordan/KomiRemote`), sans téléchargement ni installation silencieuse.
 
 ## Captures réelles (KomiRemote 2.0)
 
