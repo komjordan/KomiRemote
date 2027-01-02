@@ -177,6 +177,7 @@ class KomiConnectionLog extends ChangeNotifier {
   final List<KomiConnectionLogEntry> _entries = <KomiConnectionLogEntry>[];
   Future<void> _queue = Future<void>.value();
   Timer? _poll;
+  int _observers = 0;
   DateTime? _seenModified;
   bool _loaded = false;
 
@@ -204,19 +205,59 @@ class KomiConnectionLog extends ChangeNotifier {
     }
   }
 
+  /// True while the shared-file poll is scheduled.
+  @visibleForTesting
+  bool get debugPollingActive => _poll?.isActive ?? false;
+
   /// Reloads the shared file so another process (session or CM window) is seen.
-  void ensureWatching() {
-    _poll ??= Timer.periodic(const Duration(seconds: 2), (_) {
-      unawaited(reloadIfChanged());
-    });
+  ///
+  /// Each call is one observer and must be matched by [stopPolling]. The poll
+  /// also stops when the last listener is removed, so a disposed view cannot
+  /// leave a periodic timer pending.
+  void startPolling() {
+    _observers += 1;
+    _schedulePoll();
     if (!_loaded) {
       unawaited(load());
     }
   }
 
+  /// Drops one observer. Cancels the poll when none remain or nobody listens.
+  void stopPolling() {
+    if (_observers > 0) {
+      _observers -= 1;
+    }
+    _stopPollIfIdle();
+  }
+
+  void _schedulePoll() {
+    _poll ??= Timer.periodic(const Duration(seconds: 2), (_) {
+      if (_observers == 0 || !hasListeners) {
+        _stopPollIfIdle();
+        return;
+      }
+      unawaited(reloadIfChanged());
+    });
+  }
+
+  void _stopPollIfIdle() {
+    if (_observers > 0 && hasListeners) return;
+    _observers = 0;
+    _poll?.cancel();
+    _poll = null;
+  }
+
+  @override
+  void removeListener(VoidCallback listener) {
+    super.removeListener(listener);
+    _stopPollIfIdle();
+  }
+
   @override
   void dispose() {
+    _observers = 0;
     _poll?.cancel();
+    _poll = null;
     super.dispose();
   }
 

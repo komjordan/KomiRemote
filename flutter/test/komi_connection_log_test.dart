@@ -196,4 +196,37 @@ void main() {
     if (!Platform.isLinux) return;
     expect(komiDefaultConfigDirectory().path, endsWith('/komiremote'));
   });
+
+  test('polling timer stops after stopPolling and dispose', () async {
+    final shared = open();
+    void listener() {}
+    shared.addListener(listener);
+    shared.startPolling();
+    shared.startPolling();
+    await shared.load();
+    expect(shared.debugPollingActive, isTrue);
+    shared.stopPolling();
+    expect(shared.debugPollingActive, isTrue);
+    shared.stopPolling();
+    expect(shared.debugPollingActive, isFalse);
+    shared.removeListener(listener);
+    shared.dispose();
+
+    final owned = open();
+    owned.addListener(listener);
+    owned.startPolling();
+    await owned.load();
+    expect(owned.debugPollingActive, isTrue);
+    owned.dispose();
+    expect(owned.debugPollingActive, isFalse);
+
+    final listened = open();
+    listened.addListener(listener);
+    listened.startPolling();
+    await listened.load();
+    expect(listened.debugPollingActive, isTrue);
+    listened.removeListener(listener);
+    expect(listened.debugPollingActive, isFalse);
+    listened.dispose();
+  });
 }

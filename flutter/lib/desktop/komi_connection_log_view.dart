@@ -18,13 +18,14 @@ class _KomiConnectionLogBandState extends State<KomiConnectionLogBand> {
   @override
   void initState() {
     super.initState();
-    _log.ensureWatching();
+    _log.startPolling();
     _log.addListener(_onLog);
   }
 
   @override
   void dispose() {
     _log.removeListener(_onLog);
+    _log.stopPolling();
     super.dispose();
   }
 
