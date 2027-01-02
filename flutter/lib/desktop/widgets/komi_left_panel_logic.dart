@@ -58,6 +58,10 @@ bool komiLeftUsesFrench(String locale) {
 
 const int kKomiLeftNameMaxLength = 16;
 
+/// Same option value as [kUsePermanentPassword], kept here so this file does
+/// not import the server model.
+const String kKomiLeftPermanentPassword = 'use-permanent-password';
+
 const Map<String, String> _kKomiLeftFrench = {
   'address': 'Votre adresse / ID',
   'help':
@@ -75,6 +79,9 @@ const Map<String, String> _kKomiLeftFrench = {
   'copy': 'Copier l’ID',
   'copied': 'ID copié dans le presse-papiers',
   'theme': 'Changer le thème',
+  'manual': 'Les connexions nécessitent une acceptation manuelle',
+  'permanent': 'Seul le mot de passe permanent est utilisé',
+  'noPassword': 'Mot de passe à usage unique indisponible',
 };
 
 const Map<String, String> _kKomiLeftEnglish = {
@@ -94,6 +101,9 @@ const Map<String, String> _kKomiLeftEnglish = {
   'copy': 'Copy ID',
   'copied': 'ID copied to the clipboard',
   'theme': 'Switch theme',
+  'manual': 'Connections require manual acceptance',
+  'permanent': 'Only the permanent password is used',
+  'noPassword': 'One-time password unavailable',
 };
 
 /// Local labels for the left panel. Missing keys stay in this file so the
@@ -212,4 +222,115 @@ KomiLeftNameView komiLeftNameView({
     return result(KomiLeftNamePhase.unavailable, text('unavailable'));
   }
   return result(KomiLeftNamePhase.idle, '');
+}
+
+/// Name field inside the card. The desktop theme fills every field and draws
+/// an outline. Those must stay off so the card shows one flat background.
+const InputDecoration komiLeftFlatFieldDecoration = InputDecoration(
+  filled: false,
+  isDense: true,
+  isCollapsed: true,
+  contentPadding: EdgeInsets.zero,
+  border: InputBorder.none,
+  enabledBorder: InputBorder.none,
+  focusedBorder: InputBorder.none,
+  disabledBorder: InputBorder.none,
+  errorBorder: InputBorder.none,
+  focusedErrorBorder: InputBorder.none,
+);
+
+/// True when the status can sit on the same row as the create button.
+/// A long status moves under the full card width instead of wrapping in the
+/// narrow gap beside the button.
+bool komiLeftStatusFitsBesideButton({
+  required double maxWidth,
+  required double statusWidth,
+  required double buttonWidth,
+  double gap = 5,
+}) {
+  if (statusWidth <= 0) return true;
+  if (!maxWidth.isFinite || maxWidth <= 0) return false;
+  return statusWidth + gap + buttonWidth <= maxWidth;
+}
+
+enum KomiLeftPasswordKind {
+  oneTime,
+  manualApproval,
+  permanentOnly,
+  unavailable,
+}
+
+class KomiLeftPasswordView {
+  final KomiLeftPasswordKind kind;
+  final String? secret;
+  final String status;
+  final bool canReveal;
+  final bool canRefresh;
+  final bool canCopy;
+
+  const KomiLeftPasswordView({
+    required this.kind,
+    required this.secret,
+    required this.status,
+    required this.canReveal,
+    required this.canRefresh,
+    required this.canCopy,
+  });
+
+  bool get hasSecret => secret != null && secret!.isNotEmpty;
+}
+
+/// `-` is the engine placeholder when no one-time password exists.
+bool komiLeftPasswordIsPlaceholder(String raw) {
+  final value = raw.trim();
+  return value.isEmpty || value == '-';
+}
+
+/// Decides the one-time password row.
+///
+/// Manual approval and permanent-only verification have no one-time password.
+/// A placeholder is never masked into a dot. Reveal and refresh stay off in
+/// those cases. The approve mode itself is left unchanged.
+KomiLeftPasswordView komiLeftPasswordView({
+  required String raw,
+  required String approveMode,
+  required String verificationMethod,
+  required bool french,
+}) {
+  String text(String key) => komiLeftCopy(key, french: french);
+
+  KomiLeftPasswordView absent(KomiLeftPasswordKind kind, String key) {
+    return KomiLeftPasswordView(
+      kind: kind,
+      secret: null,
+      status: text(key),
+      canReveal: false,
+      canRefresh: false,
+      canCopy: false,
+    );
+  }
+
+  if (approveMode == 'click') {
+    return absent(KomiLeftPasswordKind.manualApproval, 'manual');
+  }
+  if (verificationMethod == kKomiLeftPermanentPassword) {
+    return absent(KomiLeftPasswordKind.permanentOnly, 'permanent');
+  }
+  if (komiLeftPasswordIsPlaceholder(raw)) {
+    return absent(KomiLeftPasswordKind.unavailable, 'noPassword');
+  }
+  return KomiLeftPasswordView(
+    kind: KomiLeftPasswordKind.oneTime,
+    secret: raw,
+    status: '',
+    canReveal: true,
+    canRefresh: true,
+    canCopy: true,
+  );
+}
+
+/// Masked dots for a real one-time password. Placeholders yield nothing.
+String komiLeftMaskedPassword(String secret) {
+  if (komiLeftPasswordIsPlaceholder(secret)) return '';
+  return '•' * secret.length;
 }
