@@ -267,6 +267,18 @@ void main() {
     expect(entry!.ownerToken, owner.ownerToken);
     owner.dispose();
 
+    // macOS arm64 used to create this file as mode 000. A later open then
+    // failed and the probe treated the dead owner as still alive.
+    if (!Platform.isWindows) {
+      final owners = Directory('${dir.path}/komi_connection_owners');
+      final locks = owners.listSync().whereType<File>().toList();
+      expect(locks, isNotEmpty);
+      for (final lock in locks) {
+        final result = await Process.run('chmod', ['000', lock.path]);
+        expect(result.exitCode, 0, reason: result.stderr.toString());
+      }
+    }
+
     final restarted = open();
     await restarted.load();
     final abandoned = restarted.entries.single;

@@ -664,7 +664,9 @@ String _newId() {
 DynamicLibrary? _posixLib;
 bool _posixLibFailed = false;
 int Function(int, int)? _flockFn;
-int Function(Pointer<Utf8>, int, int)? _openFn;
+int Function(Pointer<Utf8>, int)? _openFn;
+int Function(Pointer<Utf8>, int)? _chmodFn;
+bool _chmodLookupFailed = false;
 int Function(int)? _closeFn;
 
 DynamicLibrary? _posixLibrary() {
@@ -699,18 +701,32 @@ int Function(int, int)? _lookupFlock() {
   }
 }
 
-int Function(Pointer<Utf8>, int, int)? _lookupOpen() {
+int Function(Pointer<Utf8>, int)? _lookupOpen() {
   if (_openFn != null) return _openFn;
   final library = _posixLibrary();
   if (library == null) return null;
   try {
-    // open(2) is variadic. The three integer arguments use the same
-    // registers as a non-variadic call on the platforms we ship.
-    _openFn = library.lookupFunction<
-        Int32 Function(Pointer<Utf8>, Int32, Int32),
-        int Function(Pointer<Utf8>, int, int)>('open');
+    // Only the two fixed arguments. O_CREAT would make open(2) variadic, and
+    // on macOS arm64 that mode is passed on the stack, not in a register.
+    _openFn = library.lookupFunction<Int32 Function(Pointer<Utf8>, Int32),
+        int Function(Pointer<Utf8>, int)>('open');
     return _openFn;
   } catch (_) {
+    return null;
+  }
+}
+
+int Function(Pointer<Utf8>, int)? _lookupChmod() {
+  if (_chmodLookupFailed) return null;
+  if (_chmodFn != null) return _chmodFn;
+  final library = _posixLibrary();
+  if (library == null) return null;
+  try {
+    _chmodFn = library.lookupFunction<Int32 Function(Pointer<Utf8>, Uint32),
+        int Function(Pointer<Utf8>, int)>('chmod');
+    return _chmodFn;
+  } catch (_) {
+    _chmodLookupFailed = true;
     return null;
   }
 }
@@ -729,18 +745,52 @@ int Function(int)? _lookupClose() {
   }
 }
 
-/// O_RDWR | O_CREAT | O_CLOEXEC. Creates the lock file without truncating it.
+/// O_RDWR | O_CLOEXEC. The file already exists, so open(2) stays non-variadic.
+///
+/// O_CREAT needs a mode argument. On macOS arm64 that argument is variadic and
+/// is passed on the stack. A non-variadic FFI call leaves the mode at 0, so
+/// the lock file is created as mode 000. The next open then fails with
+/// EACCES, and a failed probe is treated as a live owner. A restart would
+/// never mark the abandoned session interrupted.
 int _lockOpenFlags() {
-  if (Platform.isMacOS) return 2 | 0x200 | 0x1000000;
-  return 2 | 64 | 0x80000;
+  if (Platform.isMacOS) return 2 | 0x1000000;
+  return 2 | 0x80000;
+}
+
+/// Restores owner read and write when a previous open left the file at
+/// mode 000. A normal umask is left untouched.
+void _repairUnreadableLock(File file) {
+  final chmod = _lookupChmod();
+  if (chmod == null) return;
+  try {
+    final mode = file.statSync().mode & 0x1FF;
+    // Owner read and write (0600). Mode 000 cannot be reopened.
+    if ((mode & 0x180) == 0x180) return;
+  } catch (_) {
+    return;
+  }
+  final modePath = file.path.toNativeUtf8();
+  try {
+    chmod(modePath, 420);
+  } catch (_) {
+  } finally {
+    malloc.free(modePath);
+  }
 }
 
 int _openLockFile(String path) {
   final open = _lookupOpen();
   if (open == null) return -1;
+  final file = File(path);
+  try {
+    if (!file.existsSync()) {
+      file.createSync(recursive: true);
+    }
+  } catch (_) {}
+  _repairUnreadableLock(file);
   final native = path.toNativeUtf8();
   try {
-    return open(native, _lockOpenFlags(), 420);
+    return open(native, _lockOpenFlags());
   } finally {
     malloc.free(native);
   }

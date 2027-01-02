@@ -769,6 +769,7 @@ class _PopupSubMenuItem<T> extends mod_menu.PopupMenuEntry<T> {
 class _PopupSubMenuItemState<T> extends State<_PopupSubMenuItem<T>> {
   Timer? _hoverTimer;
   final _submenuController = OverlayPortalController();
+  bool _pointerOnTrigger = false;
   bool get _submenuOpen => _submenuController.isShowing;
 
   @override
@@ -895,25 +896,53 @@ class _PopupSubMenuItemState<T> extends State<_PopupSubMenuItem<T>> {
     ]);
   }
 
+  void _setPointerOnTrigger(bool over) {
+    if (_pointerOnTrigger == over || !mounted) return;
+    setState(() => _pointerOnTrigger = over);
+  }
+
+  /// Pointer on the row uses the selection green. Once the pointer leaves,
+  /// an open submenu keeps the distinct hover fill so the row stays visible
+  /// below the last item without looking selected.
+  Color _triggerFill(Set<MaterialState> states, KomiMenuHighlight colors) {
+    if (states.contains(MaterialState.disabled) || !widget.enabled.value) {
+      return Colors.transparent;
+    }
+    final bool underPointer = _pointerOnTrigger ||
+        states.contains(MaterialState.hovered) ||
+        states.contains(MaterialState.pressed);
+    if (underPointer) return colors.selected;
+    if (_submenuOpen) return colors.hover;
+    if (states.contains(MaterialState.focused)) return colors.selected;
+    return Colors.transparent;
+  }
+
+  Color? _triggerInk(Set<MaterialState> states, KomiMenuHighlight colors) {
+    final Color fill = _triggerFill(states, colors);
+    if (fill == colors.selected) return colors.onSelected;
+    if (fill == colors.hover) return colors.onHover;
+    return null;
+  }
+
   @override
   Widget build(BuildContext context) {
-    final highlight = KomiMenuHighlight.of(context).selected;
-    final Color onHighlight = KomiMenuHighlight.onGreen;
+    final KomiMenuHighlight colors = KomiMenuHighlight.of(context);
+    final Color? ink = _triggerInk(const <MaterialState>{}, colors);
     final trigger = Obx(() => MouseRegion(
-          onEnter: (_) => _hoverTrigger(true),
-          onExit: (_) => _hoverTrigger(false),
+          onEnter: (_) {
+            _setPointerOnTrigger(true);
+            _hoverTrigger(true);
+          },
+          onExit: (_) {
+            _setPointerOnTrigger(false);
+            _hoverTrigger(false);
+          },
           child: TextButton(
             onPressed: widget.enabled.value ? _openSubmenu : null,
             style: ButtonStyle(
               shape: const MaterialStatePropertyAll(RoundedRectangleBorder()),
-              backgroundColor: MaterialStateProperty.resolveWith((states) =>
-                  !states.contains(MaterialState.disabled) &&
-                          (_submenuOpen ||
-                              states.contains(MaterialState.hovered) ||
-                              states.contains(MaterialState.focused) ||
-                              states.contains(MaterialState.pressed))
-                      ? highlight
-                      : Colors.transparent),
+              backgroundColor: MaterialStateProperty.resolveWith(
+                  (states) => _triggerFill(states, colors)),
               overlayColor: const MaterialStatePropertyAll(Colors.transparent),
             ),
             // Retain the old spacing, with one focus stop and one hover highlight.
@@ -924,22 +953,18 @@ class _PopupSubMenuItemState<T> extends State<_PopupSubMenuItem<T>> {
                   overlayColor:
                       const MaterialStatePropertyAll(Colors.transparent),
                   splashFactory: NoSplash.splashFactory,
-                  foregroundColor: _submenuOpen
-                      ? MaterialStatePropertyAll(onHighlight)
-                      : null,
-                  iconColor: _submenuOpen
-                      ? MaterialStatePropertyAll(onHighlight)
-                      : null,
+                  foregroundColor:
+                      ink == null ? null : MaterialStatePropertyAll(ink),
+                  iconColor: ink == null ? null : MaterialStatePropertyAll(ink),
                 ),
                 child: Container(
                   alignment: AlignmentDirectional.centerStart,
                   height: widget.height,
                   padding: widget.padding,
                   child: DefaultTextStyle.merge(
-                    style: TextStyle(color: _submenuOpen ? onHighlight : null),
+                    style: TextStyle(color: ink),
                     child: IconTheme.merge(
-                      data: IconThemeData(
-                          color: _submenuOpen ? onHighlight : null),
+                      data: IconThemeData(color: ink),
                       child: widget.child,
                     ),
                   ),

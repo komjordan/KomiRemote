@@ -50,6 +50,7 @@ class PlatformFFI {
   String _homeDir = '';
   final _eventHandlers = <String, Map<String, HandleEvent>>{};
   late RustdeskImpl _ffiBind;
+  bool _bindingReady = false;
   late String _appType;
   StreamEventHandler? _eventCallback;
 
@@ -59,8 +60,16 @@ class PlatformFFI {
   final _toAndroidChannel = const MethodChannel('mChannel');
 
   RustdeskImpl get ffiBind => _ffiBind;
+
+  /// False until [init] or [setBindingForTesting] assigns [_ffiBind].
+  /// Widget tests build peer chrome before any native library exists.
+  bool get isBindingReady => _bindingReady;
+
   @visibleForTesting
-  void setBindingForTesting(RustdeskImpl binding) => _ffiBind = binding;
+  void setBindingForTesting(RustdeskImpl binding) {
+    _ffiBind = binding;
+    _bindingReady = true;
+  }
 
   F3? _session_get_rgba;
 
@@ -160,6 +169,7 @@ class PlatformFFI {
         debugPrint('Failed to get documents directory: $e');
       }
       _ffiBind = RustdeskImpl(dylib);
+      _bindingReady = true;
 
       if (isLinux) {
         if (isMain) {

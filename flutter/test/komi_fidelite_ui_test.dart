@@ -76,6 +76,8 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
+    // The route may add its own ColoredBox. Measure the card probe only.
+    const probe = Key('komi-settings-card-probe');
 
     Future<Size> slot(double width) async {
       await tester.pumpWidget(MaterialApp(
@@ -86,19 +88,22 @@ void main() {
             child: const KomiSettingsCardSlot(
               child: SizedBox(
                 height: 20,
-                child: ColoredBox(color: Color(0xFF4FBB85)),
+                child: ColoredBox(
+                  key: probe,
+                  color: Color(0xFF4FBB85),
+                ),
               ),
             ),
           ),
         ),
       ));
-      return tester.getSize(find.byType(ColoredBox));
+      return tester.getSize(find.byKey(probe));
     }
 
     final wide = await slot(1200);
     expect(wide.width, kKomiSettingsCardMaxWidth);
     expect(kKomiSettingsCardMaxWidth, 980);
-    final wideBox = tester.getRect(find.byType(ColoredBox));
+    final wideBox = tester.getRect(find.byKey(probe));
     final wideSlot = tester.getRect(find.byType(KomiSettingsCardSlot));
     expect(wideBox.center.dx, closeTo(wideSlot.center.dx, 1));
     final narrow = await slot(420);
