@@ -1,8 +1,9 @@
-//! Windows/macOS public-name management. Included by flutter_ffi so the exports
-//! are linked into librustdesk.dll / liblibrustdesk.dylib without changing the
-//! generated Flutter bridge. Windows keeps the seed with DPAPI, macOS in the
-//! user's login Keychain; everything else is shared.
-#![cfg(any(target_os = "windows", target_os = "macos"))]
+//! Desktop public-name management. Included from the crate root so the exports
+//! are linked into librustdesk.dll, liblibrustdesk.dylib and librustdesk.so
+//! without changing the generated Flutter bridge. Windows keeps the seed with
+//! DPAPI, macOS in the user's login Keychain, Linux in a user-owned 0700
+//! directory. Everything else is shared.
+#![cfg(any(target_os = "windows", target_os = "macos", target_os = "linux"))]
 
 use hbb_common::sodiumoxide::{base64, crypto::sign::ed25519 as sign, utils};
 use serde_json::{json, Value};
@@ -141,6 +142,354 @@ fn save_new(ns: &str, seed: &mut [u8; 32]) -> Result<(), &'static str> {
     if recovered.0 != *seed { return Err("Protected identity cannot be opened"); }
     Ok(())
 }
+
+// Linux: only the 32-byte seed is stored, under the trusted home directory
+// (getpwuid, never $HOME). `public-names` is 0700. The file is created 0600
+// with O_EXCL | O_NOFOLLOW. Symlinks and a foreign owner are refused. A file
+// that already exists is never truncated, deleted, or replaced.
+#[cfg(target_os = "linux")]
+fn names_home() -> Result<std::path::PathBuf, &'static str> {
+    base::platform::linux::get_home_dir_trusted().ok_or("User profile unavailable")
+}
+
+#[cfg(target_os = "linux")]
+struct OwnedFd(i32);
+#[cfg(target_os = "linux")]
+impl Drop for OwnedFd {
+    fn drop(&mut self) {
+        unsafe { hbb_common::libc::close(self.0); }
+    }
+}
+
+#[cfg(target_os = "linux")]
+fn euid() -> u32 {
+    unsafe { hbb_common::libc::geteuid() as u32 }
+}
+
+#[cfg(target_os = "linux")]
+fn errno() -> i32 {
+    std::io::Error::last_os_error().raw_os_error().unwrap_or(0)
+}
+
+#[cfg(target_os = "linux")]
+fn c_bytes(bytes: &[u8]) -> Result<std::ffi::CString, &'static str> {
+    std::ffi::CString::new(bytes).map_err(|_| "Protected storage unavailable")
+}
+
+#[cfg(target_os = "linux")]
+fn mode_bits(st: &hbb_common::libc::stat) -> u32 {
+    (st.st_mode & 0o777) as u32
+}
+
+#[cfg(target_os = "linux")]
+fn file_kind(st: &hbb_common::libc::stat) -> u32 {
+    (st.st_mode & hbb_common::libc::S_IFMT) as u32
+}
+
+/// Directory checks shared by the store walk. `private_leaf` is the 0700
+/// `public-names` directory. Parents may stay 0755, but must not be writable
+/// by the group or by other users, and must be owned by the effective uid.
+#[cfg(target_os = "linux")]
+fn assess_dir(st: &hbb_common::libc::stat, private_leaf: bool) -> Result<(), &'static str> {
+    if file_kind(st) != hbb_common::libc::S_IFDIR as u32 {
+        return Err("Protected storage unavailable");
+    }
+    if st.st_uid != euid() {
+        return Err("Protected storage unavailable");
+    }
+    if private_leaf {
+        if mode_bits(st) != 0o700 {
+            return Err("Protected storage unavailable");
+        }
+    } else if mode_bits(st) & 0o022 != 0 {
+        return Err("Protected storage unavailable");
+    }
+    Ok(())
+}
+
+/// Identity file checks. A symlink, a hard link, a foreign owner, or a length
+/// other than 32 bytes is damage: callers must not delete or recreate the file.
+#[cfg(target_os = "linux")]
+fn assess_identity(st: &hbb_common::libc::stat) -> Result<(), &'static str> {
+    let kind = file_kind(st);
+    if kind == hbb_common::libc::S_IFLNK as u32 || kind != hbb_common::libc::S_IFREG as u32 {
+        return Err("Protected identity is invalid");
+    }
+    if st.st_uid != euid() {
+        return Err("Protected identity cannot be opened");
+    }
+    if st.st_nlink != 1 {
+        return Err("Protected identity is invalid");
+    }
+    if st.st_size != 32 {
+        return Err("Protected identity is invalid");
+    }
+    Ok(())
+}
+
+#[cfg(target_os = "linux")]
+fn seed_file_name(ns: &str) -> Result<std::ffi::CString, &'static str> {
+    let hash = format!("{:x}.seed", Sha256::digest(ns.as_bytes()));
+    c_bytes(hash.as_bytes())
+}
+
+#[cfg(target_os = "linux")]
+fn fstat_fd(fd: i32) -> Result<hbb_common::libc::stat, &'static str> {
+    let mut st: hbb_common::libc::stat = unsafe { std::mem::zeroed() };
+    if unsafe { hbb_common::libc::fstat(fd, &mut st) } != 0 {
+        return Err("Protected storage unavailable");
+    }
+    Ok(st)
+}
+
+#[cfg(target_os = "linux")]
+fn open_dir_path(path: &std::path::Path) -> Result<OwnedFd, &'static str> {
+    use std::os::unix::ffi::OsStrExt;
+    let c = c_bytes(path.as_os_str().as_bytes())?;
+    let fd = unsafe {
+        hbb_common::libc::open(
+            c.as_ptr(),
+            hbb_common::libc::O_RDONLY
+                | hbb_common::libc::O_DIRECTORY
+                | hbb_common::libc::O_NOFOLLOW
+                | hbb_common::libc::O_CLOEXEC,
+        )
+    };
+    if fd < 0 {
+        return Err("Protected storage unavailable");
+    }
+    let fd = OwnedFd(fd);
+    assess_dir(&fstat_fd(fd.0)?, false)?;
+    Ok(fd)
+}
+
+#[cfg(target_os = "linux")]
+fn open_child_dir(parent: i32, name: &str, private_leaf: bool) -> Result<OwnedFd, &'static str> {
+    let c = c_bytes(name.as_bytes())?;
+    let flags = hbb_common::libc::O_RDONLY
+        | hbb_common::libc::O_DIRECTORY
+        | hbb_common::libc::O_NOFOLLOW
+        | hbb_common::libc::O_CLOEXEC;
+    let mut fd = unsafe { hbb_common::libc::openat(parent, c.as_ptr(), flags) };
+    if fd < 0 {
+        if errno() != hbb_common::libc::ENOENT {
+            return Err("Protected storage unavailable");
+        }
+        let rc = unsafe { hbb_common::libc::mkdirat(parent, c.as_ptr(), 0o700) };
+        if rc != 0 && errno() != hbb_common::libc::EEXIST {
+            return Err("Protected storage unavailable");
+        }
+        fd = unsafe { hbb_common::libc::openat(parent, c.as_ptr(), flags) };
+        if fd < 0 {
+            return Err("Protected storage unavailable");
+        }
+    }
+    let fd = OwnedFd(fd);
+    if private_leaf && unsafe { hbb_common::libc::fchmod(fd.0, 0o700) } != 0 {
+        return Err("Protected storage unavailable");
+    }
+    assess_dir(&fstat_fd(fd.0)?, private_leaf)?;
+    Ok(fd)
+}
+
+#[cfg(target_os = "linux")]
+fn with_names_dir<T>(
+    home: &std::path::Path,
+    body: impl FnOnce(i32) -> Result<T, &'static str>,
+) -> Result<T, &'static str> {
+    let home_fd = open_dir_path(home)?;
+    let config = open_child_dir(home_fd.0, ".config", false)?;
+    let app = open_child_dir(config.0, "KomiRemote", false)?;
+    let leaf = open_child_dir(app.0, "public-names", true)?;
+    if unsafe { hbb_common::libc::flock(leaf.0, hbb_common::libc::LOCK_EX) } != 0 {
+        return Err("Protected storage unavailable");
+    }
+    body(leaf.0)
+}
+
+#[cfg(target_os = "linux")]
+fn read_exact(fd: i32, buf: &mut [u8]) -> Result<(), &'static str> {
+    let mut off = 0;
+    while off < buf.len() {
+        let n = unsafe {
+            hbb_common::libc::read(
+                fd,
+                buf[off..].as_mut_ptr() as *mut hbb_common::libc::c_void,
+                buf.len() - off,
+            )
+        };
+        if n < 0 {
+            if errno() == hbb_common::libc::EINTR {
+                continue;
+            }
+            return Err("Protected identity cannot be opened");
+        }
+        if n == 0 {
+            return Err("Protected identity is invalid");
+        }
+        off += n as usize;
+    }
+    Ok(())
+}
+
+#[cfg(target_os = "linux")]
+fn write_exact(fd: i32, buf: &[u8]) -> Result<(), &'static str> {
+    let mut off = 0;
+    while off < buf.len() {
+        let n = unsafe {
+            hbb_common::libc::write(
+                fd,
+                buf[off..].as_ptr() as *const hbb_common::libc::c_void,
+                buf.len() - off,
+            )
+        };
+        if n < 0 {
+            if errno() == hbb_common::libc::EINTR {
+                continue;
+            }
+            return Err("Protected storage unavailable");
+        }
+        if n == 0 {
+            return Err("Protected storage unavailable");
+        }
+        off += n as usize;
+    }
+    Ok(())
+}
+
+#[cfg(target_os = "linux")]
+fn load_at(dir: i32, ns: &str) -> Result<Option<sign::Seed>, &'static str> {
+    let name = seed_file_name(ns)?;
+    let mut looked: hbb_common::libc::stat = unsafe { std::mem::zeroed() };
+    let rc = unsafe {
+        hbb_common::libc::fstatat(dir, name.as_ptr(), &mut looked, hbb_common::libc::AT_SYMLINK_NOFOLLOW)
+    };
+    if rc != 0 {
+        if errno() == hbb_common::libc::ENOENT {
+            return Ok(None);
+        }
+        return Err("Protected identity cannot be opened");
+    }
+    if file_kind(&looked) == hbb_common::libc::S_IFLNK as u32 {
+        return Err("Protected identity is invalid");
+    }
+    assess_identity(&looked)?;
+    let fd = unsafe {
+        hbb_common::libc::openat(
+            dir,
+            name.as_ptr(),
+            hbb_common::libc::O_RDONLY | hbb_common::libc::O_NOFOLLOW | hbb_common::libc::O_CLOEXEC,
+        )
+    };
+    if fd < 0 {
+        return Err("Protected identity cannot be opened");
+    }
+    let fd = OwnedFd(fd);
+    let mut opened = fstat_fd(fd.0).map_err(|_| "Protected identity cannot be opened")?;
+    assess_identity(&opened)?;
+    if mode_bits(&opened) != 0o600 {
+        // Tighten a file we own. Never rewrite its bytes.
+        if unsafe { hbb_common::libc::fchmod(fd.0, 0o600) } != 0 {
+            return Err("Protected identity cannot be opened");
+        }
+        opened = fstat_fd(fd.0).map_err(|_| "Protected identity cannot be opened")?;
+        if mode_bits(&opened) != 0o600 {
+            return Err("Protected identity cannot be opened");
+        }
+    }
+    let mut buf = [0u8; 32];
+    if let Err(err) = read_exact(fd.0, &mut buf) {
+        utils::memzero(&mut buf);
+        return Err(err);
+    }
+    let mut raw = [0u8; 32];
+    raw.copy_from_slice(&buf);
+    utils::memzero(&mut buf);
+    Ok(Some(sign::Seed(raw)))
+}
+
+#[cfg(target_os = "linux")]
+fn save_new_at(dir: i32, ns: &str, seed: &mut [u8; 32]) -> Result<(), &'static str> {
+    let name = seed_file_name(ns)?;
+    let mut looked: hbb_common::libc::stat = unsafe { std::mem::zeroed() };
+    let rc = unsafe {
+        hbb_common::libc::fstatat(dir, name.as_ptr(), &mut looked, hbb_common::libc::AT_SYMLINK_NOFOLLOW)
+    };
+    if rc == 0 {
+        // Any existing name, including a damaged file or a symlink, stays in place.
+        if file_kind(&looked) != hbb_common::libc::S_IFREG as u32 {
+            return Err("Protected identity is invalid");
+        }
+        return Err("Protected identity already exists");
+    }
+    if errno() != hbb_common::libc::ENOENT {
+        return Err("Protected identity cannot be opened");
+    }
+    let fd = unsafe {
+        hbb_common::libc::openat(
+            dir,
+            name.as_ptr(),
+            hbb_common::libc::O_WRONLY
+                | hbb_common::libc::O_CREAT
+                | hbb_common::libc::O_EXCL
+                | hbb_common::libc::O_NOFOLLOW
+                | hbb_common::libc::O_CLOEXEC,
+            0o600,
+        )
+    };
+    if fd < 0 {
+        if errno() == hbb_common::libc::EEXIST {
+            return Err("Protected identity already exists");
+        }
+        return Err("Protected storage unavailable");
+    }
+    let fd = OwnedFd(fd);
+    let opened = fstat_fd(fd.0)?;
+    if file_kind(&opened) != hbb_common::libc::S_IFREG as u32
+        || opened.st_uid != euid()
+        || opened.st_nlink != 1
+        || opened.st_size != 0
+    {
+        return Err("Protected storage unavailable");
+    }
+    if unsafe { hbb_common::libc::fchmod(fd.0, 0o600) } != 0 || mode_bits(&fstat_fd(fd.0)?) != 0o600 {
+        return Err("Protected storage unavailable");
+    }
+    if let Err(err) = write_exact(fd.0, seed) {
+        // Leave a partial file in place. The next open must fail closed.
+        return Err(err);
+    }
+    if unsafe { hbb_common::libc::fsync(fd.0) } != 0 || unsafe { hbb_common::libc::fsync(dir) } != 0 {
+        return Err("Protected storage unavailable");
+    }
+    let mut recovered = load_at(dir, ns)?.ok_or("Protected identity cannot be opened")?;
+    let ok = recovered.0 == *seed;
+    utils::memzero(&mut recovered.0);
+    if !ok {
+        return Err("Protected identity cannot be opened");
+    }
+    Ok(())
+}
+
+#[cfg(target_os = "linux")]
+fn load(ns: &str) -> Result<Option<sign::Seed>, &'static str> {
+    let home = names_home()?;
+    with_names_dir(&home, |dir| load_at(dir, ns))
+}
+
+#[cfg(target_os = "linux")]
+fn save_new(ns: &str, seed: &mut [u8; 32]) -> Result<(), &'static str> {
+    let home = names_home()?;
+    with_names_dir(&home, |dir| save_new_at(dir, ns, seed))?;
+    let mut recovered = load(ns)?.ok_or("Protected identity cannot be opened")?;
+    let ok = recovered.0 == *seed;
+    utils::memzero(&mut recovered.0);
+    if !ok {
+        return Err("Protected identity cannot be opened");
+    }
+    Ok(())
+}
+
 fn client() -> Result<reqwest::blocking::Client, &'static str> {
     reqwest::blocking::Client::builder().redirect(reqwest::redirect::Policy::none())
         .timeout(Duration::from_secs(5)).connect_timeout(Duration::from_secs(5)).build().map_err(|_| "Registry unavailable")
@@ -284,7 +633,7 @@ fn run(v: Value) -> Result<Value, &'static str> {
         resolve(&c, &u, next, id, ns, &pk)?;
     } else {
         if result.get("released").and_then(Value::as_bool) != Some(true) { return Err("Untrusted registry response"); }
-        // Retain the DPAPI/Keychain identity: uncertain network completion must never
+        // Retain the protected identity: uncertain network completion must never
         // silently rotate the key. A released key can be used for a new claim.
     }
     Ok(result)
@@ -314,4 +663,242 @@ pub unsafe extern "C" fn komi_names_call(json_utf8: *const c_char) -> *mut c_cha
 #[no_mangle]
 pub unsafe extern "C" fn komi_names_free(value: *mut c_char) {
     if !value.is_null() { drop(unsafe { CString::from_raw(value) }); }
+}
+
+#[cfg(all(test, target_os = "linux"))]
+mod linux_store_tests {
+    use super::{
+        assess_dir, assess_identity, euid, load_at, names_home, save_new_at, with_names_dir,
+    };
+    use hbb_common::{libc, sodiumoxide::utils};
+    use std::{
+        fs,
+        os::unix::fs::{PermissionsExt, symlink},
+        path::{Path, PathBuf},
+        sync::{
+            atomic::{AtomicU64, Ordering},
+            Mutex,
+        },
+    };
+
+    static LOCK: Mutex<()> = Mutex::new(());
+    static SEQ: AtomicU64 = AtomicU64::new(0);
+
+    struct Scratch(PathBuf);
+    impl Scratch {
+        fn new(mode: u32) -> Self {
+            let mut path = std::env::temp_dir();
+            path.push(format!(
+                "komi-names-{}-{}",
+                std::process::id(),
+                SEQ.fetch_add(1, Ordering::Relaxed)
+            ));
+            fs::create_dir(&path).unwrap();
+            fs::set_permissions(&path, fs::Permissions::from_mode(mode)).unwrap();
+            Self(path)
+        }
+        fn path(&self) -> &Path {
+            &self.0
+        }
+    }
+    impl Drop for Scratch {
+        fn drop(&mut self) {
+            let _ = fs::remove_dir_all(&self.0);
+        }
+    }
+
+    fn mode_of(path: &Path) -> u32 {
+        fs::symlink_metadata(path).unwrap().permissions().mode() & 0o777
+    }
+
+    fn leaf(home: &Path) -> PathBuf {
+        home.join(".config").join("KomiRemote").join("public-names")
+    }
+
+    fn only_file(dir: &Path) -> PathBuf {
+        let mut names: Vec<_> = fs::read_dir(dir)
+            .unwrap()
+            .map(|e| e.unwrap().path())
+            .collect();
+        assert_eq!(names.len(), 1);
+        names.pop().unwrap()
+    }
+
+    #[test]
+    fn stat_checks_reject_foreign_owner_symlink_and_loose_directory() {
+        let _guard = LOCK.lock().unwrap();
+        let mut good: libc::stat = unsafe { std::mem::zeroed() };
+        good.st_mode = libc::S_IFREG | 0o600;
+        good.st_uid = euid();
+        good.st_nlink = 1;
+        good.st_size = 32;
+        assert!(assess_identity(&good).is_ok());
+        good.st_uid = euid().wrapping_add(1);
+        assert_eq!(assess_identity(&good), Err("Protected identity cannot be opened"));
+        good.st_uid = euid();
+        good.st_mode = libc::S_IFLNK | 0o777;
+        assert_eq!(assess_identity(&good), Err("Protected identity is invalid"));
+        good.st_mode = libc::S_IFREG | 0o600;
+        good.st_nlink = 2;
+        assert_eq!(assess_identity(&good), Err("Protected identity is invalid"));
+        good.st_nlink = 1;
+        good.st_size = 31;
+        assert_eq!(assess_identity(&good), Err("Protected identity is invalid"));
+
+        let mut dir: libc::stat = unsafe { std::mem::zeroed() };
+        dir.st_mode = libc::S_IFDIR | 0o755;
+        dir.st_uid = euid();
+        assert!(assess_dir(&dir, false).is_ok());
+        assert!(assess_dir(&dir, true).is_err());
+        dir.st_mode = libc::S_IFDIR | 0o700;
+        assert!(assess_dir(&dir, true).is_ok());
+        dir.st_mode = libc::S_IFDIR | 0o777;
+        assert!(assess_dir(&dir, false).is_err());
+        dir.st_mode = libc::S_IFDIR | 0o700;
+        dir.st_uid = euid().wrapping_add(1);
+        assert!(assess_dir(&dir, true).is_err());
+    }
+
+    #[test]
+    fn home_lookup_ignores_home_environment() {
+        let _guard = LOCK.lock().unwrap();
+        let previous = std::env::var_os("HOME");
+        std::env::set_var("HOME", "/tmp/komi-names-not-the-home");
+        let resolved = names_home();
+        match previous {
+            Some(value) => std::env::set_var("HOME", value),
+            None => std::env::remove_var("HOME"),
+        }
+        let home = resolved.expect("trusted home");
+        assert_ne!(home, PathBuf::from("/tmp/komi-names-not-the-home"));
+        assert!(home.is_dir());
+    }
+
+    #[test]
+    fn round_trip_uses_0700_dir_and_0600_file_without_the_namespace() {
+        let _guard = LOCK.lock().unwrap();
+        let scratch = Scratch::new(0o755);
+        let ns = "ns.example.test";
+        let mut seed = [7u8; 32];
+        seed[0] = 1;
+        seed[31] = 2;
+        with_names_dir(scratch.path(), |dir| save_new_at(dir, ns, &mut seed)).unwrap();
+        let stored = leaf(scratch.path());
+        assert_eq!(mode_of(&stored), 0o700);
+        let file = only_file(&stored);
+        assert_eq!(mode_of(&file), 0o600);
+        let name = file.file_name().unwrap().to_string_lossy();
+        assert!(name.ends_with(".seed"));
+        assert!(!name.contains("example"));
+        assert!(!name.contains(ns));
+        let mut loaded = with_names_dir(scratch.path(), |dir| load_at(dir, ns))
+            .unwrap()
+            .unwrap();
+        assert_eq!(loaded.0, seed);
+        utils::memzero(&mut loaded.0);
+        let again = with_names_dir(scratch.path(), |dir| save_new_at(dir, ns, &mut seed));
+        assert_eq!(again, Err("Protected identity already exists"));
+        assert_eq!(fs::read(&file).unwrap().as_slice(), &seed);
+        let link = scratch.path().join("extra-link");
+        fs::hard_link(&file, &link).unwrap();
+        let linked = with_names_dir(scratch.path(), |dir| load_at(dir, ns));
+        assert_eq!(linked.err(), Some("Protected identity is invalid"));
+        assert_eq!(fs::read(&file).unwrap().as_slice(), &seed);
+        assert_eq!(fs::read(&link).unwrap().as_slice(), &seed);
+    }
+
+    #[test]
+    fn damaged_file_and_symlink_are_left_untouched() {
+        let _guard = LOCK.lock().unwrap();
+        let scratch = Scratch::new(0o755);
+        let ns = "damaged.example.test";
+        with_names_dir(scratch.path(), |dir| {
+            let _ = dir;
+            Ok::<(), &'static str>(())
+        })
+        .unwrap();
+        let stored = leaf(scratch.path());
+        let mut seed = [9u8; 32];
+        // Create the real file first so the hashed name is known, then replace it.
+        with_names_dir(scratch.path(), |dir| save_new_at(dir, ns, &mut seed)).unwrap();
+        let file = only_file(&stored);
+        let original = fs::read(&file).unwrap();
+        fs::write(&file, b"short").unwrap();
+        let loaded = with_names_dir(scratch.path(), |dir| load_at(dir, ns));
+        assert_eq!(loaded.err(), Some("Protected identity is invalid"));
+        let saved = with_names_dir(scratch.path(), |dir| save_new_at(dir, ns, &mut seed));
+        assert_eq!(saved, Err("Protected identity already exists"));
+        assert_eq!(fs::read(&file).unwrap().as_slice(), b"short");
+
+        fs::remove_file(&file).unwrap();
+        let elsewhere = scratch.path().join("other-secret");
+        fs::write(&elsewhere, b"do-not-touch").unwrap();
+        symlink(&elsewhere, &file).unwrap();
+        let loaded = with_names_dir(scratch.path(), |dir| load_at(dir, ns));
+        assert_eq!(loaded.err(), Some("Protected identity is invalid"));
+        let saved = with_names_dir(scratch.path(), |dir| save_new_at(dir, ns, &mut seed));
+        assert_eq!(saved, Err("Protected identity is invalid"));
+        assert!(fs::symlink_metadata(&file).unwrap().file_type().is_symlink());
+        assert_eq!(fs::read(&elsewhere).unwrap().as_slice(), b"do-not-touch");
+        assert_eq!(original.len(), 32);
+    }
+
+    #[test]
+    fn loose_file_mode_is_tightened_without_rewriting_bytes() {
+        let _guard = LOCK.lock().unwrap();
+        let scratch = Scratch::new(0o755);
+        let ns = "mode.example.test";
+        let mut seed = [4u8; 32];
+        seed[3] = 8;
+        with_names_dir(scratch.path(), |dir| save_new_at(dir, ns, &mut seed)).unwrap();
+        let file = only_file(&leaf(scratch.path()));
+        fs::set_permissions(&file, fs::Permissions::from_mode(0o644)).unwrap();
+        assert_eq!(mode_of(&file), 0o644);
+        let mut loaded = with_names_dir(scratch.path(), |dir| load_at(dir, ns))
+            .unwrap()
+            .unwrap();
+        assert_eq!(loaded.0, seed);
+        utils::memzero(&mut loaded.0);
+        assert_eq!(mode_of(&file), 0o600);
+        assert_eq!(fs::read(&file).unwrap().as_slice(), &seed);
+    }
+
+    #[test]
+    fn refuses_group_writable_parent_and_directory_symlink() {
+        let _guard = LOCK.lock().unwrap();
+        let loose = Scratch::new(0o777);
+        let err = with_names_dir(loose.path(), |_| Ok::<(), &'static str>(()));
+        assert_eq!(err, Err("Protected storage unavailable"));
+        assert!(!loose.path().join(".config").exists());
+
+        let scratch = Scratch::new(0o755);
+        let decoy = scratch.path().join("decoy");
+        fs::create_dir(&decoy).unwrap();
+        symlink(&decoy, scratch.path().join(".config")).unwrap();
+        let err = with_names_dir(scratch.path(), |_| Ok::<(), &'static str>(()));
+        assert_eq!(err, Err("Protected storage unavailable"));
+        assert!(!decoy.join("KomiRemote").exists());
+
+        fs::remove_file(scratch.path().join(".config")).unwrap();
+        fs::create_dir(scratch.path().join(".config")).unwrap();
+        fs::create_dir(scratch.path().join(".config").join("KomiRemote")).unwrap();
+        let planted = scratch.path().join("planted");
+        fs::create_dir(&planted).unwrap();
+        symlink(&planted, leaf(scratch.path())).unwrap();
+        let err = with_names_dir(scratch.path(), |_| Ok::<(), &'static str>(()));
+        assert_eq!(err, Err("Protected storage unavailable"));
+        assert!(fs::read_dir(&planted).unwrap().next().is_none());
+        assert!(fs::symlink_metadata(leaf(scratch.path())).unwrap().file_type().is_symlink());
+    }
+
+    #[test]
+    fn existing_private_directory_is_tightened_to_0700() {
+        let _guard = LOCK.lock().unwrap();
+        let scratch = Scratch::new(0o755);
+        let stored = leaf(scratch.path());
+        fs::create_dir_all(&stored).unwrap();
+        fs::set_permissions(&stored, fs::Permissions::from_mode(0o755)).unwrap();
+        with_names_dir(scratch.path(), |_| Ok::<(), &'static str>(())).unwrap();
+        assert_eq!(mode_of(&stored), 0o700);
+    }
 }
