@@ -77,6 +77,19 @@ void main() {
     expect(komiLogPeerParts('Poste salon', 'bureau-1').id, 'bureau-1');
   });
 
+  test('journal columns follow the 900 and 1400 mockups', () {
+    expect(kKomiLogColumnFlexNarrow, <int>[23, 29, 28, 20]);
+    expect(kKomiLogColumnFlexWide, <int>[18, 36, 26, 20]);
+    expect(komiLogCardIsNarrow(799), isTrue);
+    expect(komiLogCardIsNarrow(800), isFalse);
+    expect(komiLogColumnFlex(616), kKomiLogColumnFlexNarrow);
+    expect(komiLogColumnFlex(1084), kKomiLogColumnFlexWide);
+    expect(komiLogPeerIdGap(616), kKomiLogPeerIdGapNarrow);
+    expect(komiLogPeerIdGap(1084), kKomiLogPeerIdGapWide);
+    expect(kKomiLogPeerIdGapNarrow, 6);
+    expect(kKomiLogPeerIdGapWide, 7);
+  });
+
   test('duration label uses the persistent seconds', () {
     const copy = kKomiLogCopyFr;
     final open = KomiConnectionLogEntry(
@@ -439,84 +452,129 @@ void main() {
 
     testWidgets('journal table filters the persistent log and collapses',
         (tester) async {
-      final log = _preparedLog;
-      expect(log.entries, hasLength(3));
+      final semantics = tester.ensureSemantics();
+      try {
+        final log = _preparedLog;
+        expect(log.entries, hasLength(3));
 
+        await tester.pumpWidget(_app(
+          KomiConnectionLogBand(log: log, copy: kKomiLogCopyFr, poll: false),
+        ));
+
+        expect(find.text('Journal des connexions'), findsOneWidget);
+        expect(find.byIcon(Icons.event_note_outlined), findsNothing);
+        final logIcon = tester.widget<KomiConnectionLogIcon>(
+          find.byType(KomiConnectionLogIcon),
+        );
+        expect(logIcon.color, KomiPalette.dark.accent);
+        expect(logIcon.size, 18);
+        expect(find.text('Sens'), findsOneWidget);
+        expect(find.text('Poste / ID'), findsOneWidget);
+        expect(find.text('Date et heure'), findsOneWidget);
+        expect(find.text('Durée'), findsOneWidget);
+        expect(find.text('Toutes'), findsOneWidget);
+        expect(find.text('Entrantes'), findsOneWidget);
+        expect(find.text('Sortantes'), findsOneWidget);
+        expect(find.text('Réduire'), findsNothing);
+        expect(find.byTooltip('Réduire'), findsOneWidget);
+        expect(find.bySemanticsLabel('Réduire'), findsOneWidget);
+        _expectCount(tester, '3');
+        _expectColumns(tester, kKomiLogColumnFlexNarrow);
+        expect(_peerIdGap(tester), kKomiLogPeerIdGapNarrow);
+        expect(find.text('PC Bureau'), findsOneWidget);
+        expect(find.text('123 456 701'), findsOneWidget);
+        expect(find.text('Portable Sarah'), findsOneWidget);
+        expect(find.text('123 456 702'), findsOneWidget);
+        expect(find.text('24 min 12 s'), findsOneWidget);
+        expect(find.text('8 min 05 s'), findsOneWidget);
+        expect(find.text('En cours'), findsOneWidget);
+        expect(find.text('Sortante'), findsNWidgets(2));
+        expect(find.text('Entrante'), findsOneWidget);
+        expect(
+          tester.widget<Text>(find.text('Sortante').first).style?.color,
+          KomiPalette.dark.accent,
+        );
+        expect(
+          tester.widget<Text>(find.text('Entrante')).style?.color,
+          KomiPalette.dark.incoming,
+        );
+        expect(
+          tester.widget<Text>(find.text('Toutes')).style?.color,
+          KomiPalette.dark.text,
+        );
+        expect(
+          tester.widget<Text>(find.text('Entrantes')).style?.color,
+          KomiPalette.dark.muted,
+        );
+
+        await tester.tap(find.text('Entrantes'));
+        await tester.pump();
+        expect(find.text('Portable Sarah'), findsOneWidget);
+        expect(find.text('PC Bureau'), findsNothing);
+        expect(find.text('PC Salon'), findsNothing);
+        _expectCount(tester, '1');
+        expect(
+          tester.widget<Text>(find.text('Entrantes')).style?.color,
+          KomiPalette.dark.text,
+        );
+
+        await tester.tap(find.byTooltip('Réduire'));
+        await tester.pump();
+        expect(find.text('Sens'), findsNothing);
+        expect(find.text('Entrantes'), findsNothing);
+        expect(find.text('Développer'), findsNothing);
+        expect(find.byTooltip('Développer'), findsOneWidget);
+        expect(find.bySemanticsLabel('Développer'), findsOneWidget);
+        _expectCount(tester, '1');
+        expect(find.text('Portable Sarah'), findsNothing);
+
+        await tester.tap(find.text('Journal des connexions'));
+        await tester.pump();
+        expect(find.text('Sens'), findsOneWidget);
+        expect(find.text('Développer'), findsNothing);
+        expect(find.byTooltip('Réduire'), findsOneWidget);
+        expect(find.text('Réduire'), findsNothing);
+        expect(find.text('Portable Sarah'), findsOneWidget);
+
+        await tester.tap(find.byTooltip('Réduire'));
+        await tester.pump();
+        await tester.tap(find.byTooltip('Développer'));
+        await tester.pump();
+        expect(find.byTooltip('Réduire'), findsOneWidget);
+        expect(find.text('Poste / ID'), findsOneWidget);
+      } finally {
+        semantics.dispose();
+      }
+    });
+
+    testWidgets('wide journal keeps the collapse word and wide columns',
+        (tester) async {
+      tester.view.physicalSize = const Size(1400, 900);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final log = _preparedLog;
       await tester.pumpWidget(_app(
         KomiConnectionLogBand(log: log, copy: kKomiLogCopyFr, poll: false),
       ));
 
-      expect(find.text('Journal des connexions'), findsOneWidget);
-      expect(find.byIcon(Icons.event_note_outlined), findsNothing);
-      final logIcon = tester.widget<KomiConnectionLogIcon>(
-        find.byType(KomiConnectionLogIcon),
-      );
-      expect(logIcon.color, KomiPalette.dark.accent);
-      expect(logIcon.size, 18);
-      expect(find.text('Sens'), findsOneWidget);
-      expect(find.text('Poste / ID'), findsOneWidget);
-      expect(find.text('Date et heure'), findsOneWidget);
-      expect(find.text('Durée'), findsOneWidget);
-      expect(find.text('Toutes'), findsOneWidget);
-      expect(find.text('Entrantes'), findsOneWidget);
-      expect(find.text('Sortantes'), findsOneWidget);
+      expect(find.byKey(const Key('komi-log-count')), findsNothing);
       expect(find.text('Réduire'), findsOneWidget);
-      expect(find.text('PC Bureau'), findsOneWidget);
-      expect(find.text('123 456 701'), findsOneWidget);
-      expect(find.text('Portable Sarah'), findsOneWidget);
-      expect(find.text('123 456 702'), findsOneWidget);
-      expect(find.text('24 min 12 s'), findsOneWidget);
-      expect(find.text('8 min 05 s'), findsOneWidget);
-      expect(find.text('En cours'), findsOneWidget);
-      expect(find.text('Sortante'), findsNWidgets(2));
-      expect(find.text('Entrante'), findsOneWidget);
-      expect(
-        tester.widget<Text>(find.text('Sortante').first).style?.color,
-        KomiPalette.dark.accent,
-      );
-      expect(
-        tester.widget<Text>(find.text('Entrante')).style?.color,
-        KomiPalette.dark.incoming,
-      );
-      expect(
-        tester.widget<Text>(find.text('Toutes')).style?.color,
-        KomiPalette.dark.text,
-      );
-      expect(
-        tester.widget<Text>(find.text('Entrantes')).style?.color,
-        KomiPalette.dark.muted,
-      );
-
-      await tester.tap(find.text('Entrantes'));
-      await tester.pump();
-      expect(find.text('Portable Sarah'), findsOneWidget);
-      expect(find.text('PC Bureau'), findsNothing);
-      expect(find.text('PC Salon'), findsNothing);
-      expect(
-        tester.widget<Text>(find.text('Entrantes')).style?.color,
-        KomiPalette.dark.text,
-      );
+      expect(find.byTooltip('Réduire'), findsNothing);
+      expect(find.byIcon(Icons.keyboard_arrow_down), findsOneWidget);
+      _expectColumns(tester, kKomiLogColumnFlexWide);
+      expect(_peerIdGap(tester), kKomiLogPeerIdGapWide);
 
       await tester.tap(find.text('Réduire'));
       await tester.pump();
-      expect(find.text('Sens'), findsNothing);
-      expect(find.text('Entrantes'), findsNothing);
       expect(find.text('Développer'), findsOneWidget);
-      expect(find.text('Portable Sarah'), findsNothing);
+      expect(find.text('Sens'), findsNothing);
+      expect(find.byIcon(Icons.keyboard_arrow_up), findsOneWidget);
 
-      await tester.tap(find.text('Journal des connexions'));
-      await tester.pump();
-      expect(find.text('Sens'), findsOneWidget);
-      expect(find.text('Développer'), findsNothing);
-      expect(find.text('Réduire'), findsOneWidget);
-      expect(find.text('Portable Sarah'), findsOneWidget);
-
-      await tester.tap(find.text('Réduire'));
-      await tester.pump();
       await tester.tap(find.text('Développer'));
       await tester.pump();
       expect(find.text('Réduire'), findsOneWidget);
-      expect(find.text('Poste / ID'), findsOneWidget);
+      expect(find.text('PC Bureau'), findsOneWidget);
     });
 
     testWidgets('empty persistent journal keeps the column headers',
@@ -528,6 +586,7 @@ void main() {
       expect(log.entries, isEmpty);
       expect(find.text('Aucune connexion enregistrée'), findsOneWidget);
       expect(find.text('Durée'), findsOneWidget);
+      _expectCount(tester, '0');
     });
 
     testWidgets('journal poll stops when the view is removed', (tester) async {
@@ -603,6 +662,63 @@ void main() {
     expect(icon.color, KomiPalette.light.accent);
     expect(icon.size, 20);
   });
+}
+
+void _expectCount(WidgetTester tester, String value) {
+  final count = tester.widget<Text>(find.byKey(const Key('komi-log-count')));
+  expect(count.data, value);
+  expect(count.style?.fontSize, 11);
+  expect(count.style?.fontWeight, FontWeight.w400);
+  expect(count.style?.color, KomiPalette.dark.muted);
+  final title = tester.getRect(find.text('Journal des connexions'));
+  final countRect = tester.getRect(find.byKey(const Key('komi-log-count')));
+  expect(countRect.left, greaterThan(title.right));
+  expect(countRect.left - title.right, closeTo(8, 1));
+  if (find.text('Toutes').evaluate().isNotEmpty) {
+    final filters = tester.getRect(find.text('Toutes'));
+    expect(countRect.right, lessThan(filters.left));
+  }
+}
+
+void _expectColumns(WidgetTester tester, List<int> flex) {
+  final header =
+      find.ancestor(of: find.text('Sens'), matching: find.byType(Row)).first;
+  final headerFlex = tester
+      .widgetList<Expanded>(
+        find.descendant(of: header, matching: find.byType(Expanded)),
+      )
+      .map((cell) => cell.flex)
+      .toList();
+  expect(headerFlex, flex);
+
+  final rows = find.ancestor(
+    of: find.text('Sortante').first,
+    matching: find.byType(Row),
+  );
+  List<int>? rowFlex;
+  for (var i = 0; i < rows.evaluate().length; i++) {
+    final values = tester
+        .widgetList<Expanded>(
+          find.descendant(of: rows.at(i), matching: find.byType(Expanded)),
+        )
+        .map((cell) => cell.flex)
+        .toList();
+    if (values.length == 4) {
+      rowFlex = values;
+      break;
+    }
+  }
+  expect(rowFlex, flex);
+}
+
+double _peerIdGap(WidgetTester tester) {
+  final row = find
+      .ancestor(of: find.text('123 456 701'), matching: find.byType(Row))
+      .first;
+  final gap = tester.widget<SizedBox>(
+    find.descendant(of: row, matching: find.byType(SizedBox)).first,
+  );
+  return gap.width!;
 }
 
 void expectPlainFrench(List<String> values) {
