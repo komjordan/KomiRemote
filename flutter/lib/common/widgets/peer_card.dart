@@ -12,6 +12,7 @@ import 'package:provider/provider.dart';
 import '../../common.dart';
 import '../../common/formatter/id_formatter.dart';
 import '../../desktop/komi_device_name.dart';
+import '../../desktop/widgets/komi_peer_card.dart';
 import '../../models/peer_model.dart';
 import '../../models/platform_model.dart';
 import '../../desktop/widgets/material_mod_popup_menu.dart' as mod_menu;
@@ -101,7 +102,11 @@ class _PeerCardState extends State<_PeerCard>
       BoxDecoration(
         border: Border.all(color: Colors.transparent, width: _borderWidth),
         borderRadius: BorderRadius.circular(
-          peerCardUiType.value == PeerUiType.grid ? _cardRadius : _tileRadius,
+          appName == 'KomiRemote' && peerCardUiType.value == PeerUiType.grid
+              ? kKomiPeerCardRadius
+              : (peerCardUiType.value == PeerUiType.grid
+                  ? _cardRadius
+                  : _tileRadius),
         ),
       ),
     );
@@ -112,7 +117,11 @@ class _PeerCardState extends State<_PeerCard>
               color: Theme.of(context).colorScheme.primary,
               width: _borderWidth),
           borderRadius: BorderRadius.circular(
-            peerCardUiType.value == PeerUiType.grid ? _cardRadius : _tileRadius,
+            appName == 'KomiRemote' && peerCardUiType.value == PeerUiType.grid
+                ? kKomiPeerCardRadius
+                : (peerCardUiType.value == PeerUiType.grid
+                    ? _cardRadius
+                    : _tileRadius),
           ),
         );
       },
@@ -120,7 +129,11 @@ class _PeerCardState extends State<_PeerCard>
         deco.value = BoxDecoration(
           border: Border.all(color: Colors.transparent, width: _borderWidth),
           borderRadius: BorderRadius.circular(
-            peerCardUiType.value == PeerUiType.grid ? _cardRadius : _tileRadius,
+            appName == 'KomiRemote' && peerCardUiType.value == PeerUiType.grid
+                ? kKomiPeerCardRadius
+                : (peerCardUiType.value == PeerUiType.grid
+                    ? _cardRadius
+                    : _tileRadius),
           ),
         );
       },
@@ -289,6 +302,64 @@ class _PeerCardState extends State<_PeerCard>
     );
   }
 
+  Widget _buildKomiPeerCard(
+      BuildContext context,
+      Peer peer,
+      Rx<BoxDecoration?> deco,
+      String primaryName,
+      String detailName,
+      bool isKomiRecent) {
+    final headerName = isKomiRecent ? primaryName : detailName;
+    final footerText = isKomiRecent ? formatID(peer.id) : primaryName;
+    final colors = _frontN(peer.tags, 25)
+        .map((e) => gFFI.abModel.getCurrentAbTagColor(e))
+        .toList();
+    final icon = SizedBox(
+      width: kKomiPeerCardIconSize,
+      height: kKomiPeerCardIconSize,
+      child: ColorFiltered(
+        colorFilter: ColorFilter.mode(
+            KomiPalette.of(context).deviceText, BlendMode.srcIn),
+        child: getPlatformImage(peer.platform, size: kKomiPeerCardIconSize),
+      ),
+    );
+    return Tooltip(
+      message: peer.tags.isNotEmpty
+          ? '${translate('Tags')}: ${peer.tags.join(', ')}'
+          : '',
+      child: Stack(children: [
+        Obx(
+          () => Container(
+            foregroundDecoration: deco.value,
+            child: KomiPeerCardFace(
+              icon: icon,
+              name: headerName,
+              idText: footerText,
+              online: peer.online,
+              onlineTooltip: translate(peer.online ? 'Online' : 'Offline'),
+              note: _showNote(peer) ? peer.note : null,
+              trailing: checkBoxOrActionMoreLandscape(peer, isTile: false),
+            ),
+          ),
+        ),
+        if (_shouldBuildPasswordIcon(peer))
+          Positioned(
+            top: 4,
+            left: 12,
+            child: Icon(Icons.key, size: 12, color: Colors.white),
+          ),
+        if (colors.isNotEmpty)
+          Positioned(
+            top: 4,
+            right: 12,
+            child: CustomPaint(
+              painter: TagPainter(radius: 4, colors: colors),
+            ),
+          ),
+      ]),
+    );
+  }
+
   Widget _buildPeerCard(
       BuildContext context, Peer peer, Rx<BoxDecoration?> deco) {
     hideUsernameOnCard ??=
@@ -303,6 +374,10 @@ class _PeerCardState extends State<_PeerCard>
             alias: peer.alias, hostname: peer.hostname, id: peer.id)
         : (peer.alias.isEmpty ? formatID(peer.id) : peer.alias);
     final detailName = isKomiRecent ? formatID(peer.id) : nativeDetail;
+    if (appName == 'KomiRemote') {
+      return _buildKomiPeerCard(
+          context, peer, deco, primaryName, detailName, isKomiRecent);
+    }
     final komiHeader = appName == 'KomiRemote';
     final headerColor = komiHeader
         ? KomiPalette.of(context).device
@@ -529,7 +604,13 @@ class _PeerCardState extends State<_PeerCard>
         _menuPos = RelativeRect.fromLTRB(x, y, x, y);
       },
       onPointerUp: (_) => _showPeerMenu(peer.id),
-      child: build_more(context));
+      child: appName == 'KomiRemote' && peerCardUiType.value == PeerUiType.grid
+          ? InkWell(
+              onTap: () {},
+              borderRadius: BorderRadius.circular(14),
+              child: const KomiPeerCardDots(),
+            )
+          : build_more(context));
 
   Widget _actionMoreWeb(Peer peer) => Semantics(
       container: true,

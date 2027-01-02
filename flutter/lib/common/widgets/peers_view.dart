@@ -15,6 +15,7 @@ import 'package:window_manager/window_manager.dart';
 
 import '../../common.dart';
 import '../../desktop/komi_branding.dart';
+import '../../desktop/widgets/komi_peer_card.dart';
 import '../../models/peer_model.dart';
 import '../../models/platform_model.dart';
 import 'peer_card.dart';
@@ -242,7 +243,8 @@ class _PeersViewState extends State<_PeersView>
             var peers = snapshot.data!;
             if (peers.length > 1000) peers = peers.sublist(0, 1000);
             gFFI.peerTabModel.setCurrentTabCachedPeers(peers);
-            buildOnePeer(Peer peer, bool isPortrait) {
+            buildOnePeer(Peer peer, bool isPortrait,
+                {double? width, double? height}) {
               final visibilityChild = VisibilityDetector(
                 key: ValueKey(_cardId(peer.id)),
                 onVisibilityChanged: onVisibilityChanged,
@@ -259,7 +261,9 @@ class _PeersViewState extends State<_PeersView>
                       ? Container(height: 45, child: visibilityChild)
                       : peerCardUiType.value == PeerUiType.grid
                           ? SizedBox(
-                              width: 220, height: 140, child: visibilityChild)
+                              width: width ?? 220,
+                              height: height ?? 140,
+                              child: visibilityChild)
                           : SizedBox(
                               width: 220, height: 42, child: visibilityChild))
                   : Container(child: visibilityChild);
@@ -287,14 +291,34 @@ class _PeersViewState extends State<_PeersView>
                               bottom: space / 2);
                         },
                       )
-                    : DynamicGridView.builder(
-                        gridDelegate: SliverGridDelegateWithWrapping(
-                            mainAxisSpacing: space / 2,
-                            crossAxisSpacing: space),
-                        itemCount: peers.length,
-                        itemBuilder: (BuildContext context, int index) {
-                          return buildOnePeer(peers[index], false);
-                        }));
+                    : peerCardUiType.value == PeerUiType.grid && isKomiRemote
+                        ? LayoutBuilder(builder: (context, constraints) {
+                            final cardWidth =
+                                komiPeerCardWidth(constraints.maxWidth);
+                            final fitted = cardWidth > 1
+                                ? cardWidth - 0.01
+                                : cardWidth;
+                            return DynamicGridView.builder(
+                                gridDelegate:
+                                    const SliverGridDelegateWithWrapping(
+                                  mainAxisSpacing: 10,
+                                  crossAxisSpacing: kKomiPeerCardGap,
+                                ),
+                                itemCount: peers.length,
+                                itemBuilder: (BuildContext context, int index) {
+                                  return buildOnePeer(peers[index], false,
+                                      width: fitted,
+                                      height: kKomiPeerCardHeight);
+                                });
+                          })
+                        : DynamicGridView.builder(
+                            gridDelegate: SliverGridDelegateWithWrapping(
+                                mainAxisSpacing: space / 2,
+                                crossAxisSpacing: space),
+                            itemCount: peers.length,
+                            itemBuilder: (BuildContext context, int index) {
+                              return buildOnePeer(peers[index], false);
+                            }));
 
             if (updateEvent == UpdateEvent.load) {
               _curPeers.clear();
