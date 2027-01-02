@@ -25,6 +25,7 @@ import 'package:flutter_hbb/models/server_model.dart';
 import 'package:flutter_hbb/models/shortcut_model.dart';
 import 'package:flutter_hbb/models/user_model.dart';
 import 'package:flutter_hbb/models/state_model.dart';
+import 'package:flutter_hbb/desktop/komi_connection_log.dart';
 import 'package:flutter_hbb/desktop/widgets/komi_video_call_window.dart';
 import 'package:flutter_hbb/models/desktop_render_texture.dart';
 import 'package:flutter_hbb/models/terminal_model.dart';
@@ -1512,6 +1513,8 @@ class FfiModel with ChangeNotifier {
         bind.isSupportMultiUiSession(version: _pi.version);
     _pi.username = evt['username'];
     _pi.hostname = evt['hostname'];
+    final peerName = _pi.hostname.isNotEmpty ? _pi.hostname : _pi.username;
+    parent.target?.komiNoteOutgoingEstablished(peerId, peerName);
     _pi.platform = evt['platform'];
     _pi.sasEnabled = evt['sas_enabled'] == 'true';
     final currentDisplay = int.parse(evt['current_display']);
@@ -4250,6 +4253,7 @@ class FFI {
   var version = '';
   var connType = ConnType.defaultConn;
   var closed = false;
+  String? komiOutgoingLogId;
 
   /// dialogManager use late to ensure init after main page binding [globalKey]
   late final dialogManager = OverlayDialogManager();
@@ -4591,9 +4595,49 @@ class FFI {
         sessionId: sessionId, code: code, trustThisDevice: trustThisDevice);
   }
 
+  /// Records a real outgoing remote, file or camera session once it is up.
+  void komiNoteOutgoingEstablished(String peerId, String peerName) {
+    if (appName != 'KomiRemote' || !isDesktop) return;
+    if (komiOutgoingLogId != null) return;
+    if (connType != ConnType.defaultConn &&
+        connType != ConnType.fileTransfer &&
+        connType != ConnType.viewCamera) {
+      return;
+    }
+    if (peerId.trim().isEmpty) return;
+    komiOutgoingLogId = '';
+    final session = this;
+    unawaited(KomiConnectionLog.instance
+        .begin(
+          direction: KomiConnectionDirection.outgoing,
+          peerId: peerId,
+          peerName: peerName,
+        )
+        .then((entry) {
+      if (entry == null) {
+        if (session.komiOutgoingLogId == '') session.komiOutgoingLogId = null;
+        return;
+      }
+      if (session.closed || session.komiOutgoingLogId == null) {
+        unawaited(KomiConnectionLog.instance.end(entry.id));
+        return;
+      }
+      session.komiOutgoingLogId = entry.id;
+    }));
+  }
+
+  void _komiEndOutgoingLog() {
+    final pending = komiOutgoingLogId;
+    komiOutgoingLogId = null;
+    if (pending != null && pending.isNotEmpty) {
+      unawaited(KomiConnectionLog.instance.end(pending));
+    }
+  }
+
   /// Close the remote session.
   Future<void> close({bool closeSession = true}) async {
     closed = true;
+    _komiEndOutgoingLog();
     await KomiVideoCallUi.releaseSession(sessionId);
     if (isWeb) {
       platformFFI.clearVideoFrameCallback();

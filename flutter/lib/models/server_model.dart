@@ -14,6 +14,7 @@ import '../common.dart';
 import '../common/formatter/id_formatter.dart';
 import '../desktop/pages/server_page.dart' as desktop;
 import '../desktop/widgets/tabbar_widget.dart';
+import '../desktop/komi_connection_log.dart';
 import '../desktop/widgets/komi_video_call_window.dart';
 import '../mobile/pages/server_page.dart';
 import '../mobile/widgets/android_file_transfer_setup.dart';
@@ -28,6 +29,8 @@ const kUseBothPasswords = "use-both-passwords";
 
 class ServerModel with ChangeNotifier {
   bool _isStart = false; // Android MainService status
+  final Map<int, String> _komiIncomingLogIds = <int, String>{};
+  final Set<int> _komiIncomingClosed = <int>{};
   bool _mediaOk = false;
   bool _inputOk = false;
   bool _audioOk = false;
@@ -533,6 +536,39 @@ class ServerModel with ChangeNotifier {
     }
   }
 
+  void _komiNoteIncoming(Client client) {
+    if (appName != 'KomiRemote' || !isDesktop) return;
+    if (client.isTerminal || client.portForward.isNotEmpty) return;
+    if (client.peerId.trim().isEmpty) return;
+    if (_komiIncomingLogIds.containsKey(client.id)) return;
+    final id = client.id;
+    unawaited(KomiConnectionLog.instance
+        .begin(
+          direction: KomiConnectionDirection.incoming,
+          peerId: client.peerId,
+          peerName: client.name,
+          connId: id,
+        )
+        .then((entry) {
+      if (entry == null) return;
+      final stillOpen = _clients.any((c) => c.id == id && !c.disconnected);
+      if (_komiIncomingClosed.remove(id) || !stillOpen) {
+        unawaited(KomiConnectionLog.instance.end(entry.id));
+        return;
+      }
+      _komiIncomingLogIds[id] = entry.id;
+    }));
+  }
+
+  void _komiEndIncoming(int id) {
+    final logId = _komiIncomingLogIds.remove(id);
+    if (logId != null) {
+      unawaited(KomiConnectionLog.instance.end(logId));
+    } else {
+      _komiIncomingClosed.add(id);
+    }
+  }
+
   void addConnection(Map<String, dynamic> evt) {
     try {
       final client = Client.fromJson(jsonDecode(evt["client"]));
@@ -541,6 +577,7 @@ class ServerModel with ChangeNotifier {
         final index = _clients.indexWhere((c) => c.id == client.id);
         if (index < 0) {
           _clients.add(client);
+          _komiNoteIncoming(client);
         } else {
           if (_clients[index].authorized) {
             _clients[index].privacyMode = client.privacyMode;
@@ -558,6 +595,7 @@ class ServerModel with ChangeNotifier {
           return;
         }
         _clients.add(client);
+        _komiNoteIncoming(client);
       }
       _addTab(client);
       // remove disconnected
@@ -712,6 +750,7 @@ class ServerModel with ChangeNotifier {
       if (_clients.any((c) => c.id == id)) {
         final index = _clients.indexWhere((client) => client.id == id);
         if (index >= 0) {
+          _komiEndIncoming(id);
           if (close) {
             _clients.removeAt(index);
             tabController.remove(index);
@@ -736,6 +775,9 @@ class ServerModel with ChangeNotifier {
   /// peers to go. The sessions end either way; only the close reason differs, and with it
   /// whether the peer is allowed to reconnect. See `ipc::Data::CmWindowClosed`.
   Future<void> closeAll({bool byOperator = true}) async {
+    for (final id in _komiIncomingLogIds.keys.toList()) {
+      _komiEndIncoming(id);
+    }
     await Future.wait(_clients.map((client) => KomiVideoCallUi.releaseHost(client.id)));
     await Future.wait(_clients.map((client) => byOperator
         ? bind.cmCloseConnection(connId: client.id)
