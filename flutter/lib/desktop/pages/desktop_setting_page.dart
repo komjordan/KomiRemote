@@ -28,10 +28,11 @@ import 'package:url_launcher/url_launcher_string.dart';
 import '../../common/widgets/dialog.dart';
 import '../../common/widgets/login.dart';
 import 'package:flutter_hbb/desktop/komi_branding.dart';
+import 'package:flutter_hbb/desktop/komi_settings_layout.dart';
+import 'package:flutter_hbb/desktop/komi_update.dart';
 
 const double _kTabWidth = 200;
 const double _kTabHeight = 42;
-const double _kCardFixedWidth = 540;
 const double _kCardLeftMargin = 15;
 const double _kContentHMargin = 15;
 const double _kContentHSubMargin = _kContentHMargin + 33;
@@ -2666,7 +2667,10 @@ class _AboutState extends State<_About> {
           ], children: [
             Column(
               crossAxisAlignment: CrossAxisAlignment.start,
-              children: _komiAboutInfo(linkStyle, buildDate, fingerprint),
+              children: [
+                ..._komiAboutInfo(linkStyle, buildDate, fingerprint),
+                const KomiUpdatePanel(),
+              ],
             ).marginOnly(left: _kContentHMargin)
           ]),
         );
@@ -2924,35 +2928,28 @@ Widget _Card(
     {required String title,
     required List<Widget> children,
     List<Widget>? title_suffix}) {
-  return Row(
-    children: [
-      Flexible(
-        child: SizedBox(
-          width: _kCardFixedWidth,
-          child: Card(
-            child: Column(
-              children: [
-                Row(
-                  children: [
-                    Expanded(
-                        child: Text(
-                      translate(title),
-                      textAlign: TextAlign.start,
-                      style: const TextStyle(
-                        fontSize: _kTitleFontSize,
-                      ),
-                    )),
-                    ...?title_suffix
-                  ],
-                ).marginOnly(left: _kContentHMargin, top: 10, bottom: 10),
-                ...children
-                    .map((e) => e.marginOnly(top: 4, right: _kContentHMargin)),
-              ],
-            ).marginOnly(bottom: 10),
-          ).marginOnly(left: _kCardLeftMargin, top: 15),
-        ),
-      ),
-    ],
+  return KomiSettingsCardSlot(
+    child: Card(
+      child: Column(
+        children: [
+          Row(
+            children: [
+              Expanded(
+                  child: Text(
+                translate(title),
+                textAlign: TextAlign.start,
+                style: const TextStyle(
+                  fontSize: _kTitleFontSize,
+                ),
+              )),
+              ...?title_suffix
+            ],
+          ).marginOnly(left: _kContentHMargin, top: 10, bottom: 10),
+          ...children
+              .map((e) => e.marginOnly(top: 4, right: _kContentHMargin)),
+        ],
+      ).marginOnly(bottom: 10),
+    ).marginOnly(left: _kCardLeftMargin, right: 16, top: 15),
   );
 }
 
@@ -3305,40 +3302,33 @@ Widget _lock(
 ) {
   return Offstage(
       offstage: !locked,
-      child: Row(
-        children: [
-          Flexible(
+      child: KomiSettingsCardSlot(
+        child: Card(
+          child: ElevatedButton(
             child: SizedBox(
-              width: _kCardFixedWidth,
-              child: Card(
-                child: ElevatedButton(
-                  child: SizedBox(
-                      height: 25,
-                      child: Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            const Icon(
-                              Icons.security_sharp,
-                              size: 20,
-                            ),
-                            Text(translate(label)).marginOnly(left: 5),
-                          ]).marginSymmetric(vertical: 2)),
-                  onPressed: () async {
-                    final unlockPin = bind.mainGetUnlockPin();
-                    if (unlockPin.isEmpty || isUnlockPinDisabled()) {
-                      bool checked = await callMainCheckSuperUserPermission();
-                      if (checked) {
-                        onUnlock();
-                      }
-                    } else {
-                      checkUnlockPinDialog(unlockPin, onUnlock);
-                    }
-                  },
-                ).marginSymmetric(horizontal: 2, vertical: 4),
-              ).marginOnly(left: _kCardLeftMargin),
-            ).marginOnly(top: 10),
-          ),
-        ],
+                height: 25,
+                child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      const Icon(
+                        Icons.security_sharp,
+                        size: 20,
+                      ),
+                      Text(translate(label)).marginOnly(left: 5),
+                    ]).marginSymmetric(vertical: 2)),
+            onPressed: () async {
+              final unlockPin = bind.mainGetUnlockPin();
+              if (unlockPin.isEmpty || isUnlockPinDisabled()) {
+                bool checked = await callMainCheckSuperUserPermission();
+                if (checked) {
+                  onUnlock();
+                }
+              } else {
+                checkUnlockPinDialog(unlockPin, onUnlock);
+              }
+            },
+          ).marginSymmetric(horizontal: 2, vertical: 4),
+        ).marginOnly(left: _kCardLeftMargin, right: 16, top: 10),
       ));
 }
 

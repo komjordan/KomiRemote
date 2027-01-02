@@ -39,6 +39,48 @@ String komiHostArch() {
   return 'x64';
 }
 
+class KomiReleaseFetch {
+  final int? statusCode;
+  final String? body;
+  final bool transportError;
+
+  const KomiReleaseFetch({
+    this.statusCode,
+    this.body,
+    this.transportError = false,
+  });
+}
+
+Future<KomiReleaseFetch> komiFetchLatestRelease() async {
+  final manifestUri = Uri.parse(kKomiUpdateManifestUrl);
+  if (!komiIsAllowedUpdateUri(manifestUri)) {
+    return const KomiReleaseFetch(transportError: true);
+  }
+  final client = http.Client();
+  try {
+    final request = http.Request('GET', manifestUri)
+      ..followRedirects = false
+      ..headers['Accept'] = 'application/vnd.github+json'
+      ..headers['User-Agent'] = 'KomiRemote';
+    final response = await client.send(request).timeout(kKomiUpdateTimeout);
+    final bytes = await response.stream.toBytes().timeout(kKomiUpdateTimeout);
+    if (bytes.length > kKomiUpdateMaxBytes) {
+      return KomiReleaseFetch(
+        statusCode: response.statusCode,
+        transportError: true,
+      );
+    }
+    return KomiReleaseFetch(
+      statusCode: response.statusCode,
+      body: utf8.decode(bytes, allowMalformed: true),
+    );
+  } catch (_) {
+    return const KomiReleaseFetch(transportError: true);
+  } finally {
+    client.close();
+  }
+}
+
 Future<void> _komiCheckForUpdate() async {
   try {
     final now = DateTime.now().millisecondsSinceEpoch;
@@ -48,26 +90,14 @@ Future<void> _komiCheckForUpdate() async {
     await bind.mainSetLocalOption(
         key: kKomiUpdateLastCheckOption, value: now.toString());
 
-    final manifestUri = Uri.parse(kKomiUpdateManifestUrl);
-    if (!komiIsAllowedUpdateUri(manifestUri)) return;
-    final client = http.Client();
-    String body;
-    try {
-      final request = http.Request('GET', manifestUri)
-        ..followRedirects = false
-        ..headers['Accept'] = 'application/vnd.github+json'
-        ..headers['User-Agent'] = 'KomiRemote';
-      final response =
-          await client.send(request).timeout(kKomiUpdateTimeout);
-      if (response.statusCode != 200) return;
-      final bytes = await response.stream.toBytes().timeout(kKomiUpdateTimeout);
-      if (bytes.length > kKomiUpdateMaxBytes) return;
-      body = utf8.decode(bytes, allowMalformed: true);
-    } finally {
-      client.close();
+    final fetch = await komiFetchLatestRelease();
+    if (fetch.transportError ||
+        fetch.statusCode != 200 ||
+        fetch.body == null) {
+      return;
     }
     final info = komiNewerUpdate(
-      body,
+      fetch.body!,
       platform: komiHostPlatform(),
       arch: komiHostArch(),
     );
@@ -75,6 +105,30 @@ Future<void> _komiCheckForUpdate() async {
     _komiShowUpdateDialog(info);
   } catch (_) {
     // Silent by design: no network, timeout, bad JSON, etc.
+  }
+}
+
+Future<KomiManualUpdateResult> komiCheckForUpdateNow() async {
+  try {
+    if (!isKomiRemote || !isDesktop) {
+      return const KomiManualUpdateResult(KomiManualUpdateKind.networkError);
+    }
+    final fetch = await komiFetchLatestRelease();
+    return komiClassifyManualUpdate(
+      statusCode: fetch.statusCode,
+      body: fetch.body,
+      transportError: fetch.transportError,
+      platform: komiHostPlatform(),
+      arch: komiHostArch(),
+    );
+  } catch (_) {
+    return const KomiManualUpdateResult(KomiManualUpdateKind.networkError);
+  }
+}
+
+void komiOpenUpdate(KomiUpdateInfo info) {
+  if (komiIsAllowedUpdateUri(info.url)) {
+    launchUrl(info.url, mode: LaunchMode.externalApplication);
   }
 }
 
@@ -90,9 +144,7 @@ void _komiShowUpdateDialog(KomiUpdateInfo info) {
         dialogButton('komi_update_later', isOutline: true, onPressed: close),
         dialogButton('Install', onPressed: () {
           close();
-          if (komiIsAllowedUpdateUri(info.url)) {
-            launchUrl(info.url, mode: LaunchMode.externalApplication);
-          }
+          komiOpenUpdate(info);
         }),
       ],
       onSubmit: close,
@@ -100,4 +152,100 @@ void _komiShowUpdateDialog(KomiUpdateInfo info) {
     ),
     tag: 'komi-update-available',
   );
+}
+
+class KomiUpdatePanel extends StatefulWidget {
+  const KomiUpdatePanel({Key? key}) : super(key: key);
+
+  @override
+  State<KomiUpdatePanel> createState() => _KomiUpdatePanelState();
+}
+
+class _KomiUpdatePanelState extends State<KomiUpdatePanel> {
+  bool _checking = false;
+  KomiManualUpdateResult? _result;
+
+  Widget _openButton(KomiUpdateInfo info) {
+    return ElevatedButton(
+      onPressed: () => komiOpenUpdate(info),
+      child: const Padding(
+        padding: EdgeInsets.symmetric(horizontal: 15),
+        child: Text(kKomiUpdateOpenLabel),
+      ),
+    );
+  }
+
+  Future<void> _check() async {
+    if (_checking) return;
+    setState(() {
+      _checking = true;
+      _result = null;
+    });
+    final result = await komiCheckForUpdateNow();
+    if (!mounted) return;
+    setState(() {
+      _checking = false;
+      _result = result;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final result = _result;
+    final rawInfo = result?.info;
+    final KomiUpdateInfo? info =
+        result?.kind == KomiManualUpdateKind.available &&
+                rawInfo != null &&
+                komiIsAllowedUpdateUri(rawInfo.url)
+            ? rawInfo
+            : null;
+    String? message;
+    if (_checking) {
+      message = kKomiUpdateCheckingMessage;
+    } else if (result != null) {
+      message = komiManualUpdateMessage(
+        result.kind,
+        version: rawInfo?.version ?? '',
+      );
+    }
+    return Padding(
+      padding: const EdgeInsets.only(top: 16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            kKomiUpdateSectionTitle,
+            style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+          ),
+          if (message != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Text(message),
+            ),
+          if (info != null && info.notes.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: SelectableText(info.notes),
+            ),
+          Padding(
+            padding: const EdgeInsets.only(top: 10),
+            child: Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                ElevatedButton(
+                  onPressed: _checking ? null : _check,
+                  child: const Padding(
+                    padding: EdgeInsets.symmetric(horizontal: 15),
+                    child: Text(kKomiUpdateCheckLabel),
+                  ),
+                ),
+                if (info != null) _openButton(info),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }

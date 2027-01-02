@@ -166,4 +166,89 @@ void main() {
     expect(komiUpdateCheckDue(now - day, now), isTrue);
     expect(komiUpdateCheckDue(now + 5000, now), isTrue);
   });
+
+  test('manual check reports the real GitHub outcomes', () {
+    expect(
+      komiClassifyManualUpdate(statusCode: 404, body: '{"message":"Not Found"}')
+          .kind,
+      KomiManualUpdateKind.noPublishedRelease,
+    );
+    expect(
+      komiClassifyManualUpdate(statusCode: 200, body: release(tag: 'v2.0.0'))
+          .kind,
+      KomiManualUpdateKind.upToDate,
+    );
+    expect(
+      komiClassifyManualUpdate(statusCode: 200, body: release(tag: 'v1.9.0'))
+          .kind,
+      KomiManualUpdateKind.upToDate,
+    );
+    final newer = komiClassifyManualUpdate(
+      statusCode: 200,
+      body: release(tag: 'v2.1.0'),
+    );
+    expect(newer.kind, KomiManualUpdateKind.available);
+    expect(newer.info!.version, '2.1.0');
+    expect(komiIsAllowedUpdateUri(newer.info!.url), isTrue);
+
+    expect(komiClassifyManualUpdate(statusCode: null).kind,
+        KomiManualUpdateKind.networkError);
+    expect(
+      komiClassifyManualUpdate(statusCode: 200, transportError: true, body: release())
+          .kind,
+      KomiManualUpdateKind.networkError,
+    );
+    expect(komiClassifyManualUpdate(statusCode: 500, body: 'oops').kind,
+        KomiManualUpdateKind.networkError);
+    expect(komiClassifyManualUpdate(statusCode: 302, body: '').kind,
+        KomiManualUpdateKind.networkError);
+    expect(komiClassifyManualUpdate(statusCode: 200, body: '').kind,
+        KomiManualUpdateKind.networkError);
+    expect(komiClassifyManualUpdate(statusCode: 200, body: 'not json').kind,
+        KomiManualUpdateKind.networkError);
+    expect(
+      komiClassifyManualUpdate(
+        statusCode: 200,
+        body: release(
+          html: 'https://evil.example/komi.html',
+          assets: [
+            {
+              'name': 'KomiRemote.exe',
+              'url': 'https://evil.example/KomiRemote.exe',
+            },
+          ],
+        ),
+        platform: 'windows',
+      ).kind,
+      KomiManualUpdateKind.networkError,
+    );
+  });
+
+  test('manual update messages stay explicit and plain', () {
+    final messages = [
+      kKomiUpdateSectionTitle,
+      kKomiUpdateCheckLabel,
+      kKomiUpdateCheckingMessage,
+      kKomiUpdateOpenLabel,
+      komiManualUpdateMessage(KomiManualUpdateKind.upToDate),
+      komiManualUpdateMessage(KomiManualUpdateKind.noPublishedRelease),
+      komiManualUpdateMessage(KomiManualUpdateKind.networkError),
+      komiManualUpdateMessage(KomiManualUpdateKind.available, version: '2.1.0'),
+    ];
+    expect(messages, [
+      'Mises à jour',
+      'Vérifier les mises à jour',
+      'Vérification en cours',
+      'Ouvrir la version',
+      'Aucune mise à jour disponible',
+      'Aucune version publiée',
+      'Erreur réseau',
+      'Nouvelle version disponible (2.1.0)',
+    ]);
+    for (final message in messages) {
+      expect(message.contains('!'), isFalse, reason: message);
+      expect(message.contains('—'), isFalse, reason: message);
+      expect(message.contains('–'), isFalse, reason: message);
+    }
+  });
 }

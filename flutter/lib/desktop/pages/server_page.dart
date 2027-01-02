@@ -527,7 +527,7 @@ class _CmHeaderState extends State<_CmHeader>
                 if (client.portForward.isNotEmpty)
                   FittedBox(
                     child: Text(
-                      "Port Forward: ${client.portForward}",
+                      "${translate("Port forward")}: ${client.portForward}",
                       style: TextStyle(
                           color: colors.headerForeground, fontSize: 12),
                     ),
@@ -638,7 +638,8 @@ class _PrivilegeBoardState extends State<_PrivilegeBoard> {
       {required bool canModify}) {
     final colors = ServerPageColors(Theme.of(context));
     return Tooltip(
-      message: "$tooltipText: ${enabled ? "ON" : "OFF"}",
+      message:
+          "$tooltipText: ${enabled ? translate("On") : translate("Off")}",
       waitDuration: Duration.zero,
       child: Container(
         decoration: BoxDecoration(
@@ -984,7 +985,7 @@ class _CmControlPanel extends StatelessWidget {
                       onTapDown: (details) => chooseVideoInput(context, details),
                       icon: Icon(Icons.videocam_rounded,
                           color: colors.acceptForeground, size: 14),
-                      text: 'Video Input',
+                      text: 'Video input',
                       tooltip: 'Choisir ma caméra locale',
                       textColor: colors.acceptForeground),
                 ),
@@ -1135,7 +1136,7 @@ class _CmControlPanel extends StatelessWidget {
                       color: colors.acceptForeground,
                       size: 14,
                     ),
-                    text: "Audio input",
+                    text: "Audio Input",
                     textColor: colors.acceptForeground),
               ),
               Expanded(
