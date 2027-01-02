@@ -19,6 +19,7 @@
 // requirement as an in-page hint instead of disabling the Edit button.
 
 import 'package:flutter/material.dart';
+import 'package:flutter_hbb/desktop/komi_about_palette.dart';
 
 import '../../common.dart';
 import '../../common/widgets/keyboard_shortcuts/page_body.dart';
@@ -69,18 +70,18 @@ class _PhysicalKeyboardHintBanner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = theme.colorScheme.primary.withOpacity(0.08);
+    final palette = KomiAboutPalette.of(theme.brightness);
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: color,
-        borderRadius: BorderRadius.circular(8),
+        color: palette.accent.withOpacity(0.12),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: palette.cardBorder),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(Icons.info_outline,
-              size: 18, color: theme.colorScheme.primary),
+          Icon(Icons.info_outline, size: 18, color: palette.accent),
           const SizedBox(width: 8),
           Expanded(
             child: Text(

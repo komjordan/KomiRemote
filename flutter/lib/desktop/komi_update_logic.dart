@@ -23,7 +23,10 @@ class KomiUpdateInfo {
   const KomiUpdateInfo(this.version, this.build, this.url, this.notes);
 }
 
-/// Product label shown as "KomiRemote v2.0" from [kKomiCurrentVersion].
+/// Visible product name. The technical application name stays `KomiRemote`.
+const String kKomiDisplayName = 'Komi Remote';
+
+/// Product label shown as "Komi Remote 2.0" from [kKomiCurrentVersion].
 String komiProductVersionLabel([String version = kKomiCurrentVersion]) {
   final parts = version.split('.');
   if (parts.length >= 2 &&
@@ -245,4 +248,72 @@ bool komiUpdateCheckDue(int? lastCheckMs, int nowMs) {
   if (lastCheckMs == null || lastCheckMs <= 0) return true;
   if (lastCheckMs > nowMs) return true;
   return nowMs - lastCheckMs >= kKomiUpdateCheckInterval.inMilliseconds;
+}
+
+enum KomiManualUpdateKind {
+  upToDate,
+  noPublishedRelease,
+  networkError,
+  available,
+}
+
+class KomiManualUpdateResult {
+  final KomiManualUpdateKind kind;
+  final KomiUpdateInfo? info;
+
+  const KomiManualUpdateResult(this.kind, [this.info]);
+}
+
+const String kKomiUpdateSectionTitle = 'Mises à jour';
+const String kKomiUpdateCheckLabel = 'Vérifier les mises à jour';
+const String kKomiUpdateCheckingMessage = 'Vérification en cours';
+const String kKomiUpdateOpenLabel = 'Ouvrir la version';
+
+/// French copy for the About page. The rest of that page is French as well.
+String komiManualUpdateMessage(KomiManualUpdateKind kind, {String version = ''}) {
+  switch (kind) {
+    case KomiManualUpdateKind.upToDate:
+      return 'Aucune mise à jour disponible';
+    case KomiManualUpdateKind.noPublishedRelease:
+      return 'Aucune version publiée';
+    case KomiManualUpdateKind.networkError:
+      return 'Erreur réseau';
+    case KomiManualUpdateKind.available:
+      final shown = version.trim();
+      if (shown.isEmpty) return 'Nouvelle version disponible';
+      return 'Nouvelle version disponible ($shown)';
+  }
+}
+
+/// Classifies a real GitHub `/releases/latest` response. A body that does not
+/// yield an allow-listed URL is a failure, not an update to open.
+KomiManualUpdateResult komiClassifyManualUpdate({
+  int? statusCode,
+  String? body,
+  bool transportError = false,
+  String platform = 'linux',
+  String arch = 'x64',
+  String currentVersion = kKomiCurrentVersion,
+}) {
+  if (transportError || statusCode == null) {
+    return const KomiManualUpdateResult(KomiManualUpdateKind.networkError);
+  }
+  if (statusCode == 404) {
+    return const KomiManualUpdateResult(KomiManualUpdateKind.noPublishedRelease);
+  }
+  if (statusCode != 200 || body == null || body.isEmpty) {
+    return const KomiManualUpdateResult(KomiManualUpdateKind.networkError);
+  }
+  final info = komiParseGithubRelease(body, platform: platform, arch: arch);
+  if (info == null || !komiIsAllowedUpdateUri(info.url)) {
+    return const KomiManualUpdateResult(KomiManualUpdateKind.networkError);
+  }
+  final cmp = komiCompareVersions(info.version, 0, currentVersion, 0);
+  if (cmp == null) {
+    return const KomiManualUpdateResult(KomiManualUpdateKind.networkError);
+  }
+  if (cmp > 0) {
+    return KomiManualUpdateResult(KomiManualUpdateKind.available, info);
+  }
+  return const KomiManualUpdateResult(KomiManualUpdateKind.upToDate);
 }

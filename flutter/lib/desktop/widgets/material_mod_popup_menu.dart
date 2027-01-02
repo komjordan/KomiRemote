@@ -2,10 +2,13 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_hbb/common.dart';
+import 'package:flutter_hbb/common/komi_menu_highlight.dart';
 import 'package:flutter_hbb/desktop/widgets/menu_button.dart';
 
 // Examples can assume:
@@ -323,8 +326,29 @@ class PopupMenuItem<T> extends PopupMenuEntry<T> {
 /// [PopupMenuItem]. The first, `T`, must match the type argument of that widget
 /// class, and is the type of values returned from this menu.
 class PopupMenuItemState<T, W extends PopupMenuItem<T>> extends State<W> {
+  final MaterialStatesController _states = MaterialStatesController();
+
   @protected
   FocusNode? get focusNode => null;
+
+  @override
+  void initState() {
+    super.initState();
+    _states.addListener(_onMenuStates);
+  }
+
+  void _onMenuStates() {
+    if (mounted) setState(() {});
+  }
+
+  @override
+  void dispose() {
+    _states.removeListener(_onMenuStates);
+    final MaterialStatesController states = _states;
+    super.dispose();
+    // Le bouton enfant retire son écouteur pendant le démontage, après dispose.
+    scheduleMicrotask(states.dispose);
+  }
 
   /// The menu item contents.
   ///
@@ -353,31 +377,79 @@ class PopupMenuItemState<T, W extends PopupMenuItem<T>> extends State<W> {
   Widget build(BuildContext context) {
     final ThemeData theme = Theme.of(context);
     final PopupMenuThemeData popupMenuTheme = PopupMenuTheme.of(context);
+    final KomiMenuHighlight colors = KomiMenuHighlight.of(context);
+    final bool selected =
+        widget.enabled && KomiPopupSelection.isSelected(context);
+    final bool hot = _states.value.contains(MaterialState.hovered) ||
+        _states.value.contains(MaterialState.focused) ||
+        _states.value.contains(MaterialState.pressed);
     TextStyle style = widget.textStyle ??
         popupMenuTheme.textStyle ??
         theme.textTheme.titleMedium!;
 
-    if (!widget.enabled) style = style.copyWith(color: theme.disabledColor);
+    final Color foreground;
+    if (!widget.enabled) {
+      foreground = theme.disabledColor;
+    } else if (selected || hot) {
+      foreground = colors.onSelected;
+    } else {
+      foreground = theme.textTheme.titleLarge?.color ??
+          style.color ??
+          theme.colorScheme.onSurface;
+    }
+    style = style.copyWith(color: foreground);
 
-    Widget item = AnimatedDefaultTextStyle(
-      style: style,
-      duration: kThemeChangeDuration,
-      child: Container(
-        alignment: AlignmentDirectional.centerStart,
-        constraints: BoxConstraints(minHeight: widget.height),
-        padding: widget.padding ??
-            const EdgeInsets.symmetric(horizontal: _kMenuHorizontalPadding),
-        child: buildChild(),
+    bool rowHot(Set<MaterialState> states) =>
+        states.contains(MaterialState.hovered) ||
+        states.contains(MaterialState.focused) ||
+        states.contains(MaterialState.pressed);
+    bool pointerHot(Set<MaterialState> states) =>
+        states.contains(MaterialState.hovered) ||
+        states.contains(MaterialState.pressed);
+
+    Widget item = IconTheme.merge(
+      data: IconThemeData(
+        color: foreground,
+        opacity: widget.enabled
+            ? null
+            : (theme.brightness == Brightness.dark ? 0.5 : 0.38),
+      ),
+      child: AnimatedDefaultTextStyle(
+        style: style,
+        duration: kThemeChangeDuration,
+        child: Container(
+          alignment: AlignmentDirectional.centerStart,
+          constraints: BoxConstraints(minHeight: widget.height),
+          padding: widget.padding ??
+              const EdgeInsets.symmetric(horizontal: _kMenuHorizontalPadding),
+          child: buildChild(),
+        ),
       ),
     );
 
-    if (!widget.enabled) {
-      final bool isDark = theme.brightness == Brightness.dark;
-      item = IconTheme.merge(
-        data: IconThemeData(opacity: isDark ? 0.5 : 0.38),
-        child: item,
-      );
-    }
+    final bool strongRow = widget.enabled && (selected || hot);
+    item = Theme(
+      data: strongRow
+          ? theme.copyWith(
+              radioTheme: theme.radioTheme.copyWith(
+                fillColor:
+                    const MaterialStatePropertyAll(KomiMenuHighlight.onGreen),
+              ),
+              checkboxTheme: theme.checkboxTheme.copyWith(
+                fillColor:
+                    const MaterialStatePropertyAll(KomiMenuHighlight.onGreen),
+                checkColor:
+                    const MaterialStatePropertyAll(KomiMenuHighlight.green),
+              ),
+              switchTheme: theme.switchTheme.copyWith(
+                thumbColor: const MaterialStatePropertyAll(Colors.white),
+                trackColor:
+                    const MaterialStatePropertyAll(KomiMenuHighlight.onGreen),
+              ),
+            )
+          : theme,
+      child: item,
+    );
 
     return MergeSemantics(
       child: Semantics(
@@ -392,20 +464,22 @@ class PopupMenuItemState<T, W extends PopupMenuItem<T>> extends State<W> {
         // ),
         child: TextButton(
           focusNode: focusNode,
+          statesController: _states,
           onPressed: widget.enabled ? handleTap : null,
           style: ButtonStyle(
             shape: const MaterialStatePropertyAll(RoundedRectangleBorder()),
+            foregroundColor: MaterialStatePropertyAll(foreground),
+            iconColor: MaterialStatePropertyAll(foreground),
+            backgroundColor: MaterialStateProperty.resolveWith((states) {
+              if (!widget.enabled) return Colors.transparent;
+              if (selected && pointerHot(states)) return colors.selectedHover;
+              if (selected) return colors.selected;
+              return Colors.transparent;
+            }),
+            // Le survol non sélectionné est le même vert #4FBB85, en encre pleine.
             overlayColor: MaterialStateProperty.resolveWith((states) {
-              final color = theme.colorScheme.onSurface;
-              if (states.contains(MaterialState.pressed)) {
-                return color.withOpacity(0.1);
-              }
-              if (states.contains(MaterialState.hovered)) {
-                return color.withOpacity(0.08);
-              }
-              if (states.contains(MaterialState.focused)) {
-                return color.withOpacity(0.1);
-              }
+              if (!widget.enabled || selected) return Colors.transparent;
+              if (rowHot(states)) return colors.selected;
               return Colors.transparent;
             }),
           ),
@@ -416,6 +490,8 @@ class PopupMenuItemState<T, W extends PopupMenuItem<T>> extends State<W> {
                   .copyWith(
                 overlayColor: const MaterialStatePropertyAll(Colors.transparent),
                 splashFactory: NoSplash.splashFactory,
+                foregroundColor: MaterialStatePropertyAll(foreground),
+                iconColor: MaterialStatePropertyAll(foreground),
               ),
             ),
             child: item,
@@ -606,10 +682,7 @@ class _PopupMenu<T> extends StatelessWidget {
       Widget item = route.items[i];
       if (route.initialValue != null &&
           route.items[i].represents(route.initialValue)) {
-        item = Container(
-          color: Theme.of(context).highlightColor,
-          child: item,
-        );
+        item = KomiPopupSelection(selected: true, child: item);
       }
       children.add(
         _MenuItem(
@@ -1008,10 +1081,7 @@ class PopupMenu<T> extends StatelessWidget {
     for (int i = 0; i < items.length; i += 1) {
       Widget item = items[i];
       if (initialValue != null && items[i].represents(initialValue)) {
-        item = Container(
-          color: Theme.of(context).highlightColor,
-          child: item,
-        );
+        item = KomiPopupSelection(selected: true, child: item);
       }
       children.add(
         _MenuItem(

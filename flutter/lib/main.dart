@@ -31,7 +31,9 @@ import 'mobile/pages/server_page.dart';
 import 'mobile/widgets/deploy_dialog.dart';
 import 'models/platform_model.dart';
 import 'desktop/komi_branding.dart';
+import 'desktop/komi_connection_log.dart';
 import 'desktop/widgets/komi_video_call_window.dart';
+import 'desktop/widgets/windows_cm_window_position.dart';
 
 /// Basic window and launch properties.
 int? kWindowId;
@@ -50,6 +52,9 @@ Future<void> main(List<String> args) async {
     runMobileApp();
     return;
   }
+  // A normal stop (window manager, SIGTERM) must close this process's
+  // sessions. Another window keeps its own owner lock.
+  installKomiConnectionLogShutdown();
   // main window
   if (args.isNotEmpty && args.first == 'multi_window') {
     kWindowId = int.parse(args[1]);
@@ -328,16 +333,24 @@ showCmWindow({bool isStartup = false}) async {
       windowManager.setOpacity(1)
     ]);
     // ensure initial window size to be changed
-    await windowManager.setSizeAlignment(
-        kConnectionManagerWindowSizeClosedChat, Alignment.topRight);
+    if (isWindows) {
+      await setWindowsCmWindowBounds(kConnectionManagerWindowSizeClosedChat);
+    } else {
+      await windowManager.setSizeAlignment(
+          kConnectionManagerWindowSizeClosedChat, Alignment.topRight);
+    }
     _isCmReadyToShow = true;
   } else if (_isCmReadyToShow) {
     if (await windowManager.getOpacity() != 1) {
       await windowManager.setOpacity(1);
       await windowManager.focus();
       await windowManager.minimize(); //needed
-      await windowManager.setSizeAlignment(
-          kConnectionManagerWindowSizeClosedChat, Alignment.topRight);
+      if (isWindows) {
+        await setWindowsCmWindowBounds(kConnectionManagerWindowSizeClosedChat);
+      } else {
+        await windowManager.setSizeAlignment(
+            kConnectionManagerWindowSizeClosedChat, Alignment.topRight);
+      }
       windowOnTop(null);
     }
   }
@@ -578,7 +591,8 @@ _registerEventHandler() {
       reloadAllWindows();
     });
   }
-  if (isAndroid) {
+  // KomiRemote does not show the Pro deployment prompt.
+  if (isAndroid && !isKomiRemote) {
     platformFFI.registerEventHandler(
         'android_needs_deploy', 'android_needs_deploy', (_) async {
       WidgetsBinding.instance.addPostFrameCallback((_) {

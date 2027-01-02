@@ -73,6 +73,9 @@ class PlatformFFI {
   static get localeName => window.navigator.language;
   RustdeskImpl get ffiBind => _ffiBind;
 
+  /// The web binding is constructed with the instance.
+  bool get isBindingReady => true;
+
   static Future<String> getVersion() async {
     throw UnimplementedError();
   }

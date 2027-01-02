@@ -10,7 +10,7 @@ Aucun push, release ou dispatch ; aucun serveur de production ou service persist
 - Ressources originales du pack KomiRemote : huit ressources partagées `res/`,
   ICO du runner Windows, icône PNG/ICO/SVG Flutter et trois logos PNG.
   Correspondance exacte et SHA-256 : [assets-manifest.json](assets-manifest.json).
-  Les copies sont binaires identiques aux originaux, sans recoloration ni étirement.
+  Les icônes restent celles du pack. Les trois logos horizontaux affichent « Komi Remote ».
   Le PNG runtime tray/Flutter de 32 px et le SVG utilisent la variante small.
   Les ICO contiennent 16/24/32/48/64/128/256 px.
 - Métadonnées visibles Windows : **Komi Remote** ; description explicite de fork.
@@ -28,7 +28,7 @@ Aucun push, release ou dispatch ; aucun serveur de production ou service persist
   upstream. `usbmmidd_v2`, `WindowInjection.dll` et le pilote d'imprimante ne
   sont pas embarqués.
   Aucun renommage global : nom runtime et nom de fichier ne sont pas la même notion.
-  Titres/menus utilisant l'identité technique affichent encore `KomiRemote`.
+  Les titres de fenêtre affichent « Komi Remote ». L'identité technique reste `KomiRemote`.
 - Défauts publics Windows, modifiables dans les paramètres existants :
 
   | Option | Défaut |

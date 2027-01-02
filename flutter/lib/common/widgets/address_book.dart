@@ -20,6 +20,8 @@ import 'package:get/get.dart';
 import 'package:flex_color_picker/flex_color_picker.dart';
 
 import '../../common.dart';
+import '../komi_menu_highlight.dart';
+import '../../desktop/komi_tool_icon.dart';
 import 'dialog.dart';
 import 'login.dart';
 
@@ -146,7 +148,12 @@ class _AddressBookState extends State<AddressBook> {
       return Tooltip(
           message: translate(tooltip),
           waitDuration: Duration.zero,
-          child: Icon(data, size: 12.0).marginSymmetric(horizontal: 2.0));
+          child: KomiToolIcon(
+            icon: data,
+            size: 12.0,
+            applyTheme: !isMobile,
+            strong: true,
+          ).marginSymmetric(horizontal: 2.0));
     }
 
     return Obx(() {
@@ -220,14 +227,37 @@ class _AddressBookState extends State<AddressBook> {
     }
 
     final items = names
-        .map((e) => DropdownMenuItem(value: e, child: buildItem(e)))
+        .map((e) => DropdownMenuItem(
+              value: e,
+              child: KomiMenuRow(
+                selected: e == gFFI.abModel.currentName.value,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  child: buildItem(e),
+                ),
+              ),
+            ))
         .toList();
-    var menuItemStyleData = MenuItemStyleData(height: 36);
+    const MaterialStateProperty<Color?> overlay =
+        MaterialStatePropertyAll(Colors.transparent);
+    Widget selectedBuilder(BuildContext context, Widget child) =>
+        KomiMenuRow(selected: true, child: child);
+    var menuItemStyleData = MenuItemStyleData(
+      height: 36,
+      padding: EdgeInsets.zero,
+      overlayColor: overlay,
+      selectedMenuItemBuilder: selectedBuilder,
+    );
     if (contains && items.length > 1) {
       items.insert(1, DropdownMenuItem(enabled: false, child: Divider()));
       List<double> customHeights = List.filled(items.length, 36);
       customHeights[1] = 4;
-      menuItemStyleData = MenuItemStyleData(customHeights: customHeights);
+      menuItemStyleData = MenuItemStyleData(
+        customHeights: customHeights,
+        padding: EdgeInsets.zero,
+        overlayColor: overlay,
+        selectedMenuItemBuilder: selectedBuilder,
+      );
     }
     final TextEditingController textEditingController = TextEditingController();
 
@@ -591,11 +621,15 @@ class _AddressBookState extends State<AddressBook> {
                                 ? null
                                 : translate('Password'),
                             suffixIcon: IconButton(
-                              icon: Icon(
-                                  passwordVisible
-                                      ? Icons.visibility
-                                      : Icons.visibility_off,
-                                  color: MyTheme.lightTheme.primaryColor),
+                              icon: KomiToolIcon(
+                                icon: passwordVisible
+                                    ? Icons.visibility
+                                    : Icons.visibility_off,
+                                applyTheme: !isMobile,
+                                active: passwordVisible,
+                                hoverable: true,
+                                fallback: MyTheme.lightTheme.primaryColor,
+                              ),
                               onPressed: () {
                                 setState(() {
                                   passwordVisible = !passwordVisible;

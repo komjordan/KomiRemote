@@ -4,12 +4,14 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_hbb/common/widgets/setting_widgets.dart';
-import 'package:flutter_hbb/desktop/pages/desktop_setting_page.dart';
+import 'package:flutter_hbb/desktop/komi_about_logic.dart';
+import 'package:flutter_hbb/desktop/komi_branding.dart' show isKomiRemote;
+import 'package:flutter_hbb/desktop/pages/desktop_setting_page.dart'
+    show changeSocks5Proxy;
+import 'package:flutter_hbb/mobile/komi_mobile_chrome.dart';
 import 'package:get/get.dart';
 import 'package:provider/provider.dart';
 import 'package:settings_ui/settings_ui.dart';
-import 'package:url_launcher/url_launcher.dart';
-import 'package:url_launcher/url_launcher_string.dart';
 
 import '../../common.dart';
 import '../../common/widgets/dialog.dart';
@@ -21,6 +23,7 @@ import '../widgets/deploy_dialog.dart';
 import '../../models/shortcut_model.dart';
 import '../widgets/dialog.dart';
 import 'home_page.dart';
+import 'komi_mobile_about_page.dart';
 import 'mobile_keyboard_shortcuts_page.dart';
 import 'scan_page.dart';
 
@@ -88,9 +91,6 @@ class _SettingsState extends State<SettingsPage> with WidgetsBindingObserver {
   var _allowAutoDisconnect = false;
   var _localIP = "";
   var _directAccessPort = "";
-  var _fingerprint = "";
-  var _buildDate = "";
-  var _myId = "";
   var _autoDisconnectTimeout = "";
   var _hideServer = false;
   var _hideProxy = false;
@@ -212,24 +212,6 @@ class _SettingsState extends State<SettingsPage> with WidgetsBindingObserver {
         _keepScreenOn = keepScreenOn;
       }
 
-      final fingerprint = await bind.mainGetFingerprint();
-      if (_fingerprint != fingerprint) {
-        update = true;
-        _fingerprint = fingerprint;
-      }
-
-      final buildDate = await bind.mainGetBuildDate();
-      if (_buildDate != buildDate) {
-        update = true;
-        _buildDate = buildDate;
-      }
-
-      final myId = await bind.mainGetMyId();
-      if (_myId != myId) {
-        update = true;
-        _myId = myId;
-      }
-
       final isUsingPublicServer = await bind.mainIsUsingPublicServer();
       if (_isUsingPublicServer != isUsingPublicServer) {
         update = true;
@@ -292,7 +274,8 @@ class _SettingsState extends State<SettingsPage> with WidgetsBindingObserver {
     final customClientSection = CustomSettingsSection(
         child: Column(
       children: [
-        if (bind.isCustomClient())
+        // KomiRemote: no powered by line. Legal notices stay in About.
+        if (bind.isCustomClient() && !isKomiRemote)
           Align(
             alignment: Alignment.center,
             child: loadPowered(context),
@@ -731,10 +714,11 @@ class _SettingsState extends State<SettingsPage> with WidgetsBindingObserver {
     final disabledSettings = bind.isDisableSettings();
     final hideSecuritySettings =
         bind.mainGetBuildinOption(key: kOptionHideSecuritySetting) == 'Y';
-    final settings = SettingsList(
+    final settings = KomiMobileSettingsList(
       sections: [
         customClientSection,
-        if (!bind.isDisableAccount())
+        // Same condition as the desktop Account tab.
+        if (!bind.isDisableAccount() && !isKomiRemote)
           SettingsSection(
             title: Text(translate('Account')),
             tiles: [
@@ -781,7 +765,8 @@ class _SettingsState extends State<SettingsPage> with WidgetsBindingObserver {
                 onPressed: (context) {
                   changeSocks5Proxy();
                 }),
-          if (isAndroid && !bind.isOutgoingOnly())
+          // Desktop Komi has no Deploy entry. The dialog asks for a Pro API token.
+          if (isAndroid && !bind.isOutgoingOnly() && !isKomiRemote)
             SettingsTile(
                 title: Text(translate('Deploy')),
                 leading: Icon(Icons.cloud_upload),
@@ -1058,51 +1043,18 @@ class _SettingsState extends State<SettingsPage> with WidgetsBindingObserver {
           title: Text(translate("About")),
           tiles: [
             SettingsTile(
-                onPressed: (context) async {
-                  await launchUrl(Uri.parse(kKomiSourceUrl));
-                },
-                title: Text('Komi Remote 2.0'),
-                value: Padding(
-                  padding: EdgeInsets.symmetric(vertical: 8),
-                  child: Text('https://github.com/komjordan/KomiRemote',
-                      style: TextStyle(
-                        decoration: TextDecoration.underline,
-                      )),
-                ),
-                leading: Icon(Icons.info)),
-            SettingsTile(
-                title: Text('basé sur RustDesk 1.5.5 (AGPL-3.0)'),
-                leading: Icon(Icons.info_outline)),
-            SettingsTile(
-                title: Text(translate("Build Date")),
-                value: Padding(
-                  padding: EdgeInsets.symmetric(vertical: 8),
-                  child: Text(_buildDate),
-                ),
-                leading: Icon(Icons.query_builder)),
-            if (isAndroid)
-              SettingsTile(
-                  onPressed: (context) => onCopyFingerprint(_fingerprint),
-                  title: Text(translate("Fingerprint")),
-                  value: Padding(
-                    padding: EdgeInsets.symmetric(vertical: 8),
-                    child: Text(_fingerprint),
-                  ),
-                  leading: Icon(Icons.fingerprint)),
-            SettingsTile(
-                onPressed: (context) => onCopyId(_myId),
-                title: Text(translate("ID")),
-                value: Padding(
-                  padding: EdgeInsets.symmetric(vertical: 8),
-                  child: Text(_myId),
-                ),
-                leading: Icon(Icons.perm_identity)),
-            SettingsTile(
-              title: Text(translate("Privacy Statement")),
-              onPressed: (context) =>
-                  launchUrlString('https://komjordan.fr/privacy.html'),
-              leading: Icon(Icons.privacy_tip),
-            )
+              title: const KomiBrandTitle(fontSize: 16),
+              description: const Text(kKomiAboutTagline),
+              leading: komiMobileBrandLogo(size: 28),
+              trailing: const Icon(Icons.arrow_forward_ios),
+              onPressed: (context) {
+                Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (context) => const KomiMobileAboutPage(),
+                    ));
+              },
+            ),
           ],
         ),
       ],
@@ -1205,30 +1157,6 @@ void showThemeSettings(OverlayDialogManager dialogManager) async {
   }, backDismiss: true, clickMaskDismiss: true);
 }
 
-void showAbout(OverlayDialogManager dialogManager) {
-  dialogManager.show((setState, close, context) {
-    return CustomAlertDialog(
-      title: Text('Komi Remote 2.0'),
-      content: Wrap(direction: Axis.vertical, spacing: 12, children: [
-        Text('Komi Remote 2.0'),
-        Text('basé sur RustDesk 1.5.5 (AGPL-3.0)'),
-        InkWell(
-            onTap: () async {
-              await launchUrl(Uri.parse(kKomiSourceUrl));
-            },
-            child: Padding(
-              padding: EdgeInsets.symmetric(vertical: 8),
-              child: Text('https://github.com/komjordan/KomiRemote',
-                  style: TextStyle(
-                    decoration: TextDecoration.underline,
-                  )),
-            )),
-      ]),
-      actions: [],
-    );
-  }, clickMaskDismiss: true, backDismiss: true);
-}
-
 class ScanButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
@@ -1276,7 +1204,7 @@ class __DisplayPageState extends State<_DisplayPage> {
         title: Text(translate('Display Settings')),
         centerTitle: true,
       ),
-      body: SettingsList(sections: [
+      body: KomiMobileSettingsList(sections: [
         SettingsSection(
           tiles: [
             _getPopupDialogRadioEntry(
@@ -1381,7 +1309,7 @@ class __ManageTrustedDevicesState extends State<_ManageTrustedDevices> {
         centerTitle: true,
         actions: [
           Obx(() => IconButton(
-              icon: Icon(Icons.delete, color: Colors.white),
+              icon: const Icon(Icons.delete),
               onPressed: selectedDevices.isEmpty
                   ? null
                   : () {
@@ -1401,7 +1329,12 @@ class __ManageTrustedDevicesState extends State<_ManageTrustedDevices> {
             }
             final devices = snapshot.data as List<TrustedDevice>;
             trustedDevices = devices.obs;
-            return trustedDevicesTable(trustedDevices, selectedDevices);
+            return Padding(
+              padding: const EdgeInsets.fromLTRB(12, 12, 12, 24),
+              child: KomiMobileSurfaceCard(
+                child: trustedDevicesTable(trustedDevices, selectedDevices),
+              ),
+            );
           }),
     );
   }

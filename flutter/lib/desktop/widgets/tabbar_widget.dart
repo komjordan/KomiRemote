@@ -7,7 +7,9 @@ import 'package:desktop_multi_window/desktop_multi_window.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart' hide TabBarTheme;
 import 'package:flutter_hbb/common.dart';
+import 'package:flutter_hbb/common/komi_menu_highlight.dart';
 import 'package:flutter_hbb/consts.dart';
+import 'package:flutter_hbb/desktop/komi_tool_icon.dart';
 import 'package:flutter_hbb/desktop/pages/remote_page.dart';
 import 'package:flutter_hbb/desktop/pages/view_camera_page.dart';
 import 'package:flutter_hbb/main.dart';
@@ -20,6 +22,7 @@ import 'package:window_manager/window_manager.dart';
 import 'package:visibility_detector/visibility_detector.dart';
 
 import '../../utils/multi_window_manager.dart';
+import 'komi_top_bar.dart';
 
 const double _kTabBarHeight = kDesktopRemoteTabBarHeight;
 const double _kIconSize = 18;
@@ -106,7 +109,7 @@ class DesktopTabController {
 
   int get length => state.value.tabs.length;
 
-  void add(TabInfo tab) {
+  void add(TabInfo tab, {bool select = true}) {
     if (!isDesktop) return;
     final index = state.value.tabs.indexWhere((e) => e.key == tab.key);
     int toIndex;
@@ -119,6 +122,9 @@ class DesktopTabController {
       state.value.scrollController.itemCount = state.value.tabs.length;
       toIndex = state.value.tabs.length - 1;
       assert(toIndex >= 0);
+    }
+    if (!select) {
+      return;
     }
     try {
       // tabPage has not been initialized, call `onSelected` at the end of initState
@@ -252,6 +258,8 @@ class DesktopTab extends StatefulWidget {
   final Color? selectedTabBackgroundColor;
   final Color? unSelectedTabBackgroundColor;
   final Color? selectedBorderColor;
+  final List<KomiMainMenuAction> komiMenuActions;
+  final ValueChanged<String>? onKomiMenuAction;
 
   final DesktopTabController controller;
 
@@ -277,6 +285,8 @@ class DesktopTab extends StatefulWidget {
     this.selectedTabBackgroundColor,
     this.unSelectedTabBackgroundColor,
     this.selectedBorderColor,
+    this.komiMenuActions = const [],
+    this.onKomiMenuAction,
   }) : super(key: key);
 
   static RxString tablabelGetter(String peerId) {
@@ -314,6 +324,8 @@ class _DesktopTabState extends State<DesktopTab>
   Color? get unSelectedTabBackgroundColor =>
       widget.unSelectedTabBackgroundColor;
   Color? get selectedBorderColor => widget.selectedBorderColor;
+  List<KomiMainMenuAction> get komiMenuActions => widget.komiMenuActions;
+  ValueChanged<String>? get onKomiMenuAction => widget.onKomiMenuAction;
   DesktopTabController get controller => widget.controller;
   RxList<String> get invisibleTabKeys => widget.invisibleTabKeys;
   Debouncer get _scrollDebounce => widget._scrollDebounce;
@@ -527,14 +539,18 @@ class _DesktopTabState extends State<DesktopTab>
       Obx(() {
         if (stateGlobal.showTabBar.isTrue &&
             !(kUseCompatibleUiMode && isHideSingleItem())) {
-          final showBottomDivider = _showTabBarBottomDivider(tabType);
+          final komiMainBar =
+              appName == 'KomiRemote' && tabType == DesktopTabType.main;
+          final showBottomDivider =
+              !komiMainBar && _showTabBarBottomDivider(tabType);
+          final barHeight =
+              komiMainBar ? kKomiTitleBarHeight : _kTabBarHeight;
           return SizedBox(
-            height: _kTabBarHeight,
+            height: barHeight,
             child: Column(
               children: [
                 SizedBox(
-                  height:
-                      showBottomDivider ? _kTabBarHeight - 1 : _kTabBarHeight,
+                  height: showBottomDivider ? barHeight - 1 : barHeight,
                   child: _buildBar(),
                 ),
                 if (showBottomDivider)
@@ -609,6 +625,9 @@ class _DesktopTabState extends State<DesktopTab>
   }
 
   Widget _buildBar() {
+    if (appName == 'KomiRemote' && tabType == DesktopTabType.main) {
+      return _buildKomiMainBar();
+    }
     final isIncomingHomePage = bind.isIncomingOnly() && isInHomePage();
     return Row(
       children: [
@@ -712,6 +731,75 @@ class _DesktopTabState extends State<DesktopTab>
         ).paddingOnly(left: 10)
       ],
     );
+  }
+
+  Widget _buildKomiMainBar() {
+    final palette = KomiPalette.of(context);
+    void onBarTap() {
+      final isIncomingHomePage = bind.isIncomingOnly() && isInHomePage();
+      if (!isIncomingHomePage && showMaximize) {
+        final current = DateTime.now().millisecondsSinceEpoch;
+        final elapsed = current - _lastClickTime;
+        _lastClickTime = current;
+        if (elapsed < bind.getDoubleClickTime()) {
+          toggleMaximize(isMainWindow)
+              .then((value) => stateGlobal.setMaximized(value));
+        }
+      }
+    }
+
+    return Obx(() {
+      final tabs = state.value.tabs;
+      final selected = state.value.selected;
+      return KomiTopBar(
+        panel: palette.panel,
+        background: palette.bg,
+        border: palette.border,
+        text: palette.text,
+        muted: palette.muted,
+        accent: palette.accent,
+        accentSoft: palette.accentSoft,
+        logo: (kUseCompatibleUiMode || isMacOS) ? null : loadIcon(23),
+        reserveTrafficLights: isMacOS,
+        tabs: [
+          for (final tab in tabs)
+            KomiMainTabSpec(
+              key: tab.key,
+              label: translate(tab.label),
+              icon: komiMainTabIcon(tab.key, fallback: tab.unselectedIcon),
+              outlinedWhenIdle: komiMainTabOutlinedWhenIdle(tab.key),
+            ),
+        ],
+        selectedIndex: selected < 0 || selected >= tabs.length ? 0 : selected,
+        onSelectTab: (index) {
+          if (index < 0 || index >= state.value.tabs.length) return;
+          final tab = state.value.tabs[index];
+          controller.jumpTo(index);
+          tab.onTap?.call();
+        },
+        menuActions: komiMenuActions,
+        onMenuAction: onKomiMenuAction,
+        onDragStart: (_) => startDragging(isMainWindow),
+        onDragCancel: () {
+          if (isMacOS) setMovable(isMainWindow, false);
+        },
+        onDragEnd: (_) {
+          if (isMacOS) setMovable(isMainWindow, false);
+        },
+        onBarTap: onBarTap,
+        windowButtons: WindowActionPanel(
+          isMainWindow: isMainWindow,
+          state: state,
+          tabController: controller,
+          invisibleTabKeys: invisibleTabKeys,
+          showMinimize: showMinimize,
+          showMaximize: showMaximize,
+          showClose: showClose,
+          onClose: onWindowCloseButton,
+          labelGetter: labelGetter,
+        ),
+      );
+    });
   }
 }
 
@@ -1086,19 +1174,31 @@ class _Tab extends StatefulWidget {
 class _TabState extends State<_Tab> with RestorationMixin {
   final RestorableBool restoreHover = RestorableBool(false);
 
+  Color? _tabRowColor(bool isSelected) {
+    final bool hot = isDesktop && restoreHover.value;
+    final KomiMenuHighlight colors = KomiMenuHighlight.of(context);
+    if (isSelected && hot) return colors.selectedHover;
+    if (isSelected) return widget.selectedTabBackgroundColor;
+    if (hot && isDesktop) return colors.hover;
+    return widget.unSelectedTabBackgroundColor;
+  }
+
   Widget _buildTabContent() {
     bool showIcon =
         widget.selectedIcon != null && widget.unselectedIcon != null;
     bool isSelected = widget.index == widget.selected;
 
+    final bool hot = isDesktop && restoreHover.value;
+    final KomiMenuHighlight colors = KomiMenuHighlight.of(context);
+    final Color? idleIcon = isSelected
+        ? MyTheme.tabbar(context).selectedTabIconColor
+        : MyTheme.tabbar(context).unSelectedTabIconColor;
     final icon = Offstage(
         offstage: !showIcon,
         child: Icon(
           isSelected ? widget.selectedIcon : widget.unselectedIcon,
           size: _kIconSize,
-          color: isSelected
-              ? MyTheme.tabbar(context).selectedTabIconColor
-              : MyTheme.tabbar(context).unSelectedTabIconColor,
+          color: !isSelected && hot ? colors.onHover : idleIcon,
         ).paddingOnly(right: 5));
     final labelWidget = Obx(() {
       return ConstrainedBox(
@@ -1114,7 +1214,9 @@ class _TabState extends State<_Tab> with RestorationMixin {
               style: TextStyle(
                   color: isSelected
                       ? MyTheme.tabbar(context).selectedTextColor
-                      : MyTheme.tabbar(context).unSelectedTextColor),
+                      : hot
+                          ? colors.onHover
+                          : MyTheme.tabbar(context).unSelectedTextColor),
               overflow: TextOverflow.ellipsis,
             ),
           ));
@@ -1170,6 +1272,7 @@ class _TabState extends State<_Tab> with RestorationMixin {
         onHover: (value) {
           hover.value = value;
           restoreHover.value = value;
+          if (mounted) setState(() {});
         },
         onTap: () => widget.onTap(),
         child: Container(
@@ -1184,9 +1287,7 @@ class _TabState extends State<_Tab> with RestorationMixin {
                   )
                 : null,
             child: Container(
-              color: isSelected
-                  ? widget.selectedTabBackgroundColor
-                  : widget.unSelectedTabBackgroundColor,
+              color: _tabRowColor(isSelected),
               child: Row(
                 children: [
                   SizedBox(
@@ -1251,12 +1352,15 @@ class _CloseButton extends StatelessWidget {
                   hoverColor: MyTheme.tabbar(context).closeHoverColor,
                   customBorder: const CircleBorder(),
                   onTap: () => onClose(),
-                  child: Icon(
-                    Icons.close,
+                  // L'onglet sélectionné est vert #4FBB85 : pas de vert d'accent.
+                  child: KomiToolIcon(
+                    icon: Icons.close,
                     size: _kIconSize,
                     color: tabSelected
                         ? MyTheme.tabbar(context).selectedIconColor
-                        : MyTheme.tabbar(context).unSelectedIconColor,
+                        : isDesktop
+                            ? KomiMenuHighlight.of(context).onHover
+                            : MyTheme.tabbar(context).unSelectedIconColor,
                   ),
                 );
               } else {
@@ -1318,8 +1422,11 @@ class _ActionIconState extends State<ActionIcon> {
               : Obx(
                   () => Icon(
                     widget.icon,
-                    color: hover.value && widget.isClose
-                        ? Colors.white
+                    color: hover.value
+                        ? (widget.isClose
+                            ? Colors.white
+                            : komiToolAccentColor(
+                                Theme.of(context).brightness))
                         : MyTheme.tabbar(context).unSelectedIconColor,
                     size: widget.iconSize,
                   ),
@@ -1367,7 +1474,8 @@ class _TabDropDownButtonState extends State<_TabDropDownButton> {
         .where((e) => widget.tabkeys.contains(e.key))
         .map((e) => e.key)
         .toList();
-    return ActionIcon(
+    return KomiMenuScope(
+      builder: (menuContext) => ActionIcon(
       onTapDown: (details) {
         final x = details.globalPosition.dx;
         final y = details.globalPosition.dy;
@@ -1376,7 +1484,7 @@ class _TabDropDownButtonState extends State<_TabDropDownButton> {
       icon: Icons.arrow_drop_down,
       onTap: () {
         showMenu(
-          context: context,
+          context: menuContext,
           position: position,
           items: sortedKeys.map((e) {
             var label = e;
@@ -1391,58 +1499,60 @@ class _TabDropDownButtonState extends State<_TabDropDownButton> {
             var index = widget.controller.state.value.tabs
                 .indexWhere((t) => t.key == e);
             label = '${index + 1}. $label';
-            final menuHover = false.obs;
             final btnHover = false.obs;
             return PopupMenuItem<String>(
               value: e,
               height: 32,
+              padding: EdgeInsets.zero,
               onTap: () {
                 widget.controller.jumpToByKey(e);
                 if (Navigator.of(context).canPop()) {
                   Navigator.of(context).pop();
                 }
               },
-              child: MouseRegion(
-                onHover: (event) => setState(() => menuHover.value = true),
-                onExit: (event) => setState(() => menuHover.value = false),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: InkWell(child: Text(label)),
-                    ),
-                    if (tabInfo?.onTabCloseButton != null)
-                      Obx(
-                        () {
-                          if (menuHover.value) {
-                            return InkWell(
-                                onTap: () {
-                                  tabInfo?.onTabCloseButton?.call();
-                                  if (Navigator.of(context).canPop()) {
-                                    Navigator.of(context).pop();
-                                  }
-                                },
-                                child: MouseRegion(
-                                    cursor: SystemMouseCursors.click,
-                                    onHover: (event) =>
-                                        setState(() => btnHover.value = true),
-                                    onExit: (event) =>
-                                        setState(() => btnHover.value = false),
-                                    child: Icon(Icons.close,
-                                        color: btnHover.value
-                                            ? Colors.red
-                                            : null)));
-                          } else {
-                            return Offstage();
-                          }
-                        },
+              child: KomiMenuLine(
+                minHeight: 32,
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+                builder: (lineContext, foreground) {
+                  final Color ink = foreground ??
+                      (Theme.of(lineContext).textTheme.titleLarge?.color ??
+                          Theme.of(lineContext).colorScheme.onSurface);
+                  return Row(
+                    children: [
+                      Expanded(
+                        child: Text(label, style: TextStyle(color: ink)),
                       ),
-                  ],
-                ),
+                      if (tabInfo?.onTabCloseButton != null &&
+                          foreground != null)
+                        Obx(
+                          () => InkWell(
+                            onTap: () {
+                              tabInfo?.onTabCloseButton?.call();
+                              if (Navigator.of(context).canPop()) {
+                                Navigator.of(context).pop();
+                              }
+                            },
+                            child: MouseRegion(
+                              cursor: SystemMouseCursors.click,
+                              onEnter: (_) => btnHover.value = true,
+                              onExit: (_) => btnHover.value = false,
+                              child: Icon(
+                                Icons.close,
+                                size: 16,
+                                color: btnHover.value ? Colors.red : ink,
+                              ),
+                            ),
+                          ),
+                        ),
+                    ],
+                  );
+                },
               ),
             );
           }).toList(),
         );
       },
+    ),
     );
   }
 }
@@ -1500,28 +1610,28 @@ class TabbarTheme extends ThemeExtension<TabbarTheme> {
       selectedTabBackgroundColor: Colors.black26);
 
   static const komiLight = TabbarTheme(
-      selectedTabIconColor: Color(0xFF4FBB85),
+      selectedTabIconColor: KomiMenuHighlight.onGreen,
       unSelectedTabIconColor: Color(0xFF5F6671),
-      selectedTextColor: Color(0xFF238454),
+      selectedTextColor: KomiMenuHighlight.onGreen,
       unSelectedTextColor: Color(0xFF5F6671),
-      selectedIconColor: Color(0xFF202329),
+      selectedIconColor: KomiMenuHighlight.onGreen,
       unSelectedIconColor: Color(0xFF5F6671),
       dividerColor: Color(0xFFCFD5DC),
-      hoverColor: Color(0xFFE7F4ED),
+      hoverColor: KomiMenuHighlight.lightHover,
       closeHoverColor: Color(0xFFECEEF2),
-      selectedTabBackgroundColor: Color(0xFFE7F4ED));
+      selectedTabBackgroundColor: KomiMenuHighlight.green);
 
   static const komiDark = TabbarTheme(
-      selectedTabIconColor: Color(0xFF4FBB85),
+      selectedTabIconColor: KomiMenuHighlight.onGreen,
       unSelectedTabIconColor: Color(0xFFA7ADB7),
-      selectedTextColor: Color(0xFF4FBB85),
+      selectedTextColor: KomiMenuHighlight.onGreen,
       unSelectedTextColor: Color(0xFFA7ADB7),
-      selectedIconColor: Color(0xFFECEEF1),
+      selectedIconColor: KomiMenuHighlight.onGreen,
       unSelectedIconColor: Color(0xFFA7ADB7),
       dividerColor: Color(0xFF353941),
-      hoverColor: Color(0xFF223A30),
+      hoverColor: KomiMenuHighlight.darkHover,
       closeHoverColor: Color(0xFF25282E),
-      selectedTabBackgroundColor: Color(0xFF223A30));
+      selectedTabBackgroundColor: KomiMenuHighlight.green);
 
   @override
   ThemeExtension<TabbarTheme> copyWith({

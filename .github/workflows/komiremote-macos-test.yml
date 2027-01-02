@@ -137,7 +137,9 @@ jobs:
       fail-fast: false
       matrix:
         job:
-          - { os: macos-15, target: aarch64-apple-darwin, arch: arm64, extra-build-args: "--screencapturekit" }
+          # macos-15 arm64 was cancelled because GitHub could not acquire a runner.
+          # Full Flutter CI builds this arch on macos-26. Intel stays on macos-15-intel.
+          - { os: macos-26, target: aarch64-apple-darwin, arch: arm64, extra-build-args: "--screencapturekit" }
           - { os: macos-15-intel, target: x86_64-apple-darwin, arch: x86_64, extra-build-args: "" }
     defaults:
       run:
@@ -151,10 +153,24 @@ jobs:
         with:
           name: ${{ matrix.job.arch == 'arm64' && 'komiremote-macos-bridge-3.44' || 'komiremote-macos-bridge' }}
           path: .
+      # Apple silicon still installs LLVM and create-dmg from Homebrew bottles.
+      # Intel is Homebrew Tier 3: those formulae compile from source and stall the job.
       - name: Install build runtime (as upstream)
+        if: "${{ matrix.job.arch != 'x86_64' }}"
+        timeout-minutes: 15
         run: |
           brew install llvm create-dmg
           command -v pkg-config >/dev/null || brew install pkg-config
+      - name: Install build runtime for Intel
+        if: "${{ matrix.job.arch == 'x86_64' }}"
+        timeout-minutes: 15
+        shell: bash
+        run: bash .github/scripts/install-macos-intel-runtime.sh
+      - name: Verify Intel build runtime
+        if: "${{ matrix.job.arch == 'x86_64' }}"
+        timeout-minutes: 5
+        shell: bash
+        run: bash .github/scripts/install-macos-intel-runtime.sh --verify
       - name: Install checksum-pinned NASM 2.16.03
         run: |
           set -euo pipefail
@@ -205,11 +221,11 @@ jobs:
             find "$VCPKG_ROOT/buildtrees" -name '*.log' -newer "$VCPKG_ROOT/vcpkg" -exec tail -n 60 {} + || true
             exit 1
           fi
-      - name: Unit tests (macOS update manifest)
+      - name: Unit tests (GitHub Releases updater)
         working-directory: flutter
         run: |
           flutter pub get --enforce-lockfile
-          flutter test --timeout 60s test/komi_update_logic_test.dart --plain-name "macOS reads optional mac_* fields"
+          flutter test --timeout 60s test/komi_update_logic_test.dart
       - name: Record whether Apple signing is configured
         id: apple-ready
         env:
@@ -242,10 +258,13 @@ jobs:
             sed -i -e "s/MACOSX_DEPLOYMENT_TARGET = [0-9]*.[0-9]*;/MACOSX_DEPLOYMENT_TARGET = ${MIN_MACOS_VERSION};/" flutter/macos/Runner.xcodeproj/project.pbxproj
           fi
           ./build.py --flutter --hwcodec --unix-file-copy-paste ${{ matrix.job.extra-build-args }}
+          # arm64 applies the Flutter 3.44 lock patch, so pubspec.lock is expected to change.
+          # x86_64 keeps Cargo.lock and pubspec.yaml byte-strict. Pub may quote the same git ref.
           if [ "${{ matrix.job.arch }}" = "arm64" ]; then
             git diff --exit-code -- Cargo.lock
           else
-            git diff --exit-code -- Cargo.lock flutter/pubspec.lock flutter/pubspec.yaml
+            git diff --exit-code -- Cargo.lock flutter/pubspec.yaml
+            python3 .github/scripts/verify_pubspec_lock.py flutter/pubspec.lock
           fi
           app=flutter/build/macos/Build/Products/Release/KomiRemote.app
           test -d "$app"

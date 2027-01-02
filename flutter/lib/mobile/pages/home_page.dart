@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_hbb/common/komi_shared_style.dart';
+import 'package:flutter_hbb/desktop/komi_about_palette.dart';
+import 'package:flutter_hbb/mobile/komi_mobile_chrome.dart';
 import 'package:flutter_hbb/mobile/pages/server_page.dart';
 import 'package:flutter_hbb/mobile/pages/settings_page.dart';
 import 'package:flutter_hbb/web/settings_page.dart';
@@ -87,8 +90,10 @@ class HomePageState extends State<HomePage> {
                 .toList(),
             currentIndex: _selectedIndex,
             type: BottomNavigationBarType.fixed,
-            selectedItemColor: MyTheme.accent, //
-            unselectedItemColor: MyTheme.darkGray,
+            backgroundColor: komiSettingsCardFill(Theme.of(context).brightness),
+            selectedItemColor: MyTheme.accent,
+            unselectedItemColor:
+                KomiAboutPalette.of(Theme.of(context).brightness).muted,
             onTap: (index) => setState(() {
               // close chat overlay when go chat page
               if (_selectedIndex != index) {
@@ -150,7 +155,7 @@ class HomePageState extends State<HomePage> {
         ],
       );
     }
-    return Text(bind.mainGetAppNameSync());
+    return const KomiBrandTitle(fontSize: 18, showBadge: true);
   }
 }
 

@@ -222,7 +222,10 @@ confiance à auditer. Aucun client ou installateur du payload n'est exécuté.
 5. `flutter pub get --enforce-lockfile` puis commande officielle
    `python build.py --portable --flutter --skip-portable-pack --hwcodec --vram`.
    Le script upstream appelle Cargo `--locked` et Flutter Release. Toute modification
-   de `Cargo.lock`, `flutter/pubspec.lock` ou `flutter/pubspec.yaml` échoue après build.
+   de `Cargo.lock` ou de `flutter/pubspec.yaml` échoue après build. `flutter/pubspec.lock`
+   est comparé par `.github/scripts/verify_pubspec_lock.py`. Seuls les guillemets autour
+   d'un `ref` ou `resolved-ref` identique sont acceptés. Un paquet ajouté, retiré ou
+   un commit différent échoue.
 6. Avant de déplacer `runner/Release` vers `rustdesk/`, les SHA-256 de
    `target/release/librustdesk.dll` et
    `flutter/build/windows/x64/runner/Release/librustdesk.dll` sont comparés et

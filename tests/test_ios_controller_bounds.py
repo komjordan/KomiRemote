@@ -20,8 +20,9 @@ pubspec = text("flutter/pubspec.yaml")
 require(pubspec.count("version: 2.0.0+95") == 1, "pubspec version is not 2.0.0+95")
 
 info = text("flutter/ios/Runner/Info.plist")
-require("<string>Komi Remote</string>" in info, "display name missing")
-require("<string>KomiRemote</string>" in info, "technical bundle name missing")
+require("<key>CFBundleDisplayName</key>\n\t<string>Komi Remote</string>" in info, "display name missing")
+require("<key>CFBundleName</key>\n\t<string>Komi Remote</string>" in info, "bundle name missing")
+require("fr.komjordan.komiremote" in info, "technical bundle id missing")
 require("NSMicrophoneUsageDescription" not in info, "microphone emission permission added")
 require("NSCameraUsageDescription" in info, "QR camera permission missing")
 require("n'émet pas la caméra" in info, "camera string does not refuse emission")
@@ -55,7 +56,14 @@ require('#[cfg(not(any(target_os = "ios")))]' in voice, "voice emission no longe
 
 names = text("flutter/lib/desktop/komi_public_names.dart")
 require("class KomiIosDirectoryContext" in names, "iOS directory adapter missing")
-require("Windows et macOS uniquement" in names, "management gate removed")
+require("komiNamesManagedLocally()" in names, "management gate removed")
+require(
+    "Platform.isWindows || Platform.isMacOS || Platform.isLinux" in names,
+    "linux excluded from name management",
+)
+require("librustdesk.so" in names, "linux core library missing")
+require("Windows, macOS et Linux uniquement" in names, "management gate removed")
+require("Windows et macOS uniquement" not in names, "linux still rejected by the name service")
 
 connect = text("flutter/lib/common.dart")
 require("KomiIosDirectoryContext.read()" in connect, "iOS connect path missing")

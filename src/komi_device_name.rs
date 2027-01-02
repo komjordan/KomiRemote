@@ -35,7 +35,7 @@ pub fn select_device_name(
     }
     let hostname = sanitize_komi_device_name(system_hostname);
     if hostname.is_empty() {
-        "KomiRemote".to_owned()
+        "Komi Remote".to_owned()
     } else {
         hostname
     }
@@ -71,8 +71,8 @@ mod tests {
     #[test]
     fn hostname_and_neutral_fallbacks() {
         assert_eq!(advertised_device_name("  windows-pc\n"), "windows-pc");
-        assert_eq!(advertised_device_name(" \n\t"), "KomiRemote");
-        assert_eq!(advertised_device_name(""), "KomiRemote");
+        assert_eq!(advertised_device_name(" \n\t"), "Komi Remote");
+        assert_eq!(advertised_device_name(""), "Komi Remote");
         assert_eq!(advertised_device_name(&"é".repeat(80)).chars().count(), 64);
     }
 

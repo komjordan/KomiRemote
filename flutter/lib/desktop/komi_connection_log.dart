@@ -5,19 +5,34 @@
 // file reads as an empty journal. Writes are serialized and atomic.
 import 'dart:async';
 import 'dart:convert';
+import 'dart:ffi';
 import 'dart:io';
 import 'dart:math';
 
+import 'package:ffi/ffi.dart';
 import 'package:flutter/foundation.dart';
 
 const int kKomiConnectionLogLimit = 500;
 const String kKomiConnectionLogFileName = 'komi_connection_log.json';
+const String _kKomiConnectionLogLockName = 'komi_connection_log.lock';
+const String _kKomiConnectionOwnerDirName = 'komi_connection_owners';
+
+// Linux and macOS flock(2). Dart's File.lock uses fcntl, which does not
+// share state with flock, so the journal uses flock for both sides.
+const int _kLockEx = 2;
+const int _kLockNb = 4;
+const int _kLockUn = 8;
 
 enum KomiConnectionDirection { incoming, outgoing }
 
 enum KomiConnectionLogFilter { all, incoming, outgoing }
 
-/// One real remote session. [endedAt] stays null while the session is open.
+/// One real remote session.
+///
+/// [endedAt] stays null while the session is open. [interrupted] is set when
+/// the owning process disappeared without a normal close: no end time and no
+/// duration are invented. [ownerToken] identifies the process that opened the
+/// session so another live window is left untouched.
 class KomiConnectionLogEntry {
   final String id;
   final KomiConnectionDirection direction;
@@ -27,6 +42,8 @@ class KomiConnectionLogEntry {
   final DateTime? endedAt;
   final int? durationSeconds;
   final int? connId;
+  final bool interrupted;
+  final String? ownerToken;
 
   const KomiConnectionLogEntry({
     required this.id,
@@ -37,13 +54,16 @@ class KomiConnectionLogEntry {
     this.endedAt,
     this.durationSeconds,
     this.connId,
+    this.interrupted = false,
+    this.ownerToken,
   });
 
-  bool get inProgress => endedAt == null;
+  bool get inProgress => endedAt == null && !interrupted;
 
   KomiConnectionLogEntry copyWith({
     DateTime? endedAt,
     int? durationSeconds,
+    bool? interrupted,
   }) {
     return KomiConnectionLogEntry(
       id: id,
@@ -54,6 +74,22 @@ class KomiConnectionLogEntry {
       endedAt: endedAt ?? this.endedAt,
       durationSeconds: durationSeconds ?? this.durationSeconds,
       connId: connId,
+      interrupted: interrupted ?? this.interrupted,
+      ownerToken: ownerToken,
+    );
+  }
+
+  /// Abandoned session. The end time and the duration stay unknown.
+  KomiConnectionLogEntry markInterrupted() {
+    return KomiConnectionLogEntry(
+      id: id,
+      direction: direction,
+      peerId: peerId,
+      peerName: peerName,
+      startedAt: startedAt,
+      connId: connId,
+      interrupted: true,
+      ownerToken: ownerToken,
     );
   }
 
@@ -67,6 +103,9 @@ class KomiConnectionLogEntry {
       if (endedAt != null) 'endedAt': endedAt!.toUtc().toIso8601String(),
       if (durationSeconds != null) 'durationSeconds': durationSeconds,
       if (connId != null) 'connId': connId,
+      if (interrupted) 'interrupted': true,
+      if (ownerToken != null && ownerToken!.isNotEmpty)
+        'ownerToken': ownerToken,
     };
   }
 
@@ -109,6 +148,10 @@ class KomiConnectionLogEntry {
       if (connRaw is! int) return null;
       connId = connRaw;
     }
+    final interruptedRaw = json['interrupted'];
+    if (interruptedRaw != null && interruptedRaw is! bool) return null;
+    final ownerRaw = json['ownerToken'];
+    if (ownerRaw != null && ownerRaw is! String) return null;
     return KomiConnectionLogEntry(
       id: id,
       direction: direction,
@@ -118,6 +161,8 @@ class KomiConnectionLogEntry {
       endedAt: endedAt,
       durationSeconds: durationSeconds,
       connId: connId,
+      interrupted: interruptedRaw == true,
+      ownerToken: ownerRaw,
     );
   }
 }
@@ -160,8 +205,11 @@ String komiFormatLogDuration(int seconds) {
 }
 
 class KomiConnectionLog extends ChangeNotifier {
-  KomiConnectionLog({Directory? directory})
-      : _directory = directory ?? komiDefaultConfigDirectory();
+  KomiConnectionLog({Directory? directory, String? ownerToken})
+      : _directory = directory ?? komiDefaultConfigDirectory(),
+        _ownerToken = (ownerToken == null || ownerToken.isEmpty)
+            ? _newId()
+            : ownerToken;
 
   static KomiConnectionLog? _instance;
 
@@ -174,16 +222,29 @@ class KomiConnectionLog extends ChangeNotifier {
   }
 
   final Directory _directory;
+  final String _ownerToken;
   final List<KomiConnectionLogEntry> _entries = <KomiConnectionLogEntry>[];
   Future<void> _queue = Future<void>.value();
   Timer? _poll;
   int _observers = 0;
   DateTime? _seenModified;
   bool _loaded = false;
+  int? _ownerFd;
 
   Directory get directory => _directory;
 
+  /// Token of this process. Another window has a different token.
+  String get ownerToken => _ownerToken;
+
   File get file => File('${_directory.path}/$kKomiConnectionLogFileName');
+
+  File get _journalLockFile =>
+      File('${_directory.path}/$_kKomiConnectionLogLockName');
+
+  Directory get _ownerDirectory =>
+      Directory('${_directory.path}/$_kKomiConnectionOwnerDirName');
+
+  File _ownerLockFile(String token) => File('${_ownerDirectory.path}/$token.lock');
 
   List<KomiConnectionLogEntry> get entries =>
       List<KomiConnectionLogEntry>.unmodifiable(_entries);
@@ -258,17 +319,13 @@ class KomiConnectionLog extends ChangeNotifier {
     _observers = 0;
     _poll?.cancel();
     _poll = null;
+    _releaseOwnerLock();
     super.dispose();
   }
 
   Future<void> load() {
     return _serialized(() async {
-      _entries
-        ..clear()
-        ..addAll(await _readFile());
-      _loaded = true;
-      _seenModified = await _modifiedOrNull();
-      notifyListeners();
+      await _reconcileHoldingJournalLock();
     });
   }
 
@@ -284,13 +341,41 @@ class KomiConnectionLog extends ChangeNotifier {
         }
         return;
       }
-      if (_seenModified != null && !modified.isAfter(_seenModified!)) return;
-      _entries
-        ..clear()
-        ..addAll(await _readFile());
-      _loaded = true;
-      _seenModified = modified;
-      notifyListeners();
+      final stale = _seenModified == null || modified.isAfter(_seenModified!);
+      final open = _entries.any((entry) => entry.inProgress);
+      if (!stale && !open && _loaded) return;
+      await _reconcileHoldingJournalLock();
+    });
+  }
+
+  /// Records a real end for the sessions this process still has open.
+  ///
+  /// Called on a normal shutdown, including SIGTERM. Sessions owned by
+  /// another process are left as they are.
+  Future<void> endOwnedSessions() {
+    return _serialized(() async {
+      await _withJournalLock(() async {
+        final fresh = await _readFile();
+        final now = DateTime.now().toUtc();
+        var changed = false;
+        final next = <KomiConnectionLogEntry>[];
+        for (final entry in fresh) {
+          if (entry.ownerToken != _ownerToken || !entry.inProgress) {
+            next.add(entry);
+            continue;
+          }
+          var seconds = now.difference(entry.startedAt).inSeconds;
+          if (seconds < 0) seconds = 0;
+          next.add(entry.copyWith(endedAt: now, durationSeconds: seconds));
+          changed = true;
+        }
+        if (changed) {
+          await _writeFile(next);
+          _seenModified = await _modifiedOrNull();
+        }
+        _replaceEntries(next, notify: changed);
+      });
+      _releaseOwnerLock();
     });
   }
 
@@ -304,33 +389,35 @@ class KomiConnectionLog extends ChangeNotifier {
     return _serialized(() async {
       final cleanId = _sanitize(peerId, 128);
       if (cleanId.isEmpty) return null;
-      if (!_loaded) {
+      // The owner lock is held before the row is visible, so a restart in
+      // another process cannot treat this session as abandoned.
+      await _holdOwnerLock();
+      KomiConnectionLogEntry? created;
+      await _withJournalLock(() async {
         _entries
           ..clear()
           ..addAll(await _readFile());
         _loaded = true;
-      } else {
-        _entries
-          ..clear()
-          ..addAll(await _readFile());
-      }
-      final entry = KomiConnectionLogEntry(
-        id: _newId(),
-        direction: direction,
-        peerId: cleanId,
-        peerName: _sanitize(peerName, 160),
-        startedAt: DateTime.now().toUtc(),
-        connId: connId,
-      );
-      _entries.add(entry);
-      _capInPlace();
-      await _writeFile(_entries);
-      _seenModified = await _modifiedOrNull();
+        final entry = KomiConnectionLogEntry(
+          id: _newId(),
+          direction: direction,
+          peerId: cleanId,
+          peerName: _sanitize(peerName, 160),
+          startedAt: DateTime.now().toUtc(),
+          connId: connId,
+          ownerToken: _ownerToken,
+        );
+        _entries.add(entry);
+        _capInPlace();
+        await _writeFile(_entries);
+        _seenModified = await _modifiedOrNull();
+        created = _entries.cast<KomiConnectionLogEntry?>().firstWhere(
+              (e) => e!.id == entry.id,
+              orElse: () => null,
+            );
+      });
       notifyListeners();
-      return _entries.cast<KomiConnectionLogEntry?>().firstWhere(
-            (e) => e!.id == entry.id,
-            orElse: () => null,
-          );
+      return created;
     });
   }
 
@@ -338,27 +425,152 @@ class KomiConnectionLog extends ChangeNotifier {
   Future<void> end(String id) {
     if (id.isEmpty) return Future<void>.value();
     return _serialized(() async {
-      _entries
-        ..clear()
-        ..addAll(await _readFile());
-      _loaded = true;
-      final index = _entries.indexWhere((e) => e.id == id);
-      if (index < 0 || _entries[index].endedAt != null) {
+      var changed = false;
+      await _withJournalLock(() async {
+        _entries
+          ..clear()
+          ..addAll(await _readFile());
+        _loaded = true;
+        final index = _entries.indexWhere((e) => e.id == id);
+        if (index < 0 || !_entries[index].inProgress) {
+          _seenModified = await _modifiedOrNull();
+          return;
+        }
+        final current = _entries[index];
+        final ended = DateTime.now().toUtc();
+        var seconds = ended.difference(current.startedAt).inSeconds;
+        if (seconds < 0) seconds = 0;
+        _entries[index] = current.copyWith(
+          endedAt: ended,
+          durationSeconds: seconds,
+          interrupted: false,
+        );
+        await _writeFile(_entries);
         _seenModified = await _modifiedOrNull();
-        return;
-      }
-      final current = _entries[index];
-      final ended = DateTime.now().toUtc();
-      var seconds = ended.difference(current.startedAt).inSeconds;
-      if (seconds < 0) seconds = 0;
-      _entries[index] = current.copyWith(
-        endedAt: ended,
-        durationSeconds: seconds,
-      );
-      await _writeFile(_entries);
-      _seenModified = await _modifiedOrNull();
-      notifyListeners();
+        changed = true;
+      });
+      if (changed) notifyListeners();
     });
+  }
+
+  /// Marks open rows whose owner process is gone. A lock still held by another
+  /// window keeps that session in progress. Rows without an owner (written
+  /// before this lock existed) are abandoned: their process is already gone
+  /// or it would have published a lock before the row.
+  Future<void> _reconcileHoldingJournalLock() async {
+    await _withJournalLock(() async {
+      final fresh = await _readFile();
+      var changed = false;
+      final next = <KomiConnectionLogEntry>[];
+      for (final entry in fresh) {
+        if (!entry.inProgress) {
+          next.add(entry);
+          continue;
+        }
+        if (await _ownerIsAlive(entry.ownerToken)) {
+          next.add(entry);
+          continue;
+        }
+        next.add(entry.markInterrupted());
+        changed = true;
+      }
+      if (changed) {
+        await _writeFile(next);
+      }
+      _seenModified = await _modifiedOrNull();
+      _replaceEntries(next, notify: changed || !_loaded);
+      _loaded = true;
+    });
+  }
+
+  void _replaceEntries(List<KomiConnectionLogEntry> next,
+      {required bool notify}) {
+    final previous = List<KomiConnectionLogEntry>.from(_entries);
+    _entries
+      ..clear()
+      ..addAll(next);
+    if (notify || !_sameVisible(previous, next)) {
+      notifyListeners();
+    }
+  }
+
+  bool _sameVisible(
+      List<KomiConnectionLogEntry> a, List<KomiConnectionLogEntry> b) {
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (a[i].id != b[i].id ||
+          a[i].endedAt != b[i].endedAt ||
+          a[i].durationSeconds != b[i].durationSeconds ||
+          a[i].interrupted != b[i].interrupted ||
+          a[i].inProgress != b[i].inProgress) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  Future<void> _withJournalLock(Future<void> Function() action) async {
+    if (!await _directory.exists()) {
+      await _directory.create(recursive: true);
+    }
+    final fd = _openLockFile(_journalLockFile.path);
+    if (fd < 0 || !_flockBlocking(fd)) {
+      if (fd >= 0) _closeFd(fd);
+      await action();
+      return;
+    }
+    try {
+      await action();
+    } finally {
+      _flockCall(fd, _kLockUn);
+      _closeFd(fd);
+    }
+  }
+
+  Future<void> _holdOwnerLock() async {
+    if (_ownerFd != null) return;
+    if (!await _ownerDirectory.exists()) {
+      await _ownerDirectory.create(recursive: true);
+    }
+    final fd = _openLockFile(_ownerLockFile(_ownerToken).path);
+    if (fd < 0 || !_flockBlocking(fd)) {
+      if (fd >= 0) _closeFd(fd);
+      return;
+    }
+    _ownerFd = fd;
+  }
+
+  void _releaseOwnerLock() {
+    final held = _ownerFd;
+    _ownerFd = null;
+    if (held == null) return;
+    try {
+      _flockCall(held, _kLockUn);
+    } catch (_) {}
+    try {
+      _closeFd(held);
+    } catch (_) {}
+  }
+
+  /// True while [token]'s process still holds its lock.
+  /// An empty token is not alive. A probe that cannot decide stays alive,
+  /// so a session in another window is not marked interrupted by mistake.
+  Future<bool> _ownerIsAlive(String? token) async {
+    if (token == null || token.isEmpty) return false;
+    final file = _ownerLockFile(token);
+    if (!await file.exists()) return false;
+    // flock on a read-only descriptor is rejected on some systems, so the
+    // probe opens the same way the owner does. A second descriptor does not
+    // share the owner's lock.
+    final fd = _openLockFile(file.path);
+    if (fd < 0) return true;
+    try {
+      return _flockIsHeld(fd);
+    } catch (_) {
+      return true;
+    } finally {
+      _closeFd(fd);
+    }
   }
 
   Future<T> _serialized<T>(Future<T> Function() action) {
@@ -447,4 +659,199 @@ String _newId() {
   String hex(int value) => value.toRadixString(16).padLeft(2, '0');
   final text = bytes.map(hex).join();
   return '${text.substring(0, 8)}-${text.substring(8, 12)}-${text.substring(12, 16)}-${text.substring(16, 20)}-${text.substring(20)}';
+}
+
+DynamicLibrary? _posixLib;
+bool _posixLibFailed = false;
+int Function(int, int)? _flockFn;
+int Function(Pointer<Utf8>, int)? _openFn;
+int Function(Pointer<Utf8>, int)? _chmodFn;
+bool _chmodLookupFailed = false;
+int Function(int)? _closeFn;
+
+DynamicLibrary? _posixLibrary() {
+  if (_posixLibFailed) return null;
+  if (_posixLib != null) return _posixLib;
+  if (!Platform.isLinux && !Platform.isMacOS) {
+    _posixLibFailed = true;
+    return null;
+  }
+  try {
+    _posixLib = Platform.isMacOS
+        ? DynamicLibrary.open('/usr/lib/libSystem.B.dylib')
+        : DynamicLibrary.open('libc.so.6');
+    return _posixLib;
+  } catch (_) {
+    _posixLibFailed = true;
+    return null;
+  }
+}
+
+int Function(int, int)? _lookupFlock() {
+  if (_flockFn != null) return _flockFn;
+  final library = _posixLibrary();
+  if (library == null) return null;
+  try {
+    _flockFn = library
+        .lookupFunction<Int32 Function(Int32, Int32), int Function(int, int)>(
+            'flock');
+    return _flockFn;
+  } catch (_) {
+    return null;
+  }
+}
+
+int Function(Pointer<Utf8>, int)? _lookupOpen() {
+  if (_openFn != null) return _openFn;
+  final library = _posixLibrary();
+  if (library == null) return null;
+  try {
+    // Only the two fixed arguments. O_CREAT would make open(2) variadic, and
+    // on macOS arm64 that mode is passed on the stack, not in a register.
+    _openFn = library.lookupFunction<Int32 Function(Pointer<Utf8>, Int32),
+        int Function(Pointer<Utf8>, int)>('open');
+    return _openFn;
+  } catch (_) {
+    return null;
+  }
+}
+
+int Function(Pointer<Utf8>, int)? _lookupChmod() {
+  if (_chmodLookupFailed) return null;
+  if (_chmodFn != null) return _chmodFn;
+  final library = _posixLibrary();
+  if (library == null) return null;
+  try {
+    _chmodFn = library.lookupFunction<Int32 Function(Pointer<Utf8>, Uint32),
+        int Function(Pointer<Utf8>, int)>('chmod');
+    return _chmodFn;
+  } catch (_) {
+    _chmodLookupFailed = true;
+    return null;
+  }
+}
+
+int Function(int)? _lookupClose() {
+  if (_closeFn != null) return _closeFn;
+  final library = _posixLibrary();
+  if (library == null) return null;
+  try {
+    _closeFn =
+        library.lookupFunction<Int32 Function(Int32), int Function(int)>(
+            'close');
+    return _closeFn;
+  } catch (_) {
+    return null;
+  }
+}
+
+/// O_RDWR | O_CLOEXEC. The file already exists, so open(2) stays non-variadic.
+///
+/// O_CREAT needs a mode argument. On macOS arm64 that argument is variadic and
+/// is passed on the stack. A non-variadic FFI call leaves the mode at 0, so
+/// the lock file is created as mode 000. The next open then fails with
+/// EACCES, and a failed probe is treated as a live owner. A restart would
+/// never mark the abandoned session interrupted.
+int _lockOpenFlags() {
+  if (Platform.isMacOS) return 2 | 0x1000000;
+  return 2 | 0x80000;
+}
+
+/// Restores owner read and write when a previous open left the file at
+/// mode 000. A normal umask is left untouched.
+void _repairUnreadableLock(File file) {
+  final chmod = _lookupChmod();
+  if (chmod == null) return;
+  try {
+    final mode = file.statSync().mode & 0x1FF;
+    // Owner read and write (0600). Mode 000 cannot be reopened.
+    if ((mode & 0x180) == 0x180) return;
+  } catch (_) {
+    return;
+  }
+  final modePath = file.path.toNativeUtf8();
+  try {
+    chmod(modePath, 420);
+  } catch (_) {
+  } finally {
+    malloc.free(modePath);
+  }
+}
+
+int _openLockFile(String path) {
+  final open = _lookupOpen();
+  if (open == null) return -1;
+  final file = File(path);
+  try {
+    if (!file.existsSync()) {
+      file.createSync(recursive: true);
+    }
+  } catch (_) {}
+  _repairUnreadableLock(file);
+  final native = path.toNativeUtf8();
+  try {
+    return open(native, _lockOpenFlags());
+  } finally {
+    malloc.free(native);
+  }
+}
+
+void _closeFd(int fd) {
+  if (fd < 0) return;
+  final close = _lookupClose();
+  if (close == null) return;
+  close(fd);
+}
+
+int _flockCall(int fd, int operation) {
+  final flock = _lookupFlock();
+  if (flock == null) return -1;
+  return flock(fd, operation);
+}
+
+bool _flockBlocking(int fd) {
+  for (var attempt = 0; attempt < 8; attempt++) {
+    final result = _flockCall(fd, _kLockEx);
+    if (result == 0) return true;
+  }
+  return false;
+}
+
+/// True when another open file description already holds the exclusive lock.
+/// A failed probe counts as held, so an unknown owner is not interrupted.
+bool _flockIsHeld(int fd) {
+  final result = _flockCall(fd, _kLockEx | _kLockNb);
+  if (result == 0) {
+    _flockCall(fd, _kLockUn);
+    return false;
+  }
+  return true;
+}
+
+bool _komiLogShutdownInstalled = false;
+bool _komiLogExitStarted = false;
+
+/// On SIGTERM and SIGINT, persist a real end for the sessions this process
+/// owns, then exit. A kill that never reaches this hook is closed on the
+/// next start as interrupted, without a made-up duration.
+void installKomiConnectionLogShutdown() {
+  if (_komiLogShutdownInstalled) return;
+  _komiLogShutdownInstalled = true;
+  void arm(ProcessSignal signal, int code) {
+    signal.watch().listen((_) {
+      if (_komiLogExitStarted) return;
+      _komiLogExitStarted = true;
+      unawaited(() async {
+        try {
+          await KomiConnectionLog.instance
+              .endOwnedSessions()
+              .timeout(const Duration(seconds: 2));
+        } catch (_) {}
+        exit(code);
+      }());
+    });
+  }
+
+  arm(ProcessSignal.sigterm, 143);
+  arm(ProcessSignal.sigint, 130);
 }

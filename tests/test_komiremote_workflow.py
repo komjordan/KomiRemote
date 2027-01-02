@@ -41,7 +41,9 @@ class ManualWorkflowTests(unittest.TestCase):
         all_runs = '\n'.join(s.get('run', '') for j in w['jobs'].values() for s in j['steps'])
         self.assertNotIn('${{', all_runs, 'input values must enter scripts only through env')
         for required in ('--portable --flutter --skip-portable-pack --hwcodec --vram',
-                         '--enforce-lockfile', 'git diff --exit-code -- Cargo.lock flutter/pubspec.lock',
+                         '--enforce-lockfile',
+                         'git diff --exit-code -- Cargo.lock flutter/pubspec.yaml',
+                         'python .github/scripts/verify_pubspec_lock.py flutter/pubspec.lock',
                          'cargo-expand --version 1.0.95 --locked',
                          'flutter_rust_bridge_codegen --version 1.80.1',
                          'prepare_windows_portable.py', 'verify_windows_portable.py'):

@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:auto_size_text/auto_size_text.dart';
 import 'package:debounce_throttle/debounce_throttle.dart';
 import 'package:flutter/material.dart';
@@ -11,6 +13,21 @@ import '../../desktop/widgets/tabbar_widget.dart';
 import '../../models/chat_model.dart';
 import '../../models/model.dart';
 import 'chat_page.dart';
+
+/// Desktop chat overlay. About 380 x 520, shrunk so a small remote window
+/// can still show it. Phones keep the previous compact size.
+Size chatOverlaySize(Size view, {required bool desktop}) {
+  if (!desktop) {
+    return const Size(250, 350);
+  }
+  final availableWidth = math.max(0.0, view.width - 24);
+  final availableHeight =
+      math.max(0.0, view.height - kDesktopRemoteTabBarHeight - 16);
+  return Size(
+    math.min(380, availableWidth),
+    math.min(520, availableHeight),
+  );
+}
 
 class DraggableChatWindow extends StatelessWidget {
   const DraggableChatWindow(

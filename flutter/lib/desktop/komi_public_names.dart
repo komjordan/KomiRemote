@@ -39,6 +39,29 @@ class PublicNameRecord {
 typedef _NamesCall = Pointer<Utf8> Function(Pointer<Utf8>);
 typedef _NamesFree = void Function(Pointer<Utf8>);
 
+/// Desktop cores that export komi_names_call. iOS stays read-only.
+bool komiNamesManagedLocally() =>
+    Platform.isWindows || Platform.isMacOS || Platform.isLinux;
+
+DynamicLibrary _openKomiNamesLibrary() {
+  if (Platform.isMacOS) {
+    return DynamicLibrary.process();
+  }
+  if (Platform.isLinux) {
+    // Same search as PlatformFFI: the bundle keeps librustdesk.so beside the
+    // executable, and a repackaged install may not set the loader path.
+    final bundled =
+        '${File(Platform.resolvedExecutable).parent.path}/lib/librustdesk.so';
+    try {
+      if (File(bundled).existsSync()) {
+        return DynamicLibrary.open(bundled);
+      }
+    } catch (_) {}
+    return DynamicLibrary.open('librustdesk.so');
+  }
+  return DynamicLibrary.open('librustdesk.dll');
+}
+
 /// Exact rendezvous comparison used by the native Windows namespace policy.
 void verifyKomiActiveServer(String activeServer, String namespace) {
   if (activeServer != namespace && activeServer != '$namespace:21116') {
@@ -93,14 +116,11 @@ class KomiIosDirectoryContext {
 
 // Native owns the signing key, TLS requests and validation. Never log payloads.
 Map<String, dynamic> _invokeKomiNames(String request) {
-  if (!Platform.isWindows && !Platform.isMacOS)
-    throw const PublicNameException('Windows et macOS uniquement');
+  if (!komiNamesManagedLocally()) {
+    throw const PublicNameException('Windows, macOS et Linux uniquement');
+  }
   try {
-    // macOS: liblibrustdesk.dylib is already loaded by the app (same as the
-    // generated bridge in native_model.dart), so look the exports up in-process.
-    final dll = Platform.isMacOS
-        ? DynamicLibrary.process()
-        : DynamicLibrary.open('librustdesk.dll');
+    final dll = _openKomiNamesLibrary();
     final call =
         dll.lookupFunction<Pointer<Utf8> Function(Pointer<Utf8>), _NamesCall>(
             'komi_names_call');
@@ -176,7 +196,7 @@ class KomiNameManagement {
 
   static KomiNameManagement? configured() {
     final registry = KomiNameRegistry.configured();
-    return (Platform.isWindows || Platform.isMacOS) && registry != null
+    return komiNamesManagedLocally() && registry != null
         ? KomiNameManagement(registry)
         : null;
   }

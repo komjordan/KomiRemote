@@ -4,11 +4,11 @@
 // future. If not, the values below would default to using the project name when this becomes a
 // 'flutter create' template.
 
-// The application's name. By default this is also the title of the Flutter window.
+// Executable and bundle name, without a space. The visible name is CFBundleName.
 PRODUCT_NAME = KomiRemote
 
 // The application's bundle identifier
 PRODUCT_BUNDLE_IDENTIFIER = fr.komjordan.komiremote
 
 // The copyright displayed in application information
-PRODUCT_COPYRIGHT = KomiRemote, version modifiée de RustDesk (AGPL-3.0). © 2026 Purslane Tech Pte. Ltd. ; modifications © 2026 Axel KAMGAING KOM.
+PRODUCT_COPYRIGHT = Komi Remote, version modifiée de RustDesk (AGPL-3.0). © 2026 Purslane Tech Pte. Ltd. ; modifications © 2026 Axel KAMGAING KOM.

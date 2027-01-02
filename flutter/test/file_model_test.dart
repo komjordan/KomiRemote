@@ -10,6 +10,15 @@ import 'package:uuid/uuid.dart';
 
 final _sessionId = UuidValue('00000000-0000-0000-0000-000000000000');
 
+// A WeakReference does not keep its target alive. These fakes stay reachable
+// for the tests that build a controller from them.
+final _retainedSessions = <_FakeFFI>[];
+
+_FakeFFI _keepSession(_FakeFFI session) {
+  _retainedSessions.add(session);
+  return session;
+}
+
 class _FakeFFI implements FFI {
   @override
   String id = 'test-peer';
@@ -23,7 +32,7 @@ class _FakeFFI implements FFI {
 }
 
 FileController _createController(FileFetcher fileFetcher) {
-  final ffi = _FakeFFI();
+  final ffi = _keepSession(_FakeFFI());
   return FileController(
     isLocal: false,
     getSessionID: () => _sessionId,
@@ -79,7 +88,7 @@ class _DeletingController extends FileController {
       : super(
           isLocal: false,
           getSessionID: () => _sessionId,
-          rootState: WeakReference(_FakeFFI()),
+          rootState: WeakReference(_keepSession(_FakeFFI())),
           jobController: JobController(() => _sessionId, () => null),
           fileFetcher: FileFetcher(() => _sessionId),
           getOtherSideDirectoryData: () =>

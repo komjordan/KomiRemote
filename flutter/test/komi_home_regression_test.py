@@ -18,22 +18,39 @@ class AutomaticNameTests(unittest.TestCase):
                          '_deviceNameController', '_deviceNameFocusNode',
                          '_deviceNameSaveTimer'):
             self.assertFalse(obsolete in home, obsolete)
-        self.assertIn('komiAutomaticDeviceName(Platform.localHostname)', home)
+        self.assertNotIn('komiAutomaticDeviceName', home)
+        self.assertIn('KomiLeftPanel(', home)
+        self.assertIn('_syncSessionDisplayName', home)
+        self.assertIn('kKomiDisplayNameOption', home)
         self.assertIn("kOptionKomiDeviceName = 'komi-device-name'", NAME.read_text())
 
-    def test_home_name_is_noneditable_and_info_uses_accessible_button(self):
+    def test_custom_name_field_keeps_the_hostname_visible(self):
         home = HOME.read_text(encoding='utf-8')
-        self.assertIn('Widget _buildDeviceNameDisplay(', home)
-        block = home.split('Widget _buildDeviceNameDisplay(')[1].split(
-            'Widget buildPopupMenu(')[0]
-        self.assertNotIn('TextFormField', block)
-        self.assertNotIn('switch2page', block)
-        self.assertIn("translate('komi_home_device_name')", block)
-        self.assertIn('IconButton(', block)
-        self.assertIn('tooltip: customizationHint', block)
-        self.assertIn('Pour modifier ce nom, allez dans Paramètres > Sécurité > Nom de connexion personnalisé.', block)
-        self.assertIn('showDialog<void>', block)
-        self.assertIn('TextOverflow.ellipsis', block)
+        panel = (ROOT / 'flutter/lib/desktop/widgets/komi_left_panel.dart').read_text(
+            encoding='utf-8')
+        logic = (ROOT / 'flutter/lib/desktop/widgets/komi_left_panel_logic.dart').read_text(
+            encoding='utf-8')
+        names = NAME.read_text(encoding='utf-8')
+        self.assertNotIn('Widget _buildDeviceNameDisplay(', home)
+        self.assertNotIn('komiAutomaticDeviceName', home)
+        self.assertNotIn('kOptionKomiDeviceName', home)
+        self.assertIn('KomiLeftPanel(', home)
+        self.assertIn("translate('komi_home_device_name')", panel)
+        self.assertIn('KomiCurrentMachineNameLine(', panel)
+        self.assertIn('if (_confirmedAlias == null)', panel)
+        self.assertIn('komiVisibleMachineName(hostname: hostname)', panel)
+        self.assertIn('Platform.localHostname', panel)
+        self.assertNotIn('kOptionKomiDeviceName', panel)
+        self.assertNotIn('mainSetLocalOption', panel)
+        self.assertNotIn('mainSetOption', panel)
+        self.assertNotIn('text: _machineName', panel)
+        self.assertNotIn('text: hostname', panel)
+        self.assertIn('String komiVisibleMachineName(', names)
+        self.assertIn(
+            'Choisissez un nom facile à retenir, utilisable à la place de votre ID.',
+            logic)
+        self.assertIn("'current': 'Nom actuel'", logic)
+        self.assertIn('Créer ce nom', logic)
 
 
 class PresentationTests(unittest.TestCase):
@@ -59,11 +76,16 @@ class PresentationTests(unittest.TestCase):
     def test_new_keys_have_nonempty_english_and_french_resources(self):
         for language in ('en', 'fr'):
             resource = (ROOT / 'src/lang' / (language + '.rs')).read_text()
-            for key in ('komi_home_device_name', 'komi_home_device_name_help',
+            for key in ('komi_home_device_name',
                         'komi_connection_help_title', 'komi_connection_help'):
                 self.assertEqual(resource.count('("' + key + '",'), 1, key)
                 self.assertNotIn('("' + key + '", "")', resource)
+            self.assertNotIn('komi_home_device_name_help', resource)
             self.assertIn('("komi_device_name", "Alias")', resource)
+        en = (ROOT / 'src/lang/en.rs').read_text()
+        fr = (ROOT / 'src/lang/fr.rs').read_text()
+        self.assertNotIn('not available yet', en)
+        self.assertNotIn('ne sont pas encore disponibles', fr)
 
 
 if __name__ == '__main__':

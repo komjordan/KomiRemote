@@ -54,7 +54,7 @@ class NativePolicyTests(unittest.TestCase):
     def test_totp_branding_without_storage_or_telegram_changes(self):
         auth = source('src/auth_2fa.rs')
         self.assertIn('fn totp_issuer(app_name: &str)', auth)
-        self.assertIn('"KomiRemote Connection"', auth)
+        self.assertIn('"Komi Remote Connection"', auth)
         self.assertIn('"RustDesk Connection"', auth)
         self.assertIn('Some(totp_issuer(&crate::get_app_name()).to_owned())', auth)
         stored = auth[auth.index('    pub fn into_string'):auth.index('\npub fn generate2fa')]
@@ -70,7 +70,7 @@ class NativePolicyTests(unittest.TestCase):
         names = source('src/komi_device_name.rs')
         self.assertIn('pub struct VerifiedConnectionName(String);', names)
         self.assertIn('select_device_name(None, system_hostname)', names)
-        self.assertIn('"KomiRemote".to_owned()', names)
+        self.assertIn('"Komi Remote".to_owned()', names)
 
 
 if __name__ == '__main__':

@@ -22,6 +22,9 @@ import '../../models/platform_model.dart';
 import '../../desktop/widgets/material_mod_popup_menu.dart' as mod_menu;
 import 'package:flutter_hbb/desktop/komi_branding.dart' show isKomiRemote;
 import 'package:flutter_hbb/desktop/komi_connection_log_view.dart';
+import 'package:flutter_hbb/desktop/widgets/komi_connect_card.dart';
+import 'package:flutter_hbb/desktop/komi_tool_icon.dart';
+import 'package:flutter_hbb/desktop/widgets/komi_peer_tabs.dart';
 
 class OnlineStatusWidget extends StatefulWidget {
   const OnlineStatusWidget({Key? key, this.onSvcStatusChanged, this.compact = false})
@@ -333,12 +336,12 @@ class _ConnectionPageState extends State<ConnectionPage>
                     ? Expanded(child: _buildRemoteIDTextField(context))
                     : Flexible(child: _buildRemoteIDTextField(context)),
               ],
-            ).marginOnly(top: isKomiRemote ? 12 : 22),
-            SizedBox(height: 12),
-            Divider().paddingOnly(right: 12),
+            ).marginOnly(top: isKomiRemote ? 16 : 22),
+            const SizedBox(height: 12),
+            if (!isKomiRemote) Divider().paddingOnly(right: 12),
             Expanded(child: PeerTabPage()),
           ],
-        ).paddingOnly(left: 12.0)),
+        ).paddingOnly(left: kKomiPaneInset)),
         if (isKomiRemote) const KomiConnectionLogBand(),
         if (!isOutgoingOnly && !isKomiRemote) const Divider(height: 1),
         if (!isOutgoingOnly && !isKomiRemote) OnlineStatusWidget()
@@ -361,39 +364,24 @@ class _ConnectionPageState extends State<ConnectionPage>
         isTcpTunneling: isTcpTunneling);
   }
 
-  Widget _buildKomiConnectionTitle(BuildContext context) {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: [
-        Flexible(
-          child: Text(
-            translate('Control Remote Desktop'),
-            style: Theme.of(context).textTheme.titleMedium,
+  void _showKomiConnectionHelp(BuildContext context) {
+    showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(translate('komi_connection_help_title')),
+        content: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 360),
+          child: SingleChildScrollView(
+            child: Text(translate('komi_connection_help')),
           ),
         ),
-        IconButton(
-          tooltip: translate('komi_connection_help'),
-          icon: const Icon(Icons.help_outline, size: 18),
-          onPressed: () => showDialog<void>(
-            context: context,
-            builder: (dialogContext) => AlertDialog(
-              title: Text(translate('komi_connection_help_title')),
-              content: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 360),
-                child: SingleChildScrollView(
-                  child: Text(translate('komi_connection_help')),
-                ),
-              ),
-              actions: [
-                TextButton(
-                  onPressed: () => Navigator.of(dialogContext).pop(),
-                  child: Text(translate('OK')),
-                ),
-              ],
-            ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: Text(translate('OK')),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 
@@ -435,29 +423,64 @@ class _ConnectionPageState extends State<ConnectionPage>
   /// UI for the remote ID TextField.
   /// Search for a peer.
   Widget _buildRemoteIDTextField(BuildContext context) {
-    var w = Container(
-      width: isKomiRemote ? null : 320 + 20 * 2,
-      padding: isKomiRemote
-          ? const EdgeInsets.fromLTRB(0, 4, 12, 0)
-          : const EdgeInsets.fromLTRB(20, 24, 20, 22),
+    final autocomplete = _buildIdAutocomplete(context);
+    if (isKomiRemote) {
+      return Padding(
+        padding: const EdgeInsets.only(right: kKomiPaneInset),
+        child: Obx(
+          () => KomiConnectCard(
+            title: translate('Control Remote Desktop'),
+            helpTooltip: translate('komi_connection_help'),
+            onHelp: () => _showKomiConnectionHelp(context),
+            input: autocomplete,
+            connectButton: KomiConnectSplitButton(
+              label: translate('Connect'),
+              menuOpen: _menuOpen.value,
+              onConnect: () => onConnect(),
+              onMenu: (position) => _showConnectMenu(context, position),
+            ),
+          ),
+        ),
+      );
+    }
+    final w = Container(
+      width: 320 + 20 * 2,
+      padding: const EdgeInsets.fromLTRB(20, 24, 20, 22),
       decoration: BoxDecoration(
-          borderRadius: const BorderRadius.all(Radius.circular(13)),
-          border: Border.all(
-              color: isKomiRemote
-                  ? KomiPalette.of(context).border
-                  : Theme.of(context).colorScheme.background)),
+        borderRadius: const BorderRadius.all(Radius.circular(13)),
+        border: Border.all(color: Theme.of(context).colorScheme.background),
+      ),
       child: Ink(
         child: Column(
           children: [
-            (isKomiRemote
-                    ? _buildKomiConnectionTitle(context)
-                    : getConnectionPageTitle(context, false))
-                .marginOnly(bottom: 15),
+            getConnectionPageTitle(context, false).marginOnly(bottom: 15),
             Row(
               crossAxisAlignment: CrossAxisAlignment.center,
               children: [
-                Expanded(
-                    child: RawAutocomplete<Peer>(
+                Expanded(child: autocomplete),
+              ],
+            ),
+            Padding(
+              padding: const EdgeInsets.only(top: 13.0),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.end,
+                children: [
+                  _buildConnectTail(context),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+    return Container(
+      constraints: const BoxConstraints(maxWidth: 600),
+      child: w,
+    );
+  }
+
+  Widget _buildIdAutocomplete(BuildContext context) {
+    return RawAutocomplete<Peer>(
                   optionsBuilder: (TextEditingValue textEditingValue) {
                     if (textEditingValue.text == '') {
                       _autocompleteOpts = const Iterable<Peer>.empty();
@@ -515,27 +538,52 @@ class _ConnectionPageState extends State<ConnectionPage>
                   ) {
                     updateTextAndPreserveSelection(
                         fieldTextEditingController, _idController.text);
-                    return Obx(() => TextField(
+                    return Obx(() {
+                      final focused = _idInputFocused.value;
+                      final komi = isKomiRemote;
+                      return TextField(
                           autocorrect: false,
                           enableSuggestions: false,
                           keyboardType: TextInputType.visiblePassword,
                           focusNode: fieldFocusNode,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontFamily: 'WorkSans',
-                            fontSize: 22,
-                            height: 1.4,
+                            fontSize: komi ? 15 : 22,
+                            height: komi ? 1.2 : 1.4,
+                            color: komi ? KomiPalette.of(context).text : null,
                           ),
                           maxLines: 1,
-                          cursorColor:
-                              Theme.of(context).textTheme.titleLarge?.color,
+                          cursorColor: komi
+                              ? KomiPalette.of(context).text
+                              : Theme.of(context).textTheme.titleLarge?.color,
                           decoration: InputDecoration(
                               filled: false,
                               counterText: '',
-                              hintText: _idInputFocused.value
-                                  ? null
-                                  : translate('Enter Remote ID'),
-                              contentPadding: const EdgeInsets.symmetric(
-                                  horizontal: 15, vertical: 13)),
+                              border: komi ? InputBorder.none : null,
+                              enabledBorder: komi ? InputBorder.none : null,
+                              focusedBorder: komi ? InputBorder.none : null,
+                              hintText: komi
+                                  ? komiConnectFieldHint(
+                                      Localizations.localeOf(context)
+                                          .languageCode,
+                                      translate('Enter Remote ID'),
+                                    )
+                                  : (focused
+                                      ? null
+                                      : translate('Enter Remote ID')),
+                              hintStyle: komi
+                                  ? TextStyle(
+                                      color: KomiPalette.of(context).muted,
+                                      fontSize: 14,
+                                      fontWeight: FontWeight.w400,
+                                    )
+                                  : null,
+                              isDense: komi,
+                              isCollapsed: komi,
+                              contentPadding: komi
+                                  ? EdgeInsets.zero
+                                  : const EdgeInsets.symmetric(
+                                      horizontal: 15, vertical: 13)),
                           controller: fieldTextEditingController,
                           inputFormatters: [IDTextInputFormatter()],
                           onChanged: (v) {
@@ -544,7 +592,8 @@ class _ConnectionPageState extends State<ConnectionPage>
                           onSubmitted: (_) {
                             onConnect();
                           },
-                        ).workaroundFreezeLinuxMint());
+                        ).workaroundFreezeLinuxMint();
+                    });
                   },
                   onSelected: (option) {
                     setState(() {
@@ -613,160 +662,122 @@ class _ConnectionPageState extends State<ConnectionPage>
                               ))),
                     );
                   },
-                )),
-                if (isKomiRemote) ...[
-                  const SizedBox(width: 8),
-                  _buildConnectTail(context),
-                ],
-              ],
-            ),
-            if (!isKomiRemote)
-            Padding(
-              padding: const EdgeInsets.only(top: 13.0),
-              child: Row(mainAxisAlignment: MainAxisAlignment.end, children: [
-                _buildConnectTail(context),
-              ]),
-            ),
-          ],
-        ),
-      ),
-    );
-    if (isKomiRemote) return w;
-    return Container(
-        constraints: const BoxConstraints(maxWidth: 600), child: w);
+                );
   }
 
   Widget _buildConnectTail(BuildContext context) {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-                SizedBox(
-                  width: isKomiRemote ? 150.0 : null,
-                  height: isKomiRemote ? 36.0 : 28.0,
-                  child: ElevatedButton(
-                    onPressed: () {
-                      onConnect();
-                    },
-                    style: isKomiRemote
-                        ? ElevatedButton.styleFrom(
-                            backgroundColor: MyTheme.accent,
-                            foregroundColor: const Color(0xFF10261B),
-                            disabledBackgroundColor:
-                                MyTheme.accent.withOpacity(0.55),
-                            disabledForegroundColor:
-                                const Color(0xFF10261B).withOpacity(0.8),
-                            overlayColor: MyTheme.accent.withOpacity(0.10),
-                            padding: const EdgeInsets.all(6.0),
-                            minimumSize: const Size(150.0, 36.0),
-                            side: const BorderSide(color: MyTheme.accent),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(10),
+        ElevatedButton(
+          onPressed: () {
+            onConnect();
+          },
+          child: Text(translate("Connect")),
+        ),
+        const SizedBox(width: 8),
+        Container(
+          height: 28.0,
+          width: 28.0,
+          decoration: BoxDecoration(
+            border: Border.all(color: Theme.of(context).dividerColor),
+            borderRadius: BorderRadius.circular(8),
+          ),
+          child: Center(
+            child: StatefulBuilder(
+              builder: (context, setState) {
+                var offset = Offset(0, 0);
+                return Obx(() => InkWell(
+                      child: _menuOpen.value
+                          ? Transform.rotate(
+                              angle: pi,
+                              child: KomiToolIcon(
+                                icon: IconFont.more,
+                                size: 14,
+                                applyTheme: isKomiRemote && !isMobile,
+                                active: true,
+                              ),
+                            )
+                          : KomiToolIcon(
+                              icon: IconFont.more,
+                              size: 14,
+                              applyTheme: isKomiRemote && !isMobile,
+                              hoverable: true,
                             ),
-                            elevation: 0,
-                            textStyle: const TextStyle(
-                              fontSize: 16,
-                              fontWeight: FontWeight.normal,
-                            ),
-                          )
-                        : null,
-                    child: Text(translate("Connect")),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Container(
-                  height: 28.0,
-                  width: 28.0,
-                  decoration: BoxDecoration(
-                    border: Border.all(color: Theme.of(context).dividerColor),
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: Center(
-                    child: StatefulBuilder(
-                      builder: (context, setState) {
-                        var offset = Offset(0, 0);
-                        return Obx(() => InkWell(
-                              child: _menuOpen.value
-                                  ? Transform.rotate(
-                                      angle: pi,
-                                      child: Icon(IconFont.more, size: 14),
-                                    )
-                                  : Icon(IconFont.more, size: 14),
-                              onTapDown: (e) {
-                                offset = e.globalPosition;
-                              },
-                              onTap: () async {
-                                _menuOpen.value = true;
-                                final x = offset.dx;
-                                final y = offset.dy;
-                                await mod_menu
-                                    .showMenu(
-                                  context: context,
-                                  position: RelativeRect.fromLTRB(x, y, x, y),
-                                  items: [
-                                    (
-                                      'Transfer file',
-                                      () => onConnect(isFileTransfer: true)
-                                    ),
-                                    if (!isViewCameraMenuHidden())
-                                      (
-                                        'View camera',
-                                        () => onConnect(isViewCamera: true)
-                                      ),
-                                    if (!isTerminalMenuHidden())
-                                      (
-                                        '${translate('Terminal')} (beta)',
-                                        () => onConnect(isTerminal: true)
-                                      ),
-                                    // `connect` routes this through the
-                                    // desktop path only; the peer card gates
-                                    // it the same way.
-                                    if (isDesktop && !isTcpTunnelingMenuHidden())
-                                      (
-                                        'TCP tunneling',
-                                        () => onConnect(isTcpTunneling: true)
-                                      ),
-                                  ]
-                                      .map<MenuEntryBase<String>>(
-                                          (e) => MenuEntryButton<String>(
-                                            childBuilder: (TextStyle? style) =>
-                                                Text(
-                                              translate(e.$1),
-                                              style: style,
-                                            ),
-                                            proc: () => e.$2(),
-                                            padding: EdgeInsets.symmetric(
-                                                horizontal:
-                                                    kDesktopMenuPadding.left),
-                                            dismissOnClicked: true,
-                                          ))
-                                      .followedBy([
-                                        MenuEntryDivider<String>(),
-                                        _requestApprovalMenu(context),
-                                      ])
-                                      .map((e) => e.build(
-                                          context,
-                                          const MenuConfig(
-                                              commonColor: CustomPopupMenuTheme
-                                                  .commonColor,
-                                              height:
-                                                  CustomPopupMenuTheme.height,
-                                              dividerHeight:
-                                                  CustomPopupMenuTheme
-                                                      .dividerHeight)))
-                                      .expand((i) => i)
-                                      .toList(),
-                                  elevation: 8,
-                                )
-                                    .then((_) {
-                                  _menuOpen.value = false;
-                                });
-                              },
-                            ));
+                      onTapDown: (e) {
+                        offset = e.globalPosition;
                       },
-                    ),
-                  ),
-                ),
+                      onTap: () {
+                        _showConnectMenu(context, offset);
+                      },
+                    ));
+              },
+            ),
+          ),
+        ),
       ],
     );
   }
+
+  Future<void> _showConnectMenu(BuildContext context, Offset position) async {
+    _menuOpen.value = true;
+    final x = position.dx;
+    final y = position.dy;
+    try {
+      await mod_menu.showMenu(
+        context: context,
+        position: RelativeRect.fromLTRB(x, y, x, y),
+        items: [
+          (
+            'Transfer file',
+            () => onConnect(isFileTransfer: true)
+          ),
+          if (!isViewCameraMenuHidden())
+            (
+              'View camera',
+              () => onConnect(isViewCamera: true)
+            ),
+          if (!isTerminalMenuHidden())
+            (
+              '${translate('Terminal')} (beta)',
+              () => onConnect(isTerminal: true)
+            ),
+          // `connect` routes this through the
+          // desktop path only; the peer card gates
+          // it the same way.
+          if (isDesktop && !isTcpTunnelingMenuHidden())
+            (
+              'TCP tunneling',
+              () => onConnect(isTcpTunneling: true)
+            ),
+        ]
+            .map<MenuEntryBase<String>>((e) => MenuEntryButton<String>(
+                  childBuilder: (TextStyle? style) => Text(
+                    translate(e.$1),
+                    style: style,
+                  ),
+                  proc: () => e.$2(),
+                  padding: EdgeInsets.symmetric(
+                      horizontal: kDesktopMenuPadding.left),
+                  dismissOnClicked: true,
+                ))
+            .followedBy([
+              MenuEntryDivider<String>(),
+              _requestApprovalMenu(context),
+            ])
+            .map((e) => e.build(
+                context,
+                const MenuConfig(
+                    commonColor: CustomPopupMenuTheme.commonColor,
+                    height: CustomPopupMenuTheme.height,
+                    dividerHeight: CustomPopupMenuTheme.dividerHeight)))
+            .expand((i) => i)
+            .toList(),
+        elevation: 8,
+      );
+    } finally {
+      _menuOpen.value = false;
+    }
+  }
+
 }

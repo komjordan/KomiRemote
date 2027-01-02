@@ -2,7 +2,11 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_hbb/common/komi_shared_style.dart';
+import 'package:flutter_hbb/desktop/komi_about_palette.dart';
+import 'package:flutter_hbb/desktop/komi_tool_icon.dart';
 import 'package:flutter_hbb/desktop/pages/desktop_home_page.dart';
+import 'package:flutter_hbb/mobile/komi_mobile_chrome.dart';
 import 'package:flutter_hbb/mobile/widgets/dialog.dart';
 import 'package:flutter_hbb/models/chat_model.dart';
 import 'package:get/get.dart';
@@ -44,13 +48,32 @@ class _DropDownAction extends StatelessWidget {
         tooltip: "",
         icon: const Icon(Icons.more_vert),
         itemBuilder: (context) {
-          listTile(String text, bool checked) {
-            return ListTile(
-                title: Text(translate(text)),
-                trailing: Icon(
-                  Icons.check,
-                  color: checked ? null : Colors.transparent,
-                ));
+          PopupMenuItem<String> choice(
+            String value,
+            String text,
+            bool checked, {
+            bool enabled = true,
+          }) {
+            return komiMobilePopupItem<String>(
+              value: value,
+              enabled: enabled,
+              selected: checked,
+              builder: (foreground) {
+                final style =
+                    foreground == null ? null : TextStyle(color: foreground);
+                return Row(
+                  children: [
+                    Expanded(child: Text(translate(text), style: style)),
+                    Icon(
+                      Icons.check,
+                      color: checked
+                          ? (foreground ?? KomiMenuHighlight.onGreen)
+                          : Colors.transparent,
+                    ),
+                  ],
+                );
+              },
+            );
           }
 
           final approveMode = gFFI.serverModel.approveMode;
@@ -69,22 +92,22 @@ class _DropDownAction extends StatelessWidget {
                 child: Text(translate("Change ID")),
               ),
             if (!isChangeIdDisabled()) const PopupMenuDivider(),
-            PopupMenuItem(
-              value: 'AcceptSessionsViaPassword',
-              child: listTile(
-                  'Accept sessions via password', approveMode == 'password'),
+            choice(
+              'AcceptSessionsViaPassword',
+              'Accept sessions via password',
+              approveMode == 'password',
               enabled: !isApproveModeFixed,
             ),
-            PopupMenuItem(
-              value: 'AcceptSessionsViaClick',
-              child:
-                  listTile('Accept sessions via click', approveMode == 'click'),
+            choice(
+              'AcceptSessionsViaClick',
+              'Accept sessions via click',
+              approveMode == 'click',
               enabled: !isApproveModeFixed,
             ),
-            PopupMenuItem(
-              value: "AcceptSessionsViaBoth",
-              child: listTile("Accept sessions via both",
-                  approveMode != 'password' && approveMode != 'click'),
+            choice(
+              'AcceptSessionsViaBoth',
+              'Accept sessions via both',
+              approveMode != 'password' && approveMode != 'click',
               enabled: !isApproveModeFixed,
             ),
             if (showPasswordOption) const PopupMenuDivider(),
@@ -103,32 +126,31 @@ class _DropDownAction extends StatelessWidget {
               ),
             if (showPasswordOption &&
                 verificationMethod != kUsePermanentPassword)
-              PopupMenuItem(
-                value: "allowNumericOneTimePassword",
-                child: listTile(translate("Numeric one-time password"),
-                    isAllowNumericOneTimePassword),
+              choice(
+                "allowNumericOneTimePassword",
+                "Numeric one-time password",
+                isAllowNumericOneTimePassword,
                 enabled: !isNumericOneTimePasswordFixed,
               ),
             if (showPasswordOption) const PopupMenuDivider(),
             if (showPasswordOption)
-              PopupMenuItem(
-                value: kUseTemporaryPassword,
-                child: listTile('Use one-time password',
-                    verificationMethod == kUseTemporaryPassword),
+              choice(
+                kUseTemporaryPassword,
+                'Use one-time password',
+                verificationMethod == kUseTemporaryPassword,
               ),
             if (showPasswordOption)
-              PopupMenuItem(
-                value: kUsePermanentPassword,
-                child: listTile('Use permanent password',
-                    verificationMethod == kUsePermanentPassword),
+              choice(
+                kUsePermanentPassword,
+                'Use permanent password',
+                verificationMethod == kUsePermanentPassword,
               ),
             if (showPasswordOption)
-              PopupMenuItem(
-                value: kUseBothPasswords,
-                child: listTile(
-                    'Use both passwords',
-                    verificationMethod != kUseTemporaryPassword &&
-                        verificationMethod != kUsePermanentPassword),
+              choice(
+                kUseBothPasswords,
+                'Use both passwords',
+                verificationMethod != kUseTemporaryPassword &&
+                    verificationMethod != kUsePermanentPassword,
               ),
           ];
         },
@@ -210,6 +232,7 @@ class _ServerPageState extends State<ServerPage> {
                     child: Column(
                       mainAxisAlignment: MainAxisAlignment.start,
                       children: [
+                        const KomiMobileLogoHeader(),
                         buildPresetPasswordWarningMobile(),
                         gFFI.serverModel.isStart
                             ? ServerInfo()
@@ -469,8 +492,10 @@ class ServerInfo extends StatelessWidget {
     const Color colorNegative = Colors.red;
     const double iconMarginRight = 15;
     const double iconSize = 24;
-    const TextStyle textStyleHeading = TextStyle(
-        fontSize: 16.0, fontWeight: FontWeight.bold, color: Colors.grey);
+    final textStyleHeading = TextStyle(
+        fontSize: 16.0,
+        fontWeight: FontWeight.bold,
+        color: KomiAboutPalette.of(Theme.of(context).brightness).muted);
     const TextStyle textStyleValue =
         TextStyle(fontSize: 25.0, fontWeight: FontWeight.bold);
 
@@ -510,8 +535,7 @@ class ServerInfo extends StatelessWidget {
           // ID
           children: [
             Row(children: [
-              const Icon(Icons.perm_identity,
-                      color: Colors.grey, size: iconSize)
+              KomiToolIcon(icon: Icons.perm_identity, size: iconSize)
                   .marginOnly(right: iconMarginRight),
               Text(
                 translate('ID'),
@@ -532,7 +556,7 @@ class ServerInfo extends StatelessWidget {
             ]).marginOnly(left: 39, bottom: 10),
             // Password
             Row(children: [
-              const Icon(Icons.lock_outline, color: Colors.grey, size: iconSize)
+              KomiToolIcon(icon: Icons.lock_outline, size: iconSize)
                   .marginOnly(right: iconMarginRight),
               Text(
                 translate('One-time Password'),
@@ -882,11 +906,15 @@ class PaddingCard extends StatelessWidget {
                 ],
               )));
     }
+    final brightness = Theme.of(context).brightness;
     return SizedBox(
         width: double.maxFinite,
         child: Card(
+          color: komiSettingsCardFill(brightness),
+          elevation: 0,
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(13),
+            borderRadius: BorderRadius.circular(kKomiSettingsCardRadius),
+            side: BorderSide(color: komiSettingsCardBorder(brightness)),
           ),
           margin: const EdgeInsets.fromLTRB(12.0, 10.0, 12.0, 0),
           child: Padding(

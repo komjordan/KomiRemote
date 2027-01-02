@@ -10,7 +10,11 @@ import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:flutter_hbb/models/peer_model.dart';
 
+import 'package:flutter_hbb/common/komi_shared_style.dart';
+import 'package:flutter_hbb/desktop/komi_about_palette.dart';
 import 'package:flutter_hbb/desktop/komi_branding.dart' show isKomiRemote;
+import 'package:flutter_hbb/desktop/komi_tool_icon.dart';
+import 'package:flutter_hbb/mobile/komi_mobile_chrome.dart';
 
 import '../../common.dart';
 import '../../common/widgets/peer_tab_page.dart';
@@ -86,15 +90,21 @@ class _ConnectionPageState extends State<ConnectionPage> {
       slivers: [
         SliverList(
             delegate: SliverChildListDelegate([
+          const KomiMobileLogoHeader(),
           if (!bind.isCustomClient() && !isIOS)
             Obx(() => _buildUpdateUI(stateGlobal.updateUrl.value)),
           _buildRemoteIDTextField(),
           if (isIOS)
-            const Padding(
-              padding: EdgeInsets.only(top: 4, bottom: 8, left: 4, right: 4),
+            Padding(
+              padding:
+                  const EdgeInsets.only(top: 4, bottom: 8, left: 4, right: 4),
               child: Text(
                 'Contrôleur uniquement : connexion à un PC, affichage et saisie. Le partage d\'écran de cet iPhone n\'est pas disponible. La caméra et le micro de l\'iPhone ne sont pas émis.',
-                style: TextStyle(fontSize: 13, color: MyTheme.darkGray),
+                style: TextStyle(
+                  fontSize: 13,
+                  color:
+                      KomiAboutPalette.of(Theme.of(context).brightness).muted,
+                ),
               ),
             ),
         ])),
@@ -159,14 +169,18 @@ class _ConnectionPageState extends State<ConnectionPage> {
   /// UI for the remote ID TextField.
   /// Search for a peer and connect to it if the id exists.
   Widget _buildRemoteIDTextField() {
+    final brightness = Theme.of(context).brightness;
+    final iconColor = komiToolRestColor(brightness);
     final w = SizedBox(
       height: 84,
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 2),
         child: Ink(
           decoration: BoxDecoration(
-            color: Theme.of(context).cardColor,
-            borderRadius: BorderRadius.all(Radius.circular(13)),
+            color: komiSettingsCardFill(brightness),
+            borderRadius: const BorderRadius.all(
+                Radius.circular(kKomiSettingsCardRadius)),
+            border: Border.all(color: komiSettingsCardBorder(brightness)),
           ),
           child: Row(
             children: <Widget>[
@@ -251,16 +265,16 @@ class _ConnectionPageState extends State<ConnectionPage> {
                           labelText: translate('Remote ID'),
                           // hintText: 'Enter your remote ID',
                           border: InputBorder.none,
-                          helperStyle: const TextStyle(
+                          helperStyle: TextStyle(
                             fontWeight: FontWeight.bold,
                             fontSize: 16,
-                            color: MyTheme.darkGray,
+                            color: iconColor,
                           ),
-                          labelStyle: const TextStyle(
+                          labelStyle: TextStyle(
                             fontWeight: FontWeight.w600,
                             fontSize: 16,
                             letterSpacing: 0.2,
-                            color: MyTheme.darkGray,
+                            color: iconColor,
                           ),
                         ),
                         inputFormatters: [IDTextInputFormatter()],
@@ -343,14 +357,13 @@ class _ConnectionPageState extends State<ConnectionPage> {
                             _idController.clear();
                           });
                         },
-                        icon: Icon(Icons.clear, color: MyTheme.darkGray)),
+                        icon: Icon(Icons.clear, color: iconColor)),
                   )),
               SizedBox(
                 width: 60,
                 height: 60,
                 child: IconButton(
-                  icon: const Icon(Icons.arrow_forward,
-                      color: MyTheme.darkGray, size: 45),
+                  icon: Icon(Icons.arrow_forward, color: iconColor, size: 45),
                   onPressed: onConnect,
                 ),
               ),

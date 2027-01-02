@@ -17,15 +17,30 @@ import 'package:flutter_hbb/models/peer_model.dart';
 
 import 'package:flutter_hbb/models/peer_tab_model.dart';
 import 'package:flutter_hbb/models/state_model.dart';
-import 'package:flutter_svg/flutter_svg.dart';
 import 'package:get/get.dart';
 import 'package:provider/provider.dart';
 import 'package:pull_down_button/pull_down_button.dart';
 import 'package:url_launcher/url_launcher_string.dart';
 
 import '../../common.dart';
+import '../komi_menu_highlight.dart';
+import '../komi_peer_view_menu.dart';
 import '../../desktop/komi_branding.dart' show isKomiRemote;
+import '../../desktop/komi_tool_icon.dart';
+import '../../desktop/widgets/komi_peer_tabs.dart';
 import '../../models/platform_model.dart';
+
+/// Barre desktop : encre du thème au repos, accent au survol ou à l'état actif.
+bool _komiToolChrome() => isKomiRemote && !isMobile;
+
+/// Outils de la maquette : recherche et sélection en gris, vue active en accent.
+Color _komiDesktopToolColor(BuildContext context, {required bool active}) {
+  if (isKomiRemote && !isMobile) {
+    final palette = KomiPalette.of(context);
+    return active ? palette.accent : palette.muted;
+  }
+  return _komiPeerActionColor(context, active: active);
+}
 
 Color _komiPeerActionColor(BuildContext context,
     {bool active = true, bool enabled = true}) {
@@ -126,12 +141,22 @@ class _PeerTabPageState extends State<PeerTabPage>
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Obx(() => SizedBox(
-              height: isKomiRemote ? 36 : 32,
-              child: Container(
-                padding: stateGlobal.isPortrait.isTrue
-                    ? EdgeInsets.symmetric(horizontal: 2)
-                    : null,
-                child: selectionWrap(Row(
+              height: isKomiRemote ? (isMobile ? 36 : 42) : 32,
+              child: DecoratedBox(
+                decoration: isKomiRemote && !isMobile
+                    ? BoxDecoration(
+                        border: Border(
+                          bottom: BorderSide(
+                            color: KomiPalette.of(context).border,
+                          ),
+                        ),
+                      )
+                    : const BoxDecoration(),
+                child: Container(
+                  padding: stateGlobal.isPortrait.isTrue
+                      ? EdgeInsets.symmetric(horizontal: 2)
+                      : null,
+                  child: selectionWrap(Row(
                   crossAxisAlignment: CrossAxisAlignment.center,
                   children: [
                     Expanded(
@@ -143,17 +168,18 @@ class _PeerTabPageState extends State<PeerTabPage>
                       ..._landscapeRightActions(context)
                   ],
                 )),
+                ),
               ),
-            ).paddingOnly(right: stateGlobal.isPortrait.isTrue ? 0 : 12)),
+            ).paddingOnly(
+                right: stateGlobal.isPortrait.isTrue ? 0 : kKomiPaneInset)),
         if (isKomiRemote)
           Padding(
-            padding: const EdgeInsets.only(right: 12, bottom: 6),
-            child: Text(
-              translate('komi_double_click_hint'),
-              style: TextStyle(
-                fontSize: 12,
-                color: KomiPalette.of(context).muted,
-              ),
+            padding: EdgeInsets.only(
+              right: stateGlobal.isPortrait.isTrue ? 0 : kKomiPaneInset,
+            ),
+            child: KomiPeerHint(
+              text: translate('komi_double_click_hint'),
+              color: KomiPalette.of(context).muted,
             ),
           ),
         _createPeersView(),
@@ -162,6 +188,11 @@ class _PeerTabPageState extends State<PeerTabPage>
   }
 
   Widget _createSwitchBar(BuildContext context) {
+    if (isKomiRemote && !isMobile) {
+      final showLabels =
+          komiPeerTabsShowLabels(MediaQuery.sizeOf(context).width);
+      return _createSwitchBarTabs(context, showLabels: showLabels);
+    }
     return LayoutBuilder(builder: (context, constraints) {
       final windowWidth = MediaQuery.sizeOf(context).width;
       final showLabels = isKomiRemote &&
@@ -195,6 +226,27 @@ class _PeerTabPageState extends State<PeerTabPage>
             bottom: BorderSide(width: 2, color: color!),
           ));
           counter += 1;
+          if (isKomiRemote && !isMobile) {
+            return ReorderableDragStartListener(
+              key: ValueKey(t),
+              index: counter,
+              child: KomiPeerTab(
+                icon: komiPeerTabIcon(t, fallback: model.tabIcon(t)),
+                label: model.tabLabel(t),
+                selected: selected,
+                showLabel: showLabels,
+                accent: KomiPalette.of(context).accent,
+                muted: KomiPalette.of(context).muted,
+                onTap: isOptionFixed(kOptionPeerTabIndex)
+                    ? null
+                    : () async {
+                        await handleTabSelection(t);
+                        await bind.setLocalFlutterOption(
+                            k: kOptionPeerTabIndex, v: t.toString());
+                      },
+              ),
+            );
+          }
           return ReorderableDragStartListener(
               key: ValueKey(t),
               index: counter,
@@ -254,9 +306,18 @@ class _PeerTabPageState extends State<PeerTabPage>
         child = entries[0].widget;
       }
     }
+    final komiDesktop =
+        isKomiRemote && !isMobile && !stateGlobal.isPortrait.isTrue;
     return Expanded(
+      child: Padding(
+        padding: EdgeInsets.only(right: komiDesktop ? kKomiPaneInset : 0),
         child: child.marginSymmetric(
-            vertical: (isDesktop || isWebDesktop) ? 12.0 : 6.0));
+          vertical: (isDesktop || isWebDesktop)
+              ? (isKomiRemote ? 0.0 : 12.0)
+              : 6.0,
+        ),
+      ),
+    );
   }
 
   Widget _createRefresh(
@@ -276,10 +337,11 @@ class _PeerTabPageState extends State<PeerTabPage>
             spinning: loading,
             child: RotatedBox(
                 quarterTurns: 2,
-                child: Icon(
-                  Icons.refresh,
+                child: KomiToolIcon(
+                  icon: Icons.refresh,
                   size: 18,
-                  color: textColor,
+                  applyTheme: _komiToolChrome(),
+                  fallback: textColor,
                 ))),
       ),
     );
@@ -300,11 +362,11 @@ class _PeerTabPageState extends State<PeerTabPage>
           Navigator.pop(context);
         }
       },
-      child: SvgPicture.asset(
-        "assets/checkbox-outline.svg",
-        width: 18,
-        height: 18,
-        colorFilter: svgColor(_komiPeerActionColor(context)),
+      child: KomiToolIcon(
+        svgAsset: 'assets/checkbox-outline.svg',
+        size: 18,
+        applyTheme: _komiToolChrome(),
+        fallback: _komiDesktopToolColor(context, active: false),
       ),
     );
   }
@@ -499,7 +561,10 @@ class _PeerTabPageState extends State<PeerTabPage>
           model.setMultiSelectionMode(false);
           showToast(translate('Successful'));
         },
-        child: Icon(PeerTabModel.icons[PeerTabIndex.fav.index]),
+        child: KomiToolIcon(
+          icon: PeerTabModel.icons[PeerTabIndex.fav.index],
+          applyTheme: _komiToolChrome(),
+        ),
       ).marginOnly(left: !(isDesktop || isWebDesktop) ? 11 : 6),
     );
   }
@@ -520,7 +585,10 @@ class _PeerTabPageState extends State<PeerTabPage>
           addPeersToAbDialog(peers);
           model.setMultiSelectionMode(false);
         },
-        child: Icon(PeerTabModel.icons[PeerTabIndex.ab.index]),
+        child: KomiToolIcon(
+          icon: PeerTabModel.icons[PeerTabIndex.ab.index],
+          applyTheme: _komiToolChrome(),
+        ),
       ).marginOnly(left: !(isDesktop || isWebDesktop) ? 11 : 6),
     );
   }
@@ -543,7 +611,10 @@ class _PeerTabPageState extends State<PeerTabPage>
                   showToast(translate('Successful'));
                 });
               },
-              child: Icon(Icons.tag))
+              child: KomiToolIcon(
+                icon: Icons.tag,
+                applyTheme: _komiToolChrome(),
+              ))
           .marginOnly(left: !(isDesktop || isWebDesktop) ? 11 : 6),
     );
   }
@@ -565,7 +636,11 @@ class _PeerTabPageState extends State<PeerTabPage>
         onTap: () {
           model.selectAll();
         },
-        child: Icon(Icons.select_all, color: _komiPeerActionColor(context)),
+        child: KomiToolIcon(
+          icon: Icons.select_all,
+          applyTheme: _komiToolChrome(),
+          fallback: _komiPeerActionColor(context),
+        ),
       ).marginOnly(left: 6),
     );
   }
@@ -578,7 +653,10 @@ class _PeerTabPageState extends State<PeerTabPage>
             onTap: () {
               model.setMultiSelectionMode(false);
             },
-            child: Icon(Icons.clear))
+            child: KomiToolIcon(
+              icon: Icons.clear,
+              applyTheme: _komiToolChrome(),
+            ))
         .marginOnly(left: 6);
   }
 
@@ -587,9 +665,10 @@ class _PeerTabPageState extends State<PeerTabPage>
         context: context,
         toolTip: translate('Toggle Tags'),
         hoverableWhenfalse: hideAbTagsPanel,
-        child: Icon(
-          Icons.tag_rounded,
+        child: KomiToolIcon(
+          icon: Icons.tag_rounded,
           size: 18,
+          applyTheme: _komiToolChrome(),
         ),
         onTap: () async {
           await bind.mainSetLocalOption(
@@ -603,9 +682,10 @@ class _PeerTabPageState extends State<PeerTabPage>
     return _hoverAction(
         context: context,
         toolTip: translate('ab_web_console_tip'),
-        child: Icon(
-          Icons.open_in_new,
+        child: KomiToolIcon(
+          icon: Icons.open_in_new,
           size: 18,
+          applyTheme: _komiToolChrome(),
         ),
         onTap: () async {
           final url = await bind.mainGetApiServer();
@@ -668,11 +748,11 @@ class _PeerTabPageState extends State<PeerTabPage>
           return _hoverAction(
             context: context,
             toolTip: translate('More'),
-            child: SvgPicture.asset(
-              "assets/chevron_up_chevron_down.svg",
-              width: 18,
-              height: 18,
-              colorFilter: svgColor(textColor),
+            child: KomiToolIcon(
+              svgAsset: 'assets/chevron_up_chevron_down.svg',
+              size: 18,
+              applyTheme: _komiToolChrome(),
+              fallback: textColor,
             ),
             onTap: showMenu,
           );
@@ -756,9 +836,11 @@ class _PeerSearchBarState extends State<PeerSearchBar> {
                 drawer = true;
               });
             },
-            child: Icon(
-              Icons.search_rounded,
-              color: _komiPeerActionColor(context),
+            child: KomiToolIcon(
+              icon: Icons.search_rounded,
+              size: _komiToolChrome() ? 17 : null,
+              applyTheme: _komiToolChrome(),
+              fallback: _komiDesktopToolColor(context, active: false),
             ));
   }
 
@@ -782,9 +864,12 @@ class _PeerSearchBarState extends State<PeerSearchBar> {
               Expanded(
                 child: Row(
                   children: [
-                    Icon(
-                      Icons.search_rounded,
-                      color: _komiPeerActionColor(context),
+                    KomiToolIcon(
+                      icon: Icons.search_rounded,
+                      size: _komiToolChrome() ? 17 : null,
+                      applyTheme: _komiToolChrome(),
+                      active: true,
+                      fallback: _komiDesktopToolColor(context, active: false),
                     ).marginSymmetric(horizontal: 4),
                     Expanded(
                       child: TextField(
@@ -829,9 +914,11 @@ class _PeerSearchBarState extends State<PeerSearchBar> {
                       },
                       icon: Tooltip(
                           message: translate('Close'),
-                          child: Icon(
-                            Icons.close,
-                            color: Theme.of(context).hintColor,
+                          child: KomiToolIcon(
+                            icon: Icons.close,
+                            applyTheme: _komiToolChrome(),
+                            hoverable: true,
+                            fallback: Theme.of(context).hintColor,
                           )),
                     ),
                   ],
@@ -850,78 +937,72 @@ class PeerViewDropdown extends StatefulWidget {
   State<PeerViewDropdown> createState() => _PeerViewDropdownState();
 }
 
+String _peerViewLabel(PeerUiType type) {
+  switch (type) {
+    case PeerUiType.grid:
+      return 'Big tiles';
+    case PeerUiType.tile:
+      return 'Small tiles';
+    case PeerUiType.list:
+      return 'List';
+  }
+}
+
+IconData _peerViewIcon(PeerUiType type) {
+  switch (type) {
+    case PeerUiType.grid:
+      return Icons.grid_view_rounded;
+    case PeerUiType.tile:
+      return Icons.view_agenda_rounded;
+    case PeerUiType.list:
+      return Icons.view_list_rounded;
+  }
+}
+
 class _PeerViewDropdownState extends State<PeerViewDropdown> {
   @override
   Widget build(BuildContext context) {
-    final List<PeerUiType> types = [
-      PeerUiType.grid,
-      PeerUiType.tile,
-      PeerUiType.list
-    ];
     final style = TextStyle(
         color: Theme.of(context).textTheme.titleLarge?.color,
         fontSize: MenuConfig.fontSize,
         fontWeight: FontWeight.normal);
-    List<PopupMenuEntry> items = List.empty(growable: true);
-    items.add(PopupMenuItem(
-        height: 36,
-        enabled: false,
-        child: Text(translate("Change view"), style: style)));
-    for (var e in PeerUiType.values) {
-      items.add(PopupMenuItem(
-          height: 36,
-          child: Obx(() => Center(
-                child: SizedBox(
-                  height: 36,
-                  child: getRadio<PeerUiType>(
-                      Tooltip(
-                          message: translate(types.indexOf(e) == 0
-                              ? 'Big tiles'
-                              : types.indexOf(e) == 1
-                                  ? 'Small tiles'
-                                  : 'List'),
-                          child: Icon(
-                            e == PeerUiType.grid
-                                ? Icons.grid_view_rounded
-                                : e == PeerUiType.list
-                                    ? Icons.view_list_rounded
-                                    : Icons.view_agenda_rounded,
-                            size: 18,
-                          )),
-                      e,
-                      peerCardUiType.value,
-                      dense: true,
-                      isOptionFixed(kOptionPeerCardUiType)
-                          ? null
-                          : (PeerUiType? v) async {
-                              if (v != null) {
-                                peerCardUiType.value = v;
-                                setState(() {});
-                                await bind.setLocalFlutterOption(
-                                  k: kOptionPeerCardUiType,
-                                  v: peerCardUiType.value.index.toString(),
-                                );
-                                if (Navigator.canPop(context)) {
-                                  Navigator.pop(context);
-                                }
-                              }
-                            }),
-                ),
-              ))));
-    }
+    final bool fixed = isOptionFixed(kOptionPeerCardUiType);
+    final items = komiPeerViewMenuEntries(
+      title: translate('Change view'),
+      titleStyle: style,
+      choices: [
+        for (final PeerUiType type in PeerUiType.values)
+          KomiMenuChoice(
+            label: translate(_peerViewLabel(type)),
+            icon: _peerViewIcon(type),
+            selected: peerCardUiType.value == type,
+            onSelected: fixed
+                ? null
+                : () async {
+                    peerCardUiType.value = type;
+                    if (mounted) setState(() {});
+                    await bind.setLocalFlutterOption(
+                      k: kOptionPeerCardUiType,
+                      v: type.index.toString(),
+                    );
+                  },
+          ),
+      ],
+    );
 
     var menuPos = RelativeRect.fromLTRB(0, 0, 0, 0);
-    return _hoverAction(
-        context: context,
+    final Color buttonHover = Theme.of(context).hoverColor;
+    return KomiMenuScope(
+      builder: (menuContext) => _hoverAction(
+        context: menuContext,
+        hoverColor: buttonHover,
         toolTip: translate('Change view'),
-        child: Icon(
-          peerCardUiType.value == PeerUiType.grid
-              ? Icons.grid_view_rounded
-              : peerCardUiType.value == PeerUiType.list
-                  ? Icons.view_list_rounded
-                  : Icons.view_agenda_rounded,
+        child: KomiToolIcon(
+          icon: _peerViewIcon(peerCardUiType.value),
           size: 18,
-          color: _komiPeerActionColor(context),
+          applyTheme: _komiToolChrome(),
+          active: _komiToolChrome(),
+          fallback: _komiDesktopToolColor(menuContext, active: true),
         ),
         onTapDown: (details) {
           final x = details.globalPosition.dx;
@@ -929,11 +1010,13 @@ class _PeerViewDropdownState extends State<PeerViewDropdown> {
           menuPos = RelativeRect.fromLTRB(x, y, x, y);
         },
         onTap: () => showMenu(
-              context: context,
-              position: menuPos,
-              items: items,
-              elevation: 8,
-            ));
+          context: menuContext,
+          position: menuPos,
+          items: items,
+          elevation: 8,
+        ),
+      ),
+    );
   }
 }
 
@@ -965,51 +1048,50 @@ class _PeerSortDropdownState extends State<PeerSortDropdown> {
         color: Theme.of(context).textTheme.titleLarge?.color,
         fontSize: MenuConfig.fontSize,
         fontWeight: FontWeight.normal);
-    List<PopupMenuEntry> items = List.empty(growable: true);
-    items.add(PopupMenuItem(
-        height: 36,
-        enabled: false,
-        child: Text(translate("Sort by"), style: style)));
-    for (var e in PeerSortType.values) {
-      items.add(PopupMenuItem(
-          height: 36,
-          child: Obx(() => Center(
-                child: SizedBox(
-                  height: 36,
-                  child: getRadio(
-                      Text(translate(e), style: style), e, peerSort.value,
-                      dense: true, (String? v) async {
-                    if (v != null) {
-                      peerSort.value = v;
-                      await bind.setLocalFlutterOption(
-                        k: kOptionPeerSorting,
-                        v: peerSort.value,
-                      );
-                    }
-                  }),
-                ),
-              ))));
-    }
+    final items = komiChoiceMenuEntries(
+      title: translate('Sort by'),
+      titleStyle: style,
+      strongHover: false,
+      choices: [
+        for (final String sort in PeerSortType.values)
+          KomiMenuChoice(
+            label: translate(sort),
+            selected: peerSort.value == sort,
+            onSelected: () async {
+              peerSort.value = sort;
+              await bind.setLocalFlutterOption(
+                k: kOptionPeerSorting,
+                v: peerSort.value,
+              );
+            },
+          ),
+      ],
+    );
 
     var menuPos = RelativeRect.fromLTRB(0, 0, 0, 0);
-    return _hoverAction(
-      context: context,
-      toolTip: translate('Sort by'),
-      child: Icon(
-        Icons.sort_rounded,
-        size: 18,
-        color: _komiPeerActionColor(context),
-      ),
-      onTapDown: (details) {
-        final x = details.globalPosition.dx;
-        final y = details.globalPosition.dy;
-        menuPos = RelativeRect.fromLTRB(x, y, x, y);
-      },
-      onTap: () => showMenu(
-        context: context,
-        position: menuPos,
-        items: items,
-        elevation: 8,
+    final Color buttonHover = Theme.of(context).hoverColor;
+    return KomiMenuScope(
+      builder: (menuContext) => _hoverAction(
+        context: menuContext,
+        hoverColor: buttonHover,
+        toolTip: translate('Sort by'),
+        child: KomiToolIcon(
+          icon: Icons.sort_rounded,
+          size: 18,
+          applyTheme: _komiToolChrome(),
+          fallback: _komiPeerActionColor(menuContext),
+        ),
+        onTapDown: (details) {
+          final x = details.globalPosition.dx;
+          final y = details.globalPosition.dy;
+          menuPos = RelativeRect.fromLTRB(x, y, x, y);
+        },
+        onTap: () => showMenu(
+          context: menuContext,
+          position: menuPos,
+          items: items,
+          elevation: 8,
+        ),
       ),
     );
   }
@@ -1072,7 +1154,7 @@ class RefreshWidgetState extends State<RefreshWidget> {
                   });
                 }
               },
-              child: widget.child),
+              child: KomiIconTone(hovered: hover, child: widget.child)),
         ));
   }
 }
@@ -1084,6 +1166,7 @@ Widget _hoverAction(
     required String toolTip,
     GestureTapDownCallback? onTapDown,
     RxBool? hoverableWhenfalse,
+    Color? hoverColor,
     EdgeInsetsGeometry padding = const EdgeInsets.all(4.0)}) {
   final hover = false.obs;
   final deco = BoxDecoration(
@@ -1098,10 +1181,13 @@ Widget _hoverAction(
           decoration:
               (hover.value || hoverableWhenfalse?.value == false) ? deco : null,
           child: InkWell(
+              hoverColor: hoverColor,
               onHover: (value) => hover.value = value,
               onTap: onTap,
               onTapDown: onTapDown,
-              child: Container(padding: padding, child: child))),
+              child: KomiIconTone(
+                  hovered: hover.value,
+                  child: Container(padding: padding, child: child)))),
     ),
   );
 }

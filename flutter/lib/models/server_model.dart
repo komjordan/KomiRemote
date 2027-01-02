@@ -23,6 +23,41 @@ import 'model.dart';
 
 const kLoginDialogTag = "LOGIN";
 
+/// `status_num` from mainGetConnectStatus, or null when [raw] is empty or
+/// not a JSON object with an integer status. Zero is a real value (still
+/// connecting) and is not treated as missing.
+int? komiConnectStatusNum(String raw) {
+  final text = raw.trim();
+  if (text.isEmpty) return null;
+  Object? decoded;
+  try {
+    decoded = jsonDecode(text);
+  } on FormatException {
+    return null;
+  }
+  if (decoded is! Map) return null;
+  final value = decoded['status_num'];
+  if (value is int) return value;
+  if (value is num && value == value.truncateToDouble()) return value.toInt();
+  return null;
+}
+
+/// Overlapping connect-status polls. Only a parsed status moves the applied
+/// generation, so a newer empty payload cannot block an older real one, and
+/// an older parsed status cannot overwrite a newer one already applied.
+class KomiConnectStatusGuard {
+  int _applied = 0;
+  int _seq = 0;
+
+  int begin() => ++_seq;
+
+  bool accepts(int probe, int parsed, int current) {
+    if (probe < _applied) return false;
+    _applied = probe;
+    return parsed != current;
+  }
+}
+
 const kUseTemporaryPassword = "use-temporary-password";
 const kUsePermanentPassword = "use-permanent-password";
 const kUseBothPasswords = "use-both-passwords";
@@ -42,7 +77,10 @@ class ServerModel with ChangeNotifier {
   bool _clipboardOk = false;
   bool _showElevation = false;
   bool hideCm = false;
-  int _connectStatus = 0; // Rendezvous Server status
+  // 0 until a register latency exists (still connecting). Negative only
+  // after a confirmed outage. See komiChangeIdEnabled.
+  int _connectStatus = 0;
+  final KomiConnectStatusGuard _connectGuard = KomiConnectStatusGuard();
   String _verificationMethod = "";
   String _temporaryPasswordLength = "";
   bool _allowNumericOneTimePassword = false;
@@ -158,10 +196,19 @@ class ServerModel with ChangeNotifier {
     */
 
     timerCallback() async {
-      final connectionStatus =
-          jsonDecode(await bind.mainGetConnectStatus()) as Map<String, dynamic>;
-      final statusNum = connectionStatus['status_num'] as int;
-      if (statusNum != _connectStatus) {
+      // Timer.periodic does not wait for the previous async poll. A late
+      // status_num must not overwrite a newer parsed one. An empty or invalid
+      // payload (mainGetConnectStatus uses unwrap_or("")) must not throw and
+      // must not discard a poll that did parse.
+      final probe = _connectGuard.begin();
+      int? statusNum;
+      try {
+        statusNum = komiConnectStatusNum(await bind.mainGetConnectStatus());
+      } catch (_) {
+        statusNum = null;
+      }
+      if (statusNum != null &&
+          _connectGuard.accepts(probe, statusNum, _connectStatus)) {
         _connectStatus = statusNum;
         notifyListeners();
       }

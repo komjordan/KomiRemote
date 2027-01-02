@@ -132,6 +132,9 @@ class ChatPage extends StatelessWidget implements PageShape {
                           ? () => chatModel.checkSend(send)
                           : send),
                     ),
+                    messageListOptions: MessageListOptions(
+                      scrollController: chatModel.scrollController,
+                    ),
                     messageOptions: MessageOptions(
                       showOtherUsersAvatar: false,
                       showOtherUsersName: false,

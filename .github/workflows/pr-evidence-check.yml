@@ -1,10 +1,13 @@
 name: PR evidence check
 
-# pull_request_target is needed to label and comment on PRs from forks.
-# This workflow must never check out or run code from the PR: it only reads
-# the PR description and file list through the API.
+# Runs on pull_request for opened, edited, synchronize, reopened, and
+# ready_for_review. The token can label and comment on pull requests from
+# this repository. Fork pull requests get a read-only token, so missing
+# evidence fails the check instead of calling write APIs. Never check out
+# or run code from the pull request: read the description and file list
+# through the API only.
 on:
-  pull_request_target:
+  pull_request:
     types: [opened, edited, synchronize, reopened, ready_for_review]
 
 permissions:
@@ -118,6 +121,25 @@ jobs:
               if (refs.length === 0) {
                 missing.push(`**Feature approval**: a link to the discussion where a maintainer approved this feature ([why](${APPROVAL_POLICY})).`);
               }
+            }
+
+            const fromThisRepo = pr.head && pr.head.repo &&
+              pr.head.repo.full_name === `${owner}/${repo}`;
+            if (!fromThisRepo) {
+              if (missing.length === 0) return;
+              const plain = item => item.replace(/\[([^\]]+)\]\([^)]+\)/g, '$1');
+              const report = [
+                'This pull request is from a fork, so this check cannot add a label or comment.',
+                'The description is missing required evidence:',
+                '',
+                ...missing.map(item => `- ${item}`),
+                '',
+                `See [feature approval](${APPROVAL_POLICY}) and [end-to-end testing on real devices](${TESTING_POLICY}). Edit the description to run this check again.`,
+              ].join('\n');
+              await core.summary.addRaw(`${report}\n`).write();
+              for (const item of missing) core.error(plain(item));
+              core.setFailed('Pull request description is missing required evidence.');
+              return;
             }
 
             const comments = await github.paginate(github.rest.issues.listComments, {

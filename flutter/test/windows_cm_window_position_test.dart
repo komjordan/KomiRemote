@@ -81,7 +81,39 @@ void main() {
       monitor: [1920.0, 0.0, 1920.0, 1080.0],
       workArea: [1920.0, 0.0, 1920.0, 1008.0],
       closed: const Rect.fromLTWH(3390, 0, 450, 735),
-      open: const Rect.fromLTWH(2790, 0, 1050, 735),
+      open: const Rect.fromLTWH(2790, 90, 1050, 735),
     );
+  });
+
+  testWidgets('CM window drops below the control pill on a 1280px display',
+      (tester) async {
+    await expectSidePanelToggle(
+      tester,
+      scale: 1.0,
+      monitor: [0.0, 0.0, 1280.0, 800.0],
+      workArea: [0.0, 0.0, 1280.0, 760.0],
+      closed: const Rect.fromLTWH(980, 0, 300, 490),
+      open: const Rect.fromLTWH(580, 60, 700, 490),
+    );
+  });
+
+  test('a wide screen keeps the CM window on the top edge', () {
+    final rect = windowsCmWindowRect(
+      logicalSize: const Size(700, 490),
+      scale: 1,
+      workArea: const Rect.fromLTWH(0, 0, 1920, 1040),
+    );
+    expect(rect, const Rect.fromLTWH(1220, 0, 700, 490));
+  });
+
+  test('the CM window stays inside a short work area', () {
+    final rect = windowsCmWindowRect(
+      logicalSize: const Size(300, 490),
+      scale: 1,
+      workArea: const Rect.fromLTWH(0, 0, 600, 500),
+    );
+    // The pill would cover y=0, but dropping the full clearance would clip
+    // the window, so it stays as low as the work area allows.
+    expect(rect, const Rect.fromLTWH(300, 10, 300, 490));
   });
 }

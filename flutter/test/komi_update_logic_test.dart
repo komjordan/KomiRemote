@@ -118,6 +118,10 @@ void main() {
         'https://github.com/komjordan/KomiRemote/releases/download/v2.1.0/KomiRemote-linux-arm64.deb';
     const windows =
         'https://github.com/komjordan/KomiRemote/releases/download/v2.1.0/KomiRemote-windows-x64.exe';
+    const macArm =
+        'https://github.com/komjordan/KomiRemote/releases/download/v2.1.0/KomiRemote-macos-arm64.dmg';
+    const macIntel =
+        'https://github.com/komjordan/KomiRemote/releases/download/v2.1.0/KomiRemote-macos-x86_64.dmg';
     const evil =
         'https://evil.example/KomiRemote.exe';
     final body = release(assets: [
@@ -125,6 +129,8 @@ void main() {
       {'name': 'KomiRemote-linux-arm64.deb', 'url': linuxArm},
       {'name': 'KomiRemote-linux-x64.deb', 'url': linuxDeb},
       {'name': 'KomiRemote-windows-x64.exe', 'url': windows},
+      {'name': 'KomiRemote-macos-x86_64.dmg', 'url': macIntel},
+      {'name': 'KomiRemote-macos-arm64.dmg', 'url': macArm},
       {'name': 'evil.exe', 'url': evil},
     ]);
     expect(komiNewerUpdate(body, platform: 'linux', arch: 'x64')!.url.toString(),
@@ -134,6 +140,18 @@ void main() {
     expect(
         komiNewerUpdate(body, platform: 'windows', arch: 'x64')!.url.toString(),
         windows);
+    expect(komiNewerUpdate(body, platform: 'macos', arch: 'arm64')!.url.toString(),
+        macArm);
+    expect(komiNewerUpdate(body, platform: 'macos', arch: 'x64')!.url.toString(),
+        macIntel);
+    final windowsOnly = release(assets: [
+      {'name': 'KomiRemote-windows-x64.exe', 'url': windows},
+    ]);
+    expect(
+        komiNewerUpdate(windowsOnly, platform: 'macos', arch: 'arm64')!
+            .url
+            .toString(),
+        _html);
     final noAsset = release(assets: [
       {'name': 'notes.txt', 'url': 'https://github.com/komjordan/KomiRemote/blob/main/README.md'},
     ]);
@@ -165,5 +183,90 @@ void main() {
     expect(komiUpdateCheckDue(now - day + 1, now), isFalse);
     expect(komiUpdateCheckDue(now - day, now), isTrue);
     expect(komiUpdateCheckDue(now + 5000, now), isTrue);
+  });
+
+  test('manual check reports the real GitHub outcomes', () {
+    expect(
+      komiClassifyManualUpdate(statusCode: 404, body: '{"message":"Not Found"}')
+          .kind,
+      KomiManualUpdateKind.noPublishedRelease,
+    );
+    expect(
+      komiClassifyManualUpdate(statusCode: 200, body: release(tag: 'v2.0.0'))
+          .kind,
+      KomiManualUpdateKind.upToDate,
+    );
+    expect(
+      komiClassifyManualUpdate(statusCode: 200, body: release(tag: 'v1.9.0'))
+          .kind,
+      KomiManualUpdateKind.upToDate,
+    );
+    final newer = komiClassifyManualUpdate(
+      statusCode: 200,
+      body: release(tag: 'v2.1.0'),
+    );
+    expect(newer.kind, KomiManualUpdateKind.available);
+    expect(newer.info!.version, '2.1.0');
+    expect(komiIsAllowedUpdateUri(newer.info!.url), isTrue);
+
+    expect(komiClassifyManualUpdate(statusCode: null).kind,
+        KomiManualUpdateKind.networkError);
+    expect(
+      komiClassifyManualUpdate(statusCode: 200, transportError: true, body: release())
+          .kind,
+      KomiManualUpdateKind.networkError,
+    );
+    expect(komiClassifyManualUpdate(statusCode: 500, body: 'oops').kind,
+        KomiManualUpdateKind.networkError);
+    expect(komiClassifyManualUpdate(statusCode: 302, body: '').kind,
+        KomiManualUpdateKind.networkError);
+    expect(komiClassifyManualUpdate(statusCode: 200, body: '').kind,
+        KomiManualUpdateKind.networkError);
+    expect(komiClassifyManualUpdate(statusCode: 200, body: 'not json').kind,
+        KomiManualUpdateKind.networkError);
+    expect(
+      komiClassifyManualUpdate(
+        statusCode: 200,
+        body: release(
+          html: 'https://evil.example/komi.html',
+          assets: [
+            {
+              'name': 'KomiRemote.exe',
+              'url': 'https://evil.example/KomiRemote.exe',
+            },
+          ],
+        ),
+        platform: 'windows',
+      ).kind,
+      KomiManualUpdateKind.networkError,
+    );
+  });
+
+  test('manual update messages stay explicit and plain', () {
+    final messages = [
+      kKomiUpdateSectionTitle,
+      kKomiUpdateCheckLabel,
+      kKomiUpdateCheckingMessage,
+      kKomiUpdateOpenLabel,
+      komiManualUpdateMessage(KomiManualUpdateKind.upToDate),
+      komiManualUpdateMessage(KomiManualUpdateKind.noPublishedRelease),
+      komiManualUpdateMessage(KomiManualUpdateKind.networkError),
+      komiManualUpdateMessage(KomiManualUpdateKind.available, version: '2.1.0'),
+    ];
+    expect(messages, [
+      'Mises à jour',
+      'Vérifier les mises à jour',
+      'Vérification en cours',
+      'Ouvrir la version',
+      'Aucune mise à jour disponible',
+      'Aucune version publiée',
+      'Erreur réseau',
+      'Nouvelle version disponible (2.1.0)',
+    ]);
+    for (final message in messages) {
+      expect(message.contains('!'), isFalse, reason: message);
+      expect(message.contains('—'), isFalse, reason: message);
+      expect(message.contains('–'), isFalse, reason: message);
+    }
   });
 }

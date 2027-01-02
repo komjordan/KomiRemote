@@ -2,11 +2,14 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
 import '../../common.dart';
+import '../../desktop/komi_branding.dart' show isKomiRemote;
 import '../../models/platform_model.dart';
 
 const _deployDialogTag = 'android-deploy-device';
 
 void showDeployPromptDialog() {
+  // KomiRemote does not offer RustDesk Pro deployment.
+  if (isKomiRemote) return;
   gFFI.dialogManager.dismissByTag(_deployDialogTag);
   gFFI.dialogManager.show<bool>((setState, close, context) {
     submit() => close(true);
@@ -28,6 +31,7 @@ void showDeployPromptDialog() {
 }
 
 void showDeployDialog() {
+  if (isKomiRemote) return;
   gFFI.dialogManager.dismissByTag(_deployDialogTag);
   final tokenController = TextEditingController();
   final idController = TextEditingController();
