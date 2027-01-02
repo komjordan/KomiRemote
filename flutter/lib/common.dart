@@ -9,8 +9,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_hbb/common/formatter/id_formatter.dart';
 import 'package:flutter_hbb/common/komi_menu_highlight.dart';
+import 'package:flutter_hbb/common/komi_mobile_theme.dart';
 import 'package:flutter_hbb/common/komi_shared_style.dart'
     show komiDropdownMenuColor;
+import 'package:flutter_hbb/desktop/komi_about_palette.dart';
 import 'package:flutter_hbb/desktop/widgets/refresh_wrapper.dart';
 import 'package:flutter_hbb/desktop/widgets/tabbar_widget.dart';
 import 'package:flutter_hbb/main.dart';
@@ -367,32 +369,27 @@ class MyTheme {
   );
 
   static SwitchThemeData switchTheme() {
+    if (isMobile) return komiSwitchTheme(mobile: true);
     return SwitchThemeData(
         splashRadius: (isDesktop || isWebDesktop) ? 0 : kRadialReactionRadius);
   }
 
   static RadioThemeData radioTheme() {
+    if (isMobile) return komiRadioTheme(mobile: true);
     return RadioThemeData(
         splashRadius: (isDesktop || isWebDesktop) ? 0 : kRadialReactionRadius);
   }
 
-  // Checkbox
-  static const CheckboxThemeData checkboxTheme = CheckboxThemeData(
-    splashRadius: 0,
-    shape: RoundedRectangleBorder(
-      borderRadius: BorderRadius.all(
-        Radius.circular(5),
-      ),
-    ),
-  );
+  static CheckboxThemeData checkboxTheme() =>
+      komiCheckboxTheme(mobile: isMobile);
 
   // TextButton
-  // Value is used to calculate "dialog.actionsPadding"
+  // Value is used to calculate "dialog.actionsPadding".
+  // Mobile buttons keep this fixed padding. See [komiMobileTextButtonTheme].
   static const double mobileTextButtonPaddingLR = 20;
 
-  // TextButton on mobile needs a fixed padding, otherwise small buttons
-  // like "OK" has a larger left/right padding.
-  static TextButtonThemeData mobileTextButtonTheme = TextButtonThemeData(
+  // Boutons texte du web mobile, padding fixe.
+  static TextButtonThemeData legacyMobileTextButtonTheme = TextButtonThemeData(
     style: TextButton.styleFrom(
       padding: EdgeInsets.symmetric(horizontal: mobileTextButtonPaddingLR),
       shape: RoundedRectangleBorder(
@@ -472,21 +469,29 @@ class MyTheme {
     hoverColor: isDesktop
         ? KomiPalette.light.accentSoft
         : Color.fromARGB(255, 224, 224, 224),
-    scaffoldBackgroundColor: isDesktop ? KomiPalette.light.bg : Colors.white,
-    dialogBackgroundColor: isDesktop ? KomiPalette.light.panel : Colors.white,
-    appBarTheme: AppBarTheme(
-      shadowColor: Colors.transparent,
-    ),
-    dialogTheme: DialogTheme(
-      elevation: 15,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(18.0),
-        side: BorderSide(
-          width: 1,
-          color: grayBg,
-        ),
-      ),
-    ),
+    scaffoldBackgroundColor: isDesktop
+        ? KomiPalette.light.bg
+        : (isMobile ? KomiPalette.light.bg : Colors.white),
+    dialogBackgroundColor: isDesktop
+        ? KomiPalette.light.panel
+        : (isMobile ? KomiAboutPalette.light.card : Colors.white),
+    appBarTheme: isMobile
+        ? komiMobileAppBarTheme(Brightness.light)
+        : const AppBarTheme(
+            shadowColor: Colors.transparent,
+          ),
+    dialogTheme: isMobile
+        ? komiMobileDialogTheme(Brightness.light)
+        : const DialogTheme(
+            elevation: 15,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.all(Radius.circular(18.0)),
+              side: BorderSide(
+                width: 1,
+                color: grayBg,
+              ),
+            ),
+          ),
     scrollbarTheme: scrollbarTheme,
     inputDecorationTheme: isDesktop
         ? InputDecorationTheme(
@@ -516,12 +521,18 @@ class MyTheme {
             bodyMedium:
                 TextStyle(fontSize: 14, color: Colors.black87, height: 1.25),
             labelLarge: TextStyle(fontSize: 16.0, color: MyTheme.accent80)),
-    cardColor: isDesktop ? KomiPalette.light.card : grayBg,
+    cardColor: isDesktop
+        ? KomiPalette.light.card
+        : (isMobile ? KomiAboutPalette.light.card : grayBg),
+    cardTheme: isMobile ? komiMobileCardTheme(Brightness.light) : null,
     hintColor: Color(0xFFAAAAAA),
     visualDensity: VisualDensity.adaptivePlatformDensity,
-    tabBarTheme: const TabBarTheme(
-      labelColor: Colors.black87,
-    ),
+    iconTheme: isMobile ? komiMobileIconTheme(Brightness.light) : null,
+    tabBarTheme: isMobile
+        ? komiMobileTabBarTheme(Brightness.light)
+        : const TabBarTheme(
+            labelColor: Colors.black87,
+          ),
     tooltipTheme: tooltipTheme(),
     splashColor: (isDesktop || isWebDesktop) ? Colors.transparent : null,
     highlightColor: (isDesktop || isWebDesktop) ? Colors.transparent : null,
@@ -535,11 +546,14 @@ class MyTheme {
               ),
             ),
           )
-        : mobileTextButtonTheme,
+        : (isMobile
+            ? komiMobileTextButtonTheme(Brightness.light)
+            : legacyMobileTextButtonTheme),
     elevatedButtonTheme: ElevatedButtonThemeData(
       style: ElevatedButton.styleFrom(
         backgroundColor: MyTheme.accent,
-        foregroundColor: isDesktop ? KomiPalette.light.onButton : null,
+        foregroundColor:
+            (isDesktop || isMobile) ? KomiPalette.light.onButton : null,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(8.0),
         ),
@@ -556,7 +570,7 @@ class MyTheme {
     ),
     switchTheme: switchTheme(),
     radioTheme: radioTheme(),
-    checkboxTheme: checkboxTheme,
+    checkboxTheme: checkboxTheme(),
     listTileTheme: listTileTheme.copyWith(
       selectedTileColor: KomiMenuHighlight.light.selected,
       selectedColor: KomiMenuHighlight.light.onSelected,
@@ -579,17 +593,27 @@ class MyTheme {
             onSurface: KomiPalette.light.text,
             outline: KomiPalette.light.border,
           )
-        : ColorScheme.light(
-            primary: Colors.blue, secondary: accent, background: grayBg),
-    popupMenuTheme: PopupMenuThemeData(
-        color: isDesktop ? KomiPalette.light.panel : Colors.white,
-        shape: RoundedRectangleBorder(
-          side: BorderSide(
-              color: (isDesktop || isWebDesktop)
-                  ? (isDesktop ? KomiPalette.light.border : Color(0xFFECECEC))
-                  : Colors.transparent),
-          borderRadius: BorderRadius.all(Radius.circular(8.0)),
-        )),
+        : (isMobile
+            ? komiMobileColorScheme(Brightness.light)
+            : const ColorScheme.light(
+                primary: Colors.blue, secondary: accent, background: grayBg)),
+    popupMenuTheme: isMobile
+        ? komiMobilePopupMenuTheme(Brightness.light)
+        : PopupMenuThemeData(
+            color: isDesktop ? KomiPalette.light.panel : Colors.white,
+            shape: RoundedRectangleBorder(
+              side: BorderSide(
+                  color: (isDesktop || isWebDesktop)
+                      ? (isDesktop
+                          ? KomiPalette.light.border
+                          : const Color(0xFFECECEC))
+                      : Colors.transparent),
+              borderRadius: const BorderRadius.all(Radius.circular(8.0)),
+            )),
+    bottomSheetTheme:
+        isMobile ? komiMobileBottomSheetTheme(Brightness.light) : null,
+    bottomNavigationBarTheme:
+        isMobile ? komiMobileNavigationTheme(Brightness.light) : null,
   ).copyWith(
     extensions: <ThemeExtension<dynamic>>[
       isDesktop ? KomiPalette.light.extension : ColorThemeExtension.light,
@@ -602,28 +626,33 @@ class MyTheme {
     hoverColor: isDesktop
         ? KomiPalette.dark.accentSoft
         : Color.fromARGB(255, 45, 46, 53),
-    scaffoldBackgroundColor:
-        isDesktop ? KomiPalette.dark.bg : Color(0xFF18191E),
-    dialogBackgroundColor:
-        isDesktop ? KomiPalette.dark.panel : Color(0xFF18191E),
-    appBarTheme: AppBarTheme(
-      shadowColor: Colors.transparent,
-    ),
-    dialogTheme: DialogTheme(
-      elevation: 15,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(18.0),
-        side: BorderSide(
-          width: 1,
-          color: Color(0xFF24252B),
-        ),
-      ),
-    ),
+    scaffoldBackgroundColor: isDesktop
+        ? KomiPalette.dark.bg
+        : (isMobile ? KomiPalette.dark.bg : const Color(0xFF18191E)),
+    dialogBackgroundColor: isDesktop
+        ? KomiPalette.dark.panel
+        : (isMobile ? KomiAboutPalette.dark.card : const Color(0xFF18191E)),
+    appBarTheme: isMobile
+        ? komiMobileAppBarTheme(Brightness.dark)
+        : const AppBarTheme(
+            shadowColor: Colors.transparent,
+          ),
+    dialogTheme: isMobile
+        ? komiMobileDialogTheme(Brightness.dark)
+        : const DialogTheme(
+            elevation: 15,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.all(Radius.circular(18.0)),
+              side: BorderSide(
+                width: 1,
+                color: Color(0xFF24252B),
+              ),
+            ),
+          ),
     scrollbarTheme: scrollbarThemeDark,
     inputDecorationTheme: (isDesktop || isWebDesktop)
         ? InputDecorationTheme(
-            fillColor:
-                isDesktop ? KomiPalette.dark.card : Color(0xFF24252B),
+            fillColor: isDesktop ? KomiPalette.dark.card : Color(0xFF24252B),
             filled: true,
             isDense: true,
             border: OutlineInputBorder(
@@ -635,10 +664,10 @@ class MyTheme {
         ? const TextTheme(
             titleLarge: TextStyle(fontSize: 19, color: Color(0xFFECEEF1)),
             titleSmall: TextStyle(fontSize: 14, color: Color(0xFFECEEF1)),
-            bodySmall: TextStyle(
-                fontSize: 12, height: 1.25, color: Color(0xFFA7ADB7)),
-            bodyMedium: TextStyle(
-                fontSize: 14, height: 1.25, color: Color(0xFFECEEF1)),
+            bodySmall:
+                TextStyle(fontSize: 12, height: 1.25, color: Color(0xFFA7ADB7)),
+            bodyMedium:
+                TextStyle(fontSize: 14, height: 1.25, color: Color(0xFFECEEF1)),
             labelLarge: TextStyle(
               fontSize: 16.0,
               fontWeight: FontWeight.bold,
@@ -656,11 +685,17 @@ class MyTheme {
               color: accent80,
             ),
           ),
-    cardColor: isDesktop ? KomiPalette.dark.card : Color(0xFF24252B),
+    cardColor: isDesktop
+        ? KomiPalette.dark.card
+        : (isMobile ? KomiAboutPalette.dark.card : const Color(0xFF24252B)),
+    cardTheme: isMobile ? komiMobileCardTheme(Brightness.dark) : null,
     visualDensity: VisualDensity.adaptivePlatformDensity,
-    tabBarTheme: const TabBarTheme(
-      labelColor: Colors.white70,
-    ),
+    iconTheme: isMobile ? komiMobileIconTheme(Brightness.dark) : null,
+    tabBarTheme: isMobile
+        ? komiMobileTabBarTheme(Brightness.dark)
+        : const TabBarTheme(
+            labelColor: Colors.white70,
+          ),
     tooltipTheme: tooltipTheme(),
     splashColor: (isDesktop || isWebDesktop) ? Colors.transparent : null,
     highlightColor: (isDesktop || isWebDesktop) ? Colors.transparent : null,
@@ -676,11 +711,14 @@ class MyTheme {
               ),
             ),
           )
-        : mobileTextButtonTheme,
+        : (isMobile
+            ? komiMobileTextButtonTheme(Brightness.dark)
+            : legacyMobileTextButtonTheme),
     elevatedButtonTheme: ElevatedButtonThemeData(
       style: ElevatedButton.styleFrom(
         backgroundColor: MyTheme.accent,
-        foregroundColor: isDesktop ? KomiPalette.dark.onButton : Colors.white,
+        foregroundColor:
+            (isDesktop || isMobile) ? KomiPalette.dark.onButton : Colors.white,
         disabledForegroundColor: Colors.white70,
         disabledBackgroundColor: Colors.white10,
         shape: RoundedRectangleBorder(
@@ -690,14 +728,12 @@ class MyTheme {
     ),
     outlinedButtonTheme: OutlinedButtonThemeData(
       style: OutlinedButton.styleFrom(
-        backgroundColor:
-            isDesktop ? KomiPalette.dark.card : Color(0xFF24252B),
+        backgroundColor: isDesktop ? KomiPalette.dark.card : Color(0xFF24252B),
         side: BorderSide(
             color: isDesktop ? KomiPalette.dark.border : Colors.white12,
             width: 0.5),
         disabledForegroundColor: Colors.white70,
-        foregroundColor:
-            isDesktop ? KomiPalette.dark.text : Colors.white70,
+        foregroundColor: isDesktop ? KomiPalette.dark.text : Colors.white70,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(8.0),
         ),
@@ -705,7 +741,7 @@ class MyTheme {
     ),
     switchTheme: switchTheme(),
     radioTheme: radioTheme(),
-    checkboxTheme: checkboxTheme,
+    checkboxTheme: checkboxTheme(),
     listTileTheme: listTileTheme.copyWith(
       selectedTileColor: KomiMenuHighlight.dark.selected,
       selectedColor: KomiMenuHighlight.dark.onSelected,
@@ -728,18 +764,27 @@ class MyTheme {
             onSurface: KomiPalette.dark.text,
             outline: KomiPalette.dark.border,
           )
-        : ColorScheme.dark(
-            primary: Colors.blue,
-            secondary: accent,
-            background: Color(0xFF24252B),
+        : (isMobile
+            ? komiMobileColorScheme(Brightness.dark)
+            : const ColorScheme.dark(
+                primary: Colors.blue,
+                secondary: accent,
+                background: Color(0xFF24252B),
+              )),
+    popupMenuTheme: isMobile
+        ? komiMobilePopupMenuTheme(Brightness.dark)
+        : PopupMenuThemeData(
+            color: isDesktop ? KomiPalette.dark.panel : null,
+            shape: RoundedRectangleBorder(
+              side: BorderSide(
+                  color: isDesktop ? KomiPalette.dark.border : Colors.white24),
+              borderRadius: const BorderRadius.all(Radius.circular(8.0)),
+            ),
           ),
-    popupMenuTheme: PopupMenuThemeData(
-        color: isDesktop ? KomiPalette.dark.panel : null,
-        shape: RoundedRectangleBorder(
-      side: BorderSide(
-          color: isDesktop ? KomiPalette.dark.border : Colors.white24),
-      borderRadius: BorderRadius.all(Radius.circular(8.0)),
-    )),
+    bottomSheetTheme:
+        isMobile ? komiMobileBottomSheetTheme(Brightness.dark) : null,
+    bottomNavigationBarTheme:
+        isMobile ? komiMobileNavigationTheme(Brightness.dark) : null,
   ).copyWith(
     extensions: <ThemeExtension<dynamic>>[
       isDesktop ? KomiPalette.dark.extension : ColorThemeExtension.dark,
@@ -1744,6 +1789,8 @@ class AndroidPermissionManager {
 RadioListTile<T> getRadio<T>(
     Widget title, T toValue, T curValue, ValueChanged<T?>? onChange,
     {bool? dense}) {
+  // Ligne choisie : fond #4FBB85, texte et pastille #10261B.
+  // activeColor gagne sur le thème, y compris quand le radio est vert ailleurs.
   return RadioListTile<T>(
     visualDensity: VisualDensity.compact,
     controlAffinity: ListTileControlAffinity.trailing,
@@ -1752,6 +1799,11 @@ RadioListTile<T> getRadio<T>(
     groupValue: curValue,
     onChanged: onChange,
     dense: dense,
+    // selected ne suit pas groupValue tout seul. Sans lui, le fond vert
+    // et l'encre sombre ne sont pas peints.
+    selected: toValue == curValue,
+    activeColor: KomiMenuHighlight.onGreen,
+    selectedTileColor: KomiMenuHighlight.green,
   );
 }
 

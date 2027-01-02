@@ -10,6 +10,8 @@ import 'package:toggle_switch/toggle_switch.dart';
 import '../../common.dart';
 import '../../common/komi_menu_highlight.dart';
 import '../../common/widgets/dialog.dart';
+import '../../desktop/komi_about_palette.dart';
+import '../komi_mobile_chrome.dart';
 import '../../consts.dart';
 import '../../utils/android_documents.dart';
 
@@ -324,13 +326,12 @@ class _FileManagerPageState extends State<FileManagerPage> {
           centerTitle: true,
           title: ToggleSwitch(
             initialLabelIndex: showLocal ? 0 : 1,
-            activeBgColor: [MyTheme.idColor],
-            inactiveBgColor: Theme.of(context).brightness == Brightness.light
-                ? MyTheme.grayBg
-                : null,
-            inactiveFgColor: Theme.of(context).brightness == Brightness.light
-                ? Colors.black54
-                : null,
+            activeBgColor: const [Color(0xFF4FBB85)],
+            activeFgColor: const Color(0xFF10261B),
+            inactiveBgColor:
+                KomiAboutPalette.of(Theme.of(context).brightness).card,
+            inactiveFgColor:
+                KomiAboutPalette.of(Theme.of(context).brightness).muted,
             totalSwitches: 2,
             minWidth: 100,
             fontSize: 15,
@@ -449,20 +450,28 @@ class _FileManagerPageState extends State<FileManagerPage> {
                       ),
                       value: "folder",
                     ),
-                    PopupMenuItem(
+                    komiMobilePopupItem<String>(
+                      value: "hidden",
                       enabled: currentDir.path != "/",
-                      child: Row(
+                      selected: currentOptions.showHidden,
+                      builder: (foreground) => Row(
                         children: [
                           Icon(
-                              currentOptions.showHidden
-                                  ? Icons.check_box_outlined
-                                  : Icons.check_box_outline_blank,
-                              color: Theme.of(context).iconTheme.color),
-                          SizedBox(width: 5),
-                          Text(translate("Show Hidden Files"))
+                            currentOptions.showHidden
+                                ? Icons.check_box_outlined
+                                : Icons.check_box_outline_blank,
+                            color:
+                                foreground ?? Theme.of(context).iconTheme.color,
+                          ),
+                          const SizedBox(width: 5),
+                          Text(
+                            translate("Show Hidden Files"),
+                            style: foreground == null
+                                ? null
+                                : TextStyle(color: foreground),
+                          ),
                         ],
                       ),
-                      value: "hidden",
                     )
                   ];
                 },
@@ -800,13 +809,6 @@ class _FileManagerViewState extends State<FileManagerView> {
                     : showCheckBox
                         ? Checkbox(
                             value: selected,
-                            fillColor: selected
-                                ? const MaterialStatePropertyAll(
-                                    KomiMenuHighlight.onGreen)
-                                : null,
-                            checkColor: selected
-                                ? KomiMenuHighlight.green
-                                : null,
                             onChanged: (v) {
                               if (v == null) return;
                               if (v && !selected) {
@@ -944,10 +946,17 @@ class _FileManagerViewState extends State<FileManagerView> {
                   tooltip: "",
                   icon: Icon(Icons.sort),
                   itemBuilder: (context) {
+                    final current = controller.sortBy.value;
                     return SortBy.values
-                        .map((e) => PopupMenuItem(
-                              child: Text(translate(e.toString())),
+                        .map((e) => komiMobilePopupItem<SortBy>(
                               value: e,
+                              selected: current == e,
+                              builder: (foreground) => Text(
+                                translate(e.toString()),
+                                style: foreground == null
+                                    ? null
+                                    : TextStyle(color: foreground),
+                              ),
                             ))
                         .toList();
                   },
@@ -1037,10 +1046,22 @@ class BottomSheetBody extends StatelessWidget {
         final bottomInset = mediaQuery.padding.bottom > viewBottomPadding
             ? mediaQuery.padding.bottom
             : viewBottomPadding;
+        final palette = KomiAboutPalette.of(Theme.of(context).brightness);
         return Container(
             decoration: BoxDecoration(
-                color: MyTheme.accent50,
-                borderRadius: BorderRadius.vertical(top: Radius.circular(10))),
+              color: palette.card,
+              borderRadius:
+                  const BorderRadius.vertical(top: Radius.circular(14)),
+            ),
+            foregroundDecoration: BoxDecoration(
+              borderRadius:
+                  const BorderRadius.vertical(top: Radius.circular(14)),
+              border: Border(
+                top: BorderSide(color: palette.cardBorder),
+                left: BorderSide(color: palette.cardBorder),
+                right: BorderSide(color: palette.cardBorder),
+              ),
+            ),
             child: SafeArea(
               top: false,
               minimum: EdgeInsets.only(bottom: bottomInset),

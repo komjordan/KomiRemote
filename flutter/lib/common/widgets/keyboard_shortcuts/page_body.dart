@@ -28,6 +28,7 @@ import 'package:flutter/material.dart';
 
 import '../../../common.dart';
 import '../../../consts.dart';
+import '../../../desktop/komi_about_palette.dart';
 import '../../../desktop/komi_tool_icon.dart';
 import '../../../models/platform_model.dart';
 import '../../../models/shortcut_model.dart';
@@ -224,7 +225,7 @@ class KeyboardShortcutsPageBodyState extends State<KeyboardShortcutsPageBody> {
           widget.headerBanner!,
           const SizedBox(height: 12),
         ],
-        if (widget.showMasterToggles) ...[
+        if (widget.showMasterToggles && widget.compact) ...[
           _toggleRow(
             enabled,
             'Enable keyboard shortcuts in remote session',
@@ -237,6 +238,25 @@ class KeyboardShortcutsPageBodyState extends State<KeyboardShortcutsPageBody> {
               (v) => _setPassThrough(v),
             ),
         ],
+        if (widget.showMasterToggles && !widget.compact)
+          _mobileCard(
+            context,
+            Column(
+              children: [
+                _toggleRow(
+                  enabled,
+                  'Enable keyboard shortcuts in remote session',
+                  (v) => _setEnabled(v),
+                ),
+                if (enabled)
+                  _toggleRow(
+                    ShortcutModel.isPassThrough(),
+                    'Pass-through to remote',
+                    (v) => _setPassThrough(v),
+                  ),
+              ],
+            ),
+          ),
         const SizedBox(height: 8),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 8),
@@ -257,6 +277,20 @@ class KeyboardShortcutsPageBodyState extends State<KeyboardShortcutsPageBody> {
             ],
           ),
       ],
+    );
+  }
+
+  Widget _mobileCard(BuildContext context, Widget child) {
+    final palette = KomiAboutPalette.of(Theme.of(context).brightness);
+    return Container(
+      margin: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
+      decoration: BoxDecoration(
+        color: palette.card,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: palette.cardBorder),
+      ),
+      child: child,
     );
   }
 
@@ -298,7 +332,7 @@ class KeyboardShortcutsPageBodyState extends State<KeyboardShortcutsPageBody> {
   /// the same indent (a subgroup is a sibling of the direct items, just
   /// with its own nested entries below).
   Widget _buildGroup(BuildContext context, KeyboardShortcutActionGroup group) {
-    return Column(
+    final column = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         const SizedBox(height: 12),
@@ -314,6 +348,11 @@ class KeyboardShortcutsPageBodyState extends State<KeyboardShortcutsPageBody> {
               _buildSubgroup(context, child),
           },
       ],
+    );
+    if (widget.compact) return column;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: _mobileCard(context, column),
     );
   }
 
@@ -342,6 +381,12 @@ class KeyboardShortcutsPageBodyState extends State<KeyboardShortcutsPageBody> {
     // Subgroup heading nests one step under the top heading — same indent
     // as a top-level direct item, so the two line up at the same x.
     final indent = isSub ? _kIndentStep : 0.0;
+    final palette = KomiAboutPalette.of(Theme.of(context).brightness);
+    final Color headingColor = widget.compact
+        ? (isSub
+            ? Theme.of(context).hintColor
+            : Theme.of(context).colorScheme.primary)
+        : (isSub ? palette.muted : palette.accent);
     return Padding(
       padding: EdgeInsets.only(left: 8 + indent, right: 8),
       child: Row(
@@ -350,9 +395,7 @@ class KeyboardShortcutsPageBodyState extends State<KeyboardShortcutsPageBody> {
             translate(titleKey),
             style: TextStyle(
               fontWeight: isSub ? FontWeight.w500 : FontWeight.w600,
-              color: isSub
-                  ? Theme.of(context).hintColor
-                  : Theme.of(context).colorScheme.primary,
+              color: headingColor,
             ),
           ),
           const SizedBox(width: 8),

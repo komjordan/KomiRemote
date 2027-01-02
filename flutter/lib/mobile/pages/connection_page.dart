@@ -10,7 +10,9 @@ import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:flutter_hbb/models/peer_model.dart';
 
+import 'package:flutter_hbb/desktop/komi_about_palette.dart';
 import 'package:flutter_hbb/desktop/komi_branding.dart' show isKomiRemote;
+import 'package:flutter_hbb/mobile/komi_mobile_chrome.dart';
 
 import '../../common.dart';
 import '../../common/widgets/peer_tab_page.dart';
@@ -86,15 +88,21 @@ class _ConnectionPageState extends State<ConnectionPage> {
       slivers: [
         SliverList(
             delegate: SliverChildListDelegate([
+          const KomiMobileLogoHeader(),
           if (!bind.isCustomClient() && !isIOS)
             Obx(() => _buildUpdateUI(stateGlobal.updateUrl.value)),
           _buildRemoteIDTextField(),
           if (isIOS)
-            const Padding(
-              padding: EdgeInsets.only(top: 4, bottom: 8, left: 4, right: 4),
+            Padding(
+              padding:
+                  const EdgeInsets.only(top: 4, bottom: 8, left: 4, right: 4),
               child: Text(
                 'Contrôleur uniquement : connexion à un PC, affichage et saisie. Le partage d\'écran de cet iPhone n\'est pas disponible. La caméra et le micro de l\'iPhone ne sont pas émis.',
-                style: TextStyle(fontSize: 13, color: MyTheme.darkGray),
+                style: TextStyle(
+                  fontSize: 13,
+                  color:
+                      KomiAboutPalette.of(Theme.of(context).brightness).muted,
+                ),
               ),
             ),
         ])),
@@ -159,14 +167,16 @@ class _ConnectionPageState extends State<ConnectionPage> {
   /// UI for the remote ID TextField.
   /// Search for a peer and connect to it if the id exists.
   Widget _buildRemoteIDTextField() {
+    final palette = KomiAboutPalette.of(Theme.of(context).brightness);
     final w = SizedBox(
       height: 84,
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 2),
         child: Ink(
           decoration: BoxDecoration(
-            color: Theme.of(context).cardColor,
-            borderRadius: BorderRadius.all(Radius.circular(13)),
+            color: palette.card,
+            borderRadius: const BorderRadius.all(Radius.circular(14)),
+            border: Border.all(color: palette.cardBorder),
           ),
           child: Row(
             children: <Widget>[
