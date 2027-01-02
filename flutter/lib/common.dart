@@ -9,6 +9,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_hbb/common/formatter/id_formatter.dart';
 import 'package:flutter_hbb/common/komi_menu_highlight.dart';
+import 'package:flutter_hbb/common/komi_shared_style.dart'
+    show komiDropdownMenuColor;
 import 'package:flutter_hbb/desktop/widgets/refresh_wrapper.dart';
 import 'package:flutter_hbb/desktop/widgets/tabbar_widget.dart';
 import 'package:flutter_hbb/main.dart';
@@ -54,6 +56,7 @@ import 'common/guarded_async.dart';
 import 'common/launch_args.dart';
 
 export 'common/launch_args.dart';
+export 'common/komi_shared_style.dart' show komiDropdownMenuColor;
 
 final globalKey = GlobalKey<NavigatorState>();
 final navigationBarKey = GlobalKey();
@@ -4033,14 +4036,6 @@ class ComboBox extends StatelessWidget {
     ).marginOnly(bottom: 5);
   }
 }
-
-/// Fill of an open settings menu. Dark uses the card (#25282E). Light uses
-/// the panel, the same white as the About card. [DropdownButton] otherwise
-/// paints [ThemeData.canvasColor] (#303030 when Material 3 is off).
-Color komiDropdownMenuColor(Brightness brightness) =>
-    brightness == Brightness.dark
-        ? KomiPalette.dark.card
-        : KomiPalette.light.panel;
 
 Color? disabledTextColor(BuildContext context, bool enabled) {
   return enabled

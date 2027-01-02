@@ -290,6 +290,34 @@ void main() {
     await lightMouse.removePointer();
   });
 
+  test('shared style is available to desktop and mobile', () {
+    final shared = File('lib/common/komi_shared_style.dart').readAsStringSync();
+    expect(shared, contains('partagé entre le bureau et le mobile'));
+    expect(shared, contains('kKomiSettingsCardRadius'));
+    expect(shared, contains('kKomiSettingsCardDark'));
+    expect(shared, contains('komiSettingsCardFill'));
+    expect(shared, contains('class KomiSettingsSurface'));
+    expect(shared, contains('komiDropdownMenuColor'));
+    expect(shared, contains('KomiMenuHighlight'));
+    expect(shared, contains('KomiDropdownOption'));
+    expect(shared, contains('kKomiDropdownMenuRadius'));
+    expect(shared, contains('Color(0xFFFFFFFF)'));
+    expect(shared, contains('Color(0xFF2E3238)'));
+    expect(shared, contains('Color(0xFFD9DDE2)'));
+    expect(shared, isNot(contains('KomiAboutPalette')));
+    expect(shared, isNot(contains('package:flutter_hbb/desktop')));
+
+    final layout =
+        File('lib/desktop/komi_settings_layout.dart').readAsStringSync();
+    expect(layout, contains("export 'package:flutter_hbb/common/komi_shared_style.dart'"));
+    expect(layout, isNot(contains('class KomiSettingsSurface')));
+    expect(layout, isNot(contains('KomiAboutPalette')));
+
+    final common = File('lib/common.dart').readAsStringSync();
+    expect(common, contains("show komiDropdownMenuColor"));
+    expect(common, isNot(contains('Color komiDropdownMenuColor')));
+  });
+
   test('the key field and the settings cards go through the shared widgets',
       () {
     final dialog = File('lib/mobile/widgets/dialog.dart').readAsStringSync();

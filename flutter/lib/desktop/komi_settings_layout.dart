@@ -1,23 +1,17 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_hbb/common/komi_menu_highlight.dart';
-import 'package:flutter_hbb/desktop/komi_about_palette.dart';
 import 'package:flutter_hbb/desktop/komi_tool_icon.dart';
+
+export 'package:flutter_hbb/common/komi_shared_style.dart'
+    show
+        KomiSettingsSurface,
+        kKomiSettingsCardDark,
+        kKomiSettingsCardRadius,
+        komiSettingsCardFill;
 
 /// About card cap from the validated mockup.
 const double kKomiAboutCardMaxWidth = 980;
-
-/// Same corner radius as the About card.
-const double kKomiSettingsCardRadius = 14;
-
-/// Dark fill is #25282E. The light fill is the About card. Both themes use
-/// that card's border and a radius of 14.
-const Color kKomiSettingsCardDark = Color(0xFF25282E);
-
-Color komiSettingsCardFill(Brightness brightness) =>
-    brightness == Brightness.dark
-        ? kKomiSettingsCardDark
-        : KomiAboutPalette.light.card;
 
 /// « Modifier le nom ».
 ///
@@ -33,35 +27,6 @@ Color komiSettingsCardFill(Brightness brightness) =>
 bool komiChangeIdEnabled({required bool locked, required int connectStatus}) {
   if (locked) return false;
   return connectStatus >= 0;
-}
-
-/// Rounded settings panel. Replaces the Material card (radius 4, no border).
-class KomiSettingsSurface extends StatelessWidget {
-  final Widget child;
-  final EdgeInsetsGeometry margin;
-
-  const KomiSettingsSurface({
-    Key? key,
-    required this.child,
-    this.margin = const EdgeInsets.only(top: 12),
-  }) : super(key: key);
-
-  @override
-  Widget build(BuildContext context) {
-    final brightness = Theme.of(context).brightness;
-    final palette = KomiAboutPalette.of(brightness);
-    return Container(
-      key: const Key('komi-settings-surface'),
-      margin: margin,
-      decoration: BoxDecoration(
-        color: komiSettingsCardFill(brightness),
-        borderRadius: BorderRadius.circular(kKomiSettingsCardRadius),
-        border: Border.all(color: palette.cardBorder),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: child,
-    );
-  }
 }
 
 /// Single-column cap for the other settings pages. Same as About so a wide
