@@ -46,7 +46,16 @@ void main() {
       expect(komiLeftCopy('create', french: true), 'Créer ce nom');
       expect(komiLeftCopy('available', french: true), 'Nom disponible');
       expect(komiLeftCopy('available', french: false), 'Name available');
+      expect(
+        komiLeftCopy('manual', french: true),
+        'Les connexions nécessitent une acceptation manuelle',
+      );
+      expect(
+        komiLeftCopy('permanent', french: true),
+        'Seul le mot de passe permanent est utilisé',
+      );
       expect(kKomiLeftNameMaxLength, 16);
+      expect(kKomiLeftPermanentPassword, 'use-permanent-password');
     });
 
     test(
@@ -212,6 +221,223 @@ void main() {
     });
   });
 
+  group('mot de passe à usage unique', () {
+    test('le tiret du mode clic n’est pas un mot de passe', () {
+      final view = komiLeftPasswordView(
+        raw: '-',
+        approveMode: 'click',
+        verificationMethod: 'use-temporary-password',
+        french: true,
+      );
+      expect(view.kind, KomiLeftPasswordKind.manualApproval);
+      expect(view.hasSecret, isFalse);
+      expect(view.secret, isNull);
+      expect(
+        view.status,
+        'Les connexions nécessitent une acceptation manuelle',
+      );
+      expect(view.canReveal, isFalse);
+      expect(view.canRefresh, isFalse);
+      expect(view.canCopy, isFalse);
+      expect(komiLeftMaskedPassword('-'), isEmpty);
+      expect(komiLeftPasswordIsPlaceholder('  -  '), isTrue);
+    });
+
+    test('un secret encore présent en mode clic n’est pas affiché', () {
+      final view = komiLeftPasswordView(
+        raw: 'abcd1234',
+        approveMode: 'click',
+        verificationMethod: 'use-both-passwords',
+        french: true,
+      );
+      expect(view.kind, KomiLeftPasswordKind.manualApproval);
+      expect(view.secret, isNull);
+      expect(view.canReveal, isFalse);
+      expect(view.canRefresh, isFalse);
+    });
+
+    test('le mot de passe permanent seul remplace les points', () {
+      final view = komiLeftPasswordView(
+        raw: '-',
+        approveMode: 'password',
+        verificationMethod: kKomiLeftPermanentPassword,
+        french: true,
+      );
+      expect(view.kind, KomiLeftPasswordKind.permanentOnly);
+      expect(view.hasSecret, isFalse);
+      expect(view.status, 'Seul le mot de passe permanent est utilisé');
+      expect(view.canReveal, isFalse);
+      expect(view.canRefresh, isFalse);
+      expect(view.canCopy, isFalse);
+
+      final stale = komiLeftPasswordView(
+        raw: 'abcd1234',
+        approveMode: 'password',
+        verificationMethod: kKomiLeftPermanentPassword,
+        french: false,
+      );
+      expect(stale.secret, isNull);
+      expect(stale.status, 'Only the permanent password is used');
+    });
+
+    test('un vrai mot de passe donne des points visibles et les actions', () {
+      final view = komiLeftPasswordView(
+        raw: 'abcd1234',
+        approveMode: 'password',
+        verificationMethod: 'use-both-passwords',
+        french: true,
+      );
+      expect(view.kind, KomiLeftPasswordKind.oneTime);
+      expect(view.hasSecret, isTrue);
+      expect(view.secret, 'abcd1234');
+      expect(view.status, isEmpty);
+      expect(view.canReveal, isTrue);
+      expect(view.canRefresh, isTrue);
+      expect(view.canCopy, isTrue);
+      expect(komiLeftMaskedPassword(view.secret!), '••••••••');
+      expect(komiLeftMaskedPassword(view.secret!).length, 8);
+    });
+
+    test('un champ vide hors mode clic ne dessine pas un point', () {
+      final view = komiLeftPasswordView(
+        raw: '   ',
+        approveMode: 'password',
+        verificationMethod: 'use-temporary-password',
+        french: true,
+      );
+      expect(view.kind, KomiLeftPasswordKind.unavailable);
+      expect(view.status, 'Mot de passe à usage unique indisponible');
+      expect(view.canReveal, isFalse);
+      expect(view.canRefresh, isFalse);
+      expect(komiLeftMaskedPassword(''), isEmpty);
+    });
+  });
+
+  group('statut du nom et champ plat', () {
+    test('un statut long ne reste pas coincé à côté du bouton', () {
+      expect(
+        komiLeftStatusFitsBesideButton(
+          maxWidth: 232,
+          statusWidth: 170,
+          buttonWidth: 100,
+        ),
+        isFalse,
+      );
+      expect(
+        komiLeftStatusFitsBesideButton(
+          maxWidth: 232,
+          statusWidth: 90,
+          buttonWidth: 100,
+        ),
+        isTrue,
+      );
+      expect(
+        komiLeftStatusFitsBesideButton(
+          maxWidth: 232,
+          statusWidth: 0,
+          buttonWidth: 100,
+        ),
+        isTrue,
+      );
+    });
+
+    test('le statut court reste à côté du bouton, le statut long passe dessous',
+        () {
+      // Roboto widths at the maquette sizes. 232 is the 280 px card, 212 the
+      // 260 px card. The button reserve matches the panel measurement.
+      const button = 72.1 + 28;
+      const available = 76.9 + 19;
+      expect(
+        komiLeftStatusFitsBesideButton(
+          maxWidth: 232,
+          statusWidth: available,
+          buttonWidth: button,
+        ),
+        isTrue,
+      );
+      expect(
+        komiLeftStatusFitsBesideButton(
+          maxWidth: 212,
+          statusWidth: available,
+          buttonWidth: button,
+        ),
+        isTrue,
+      );
+      expect(
+        komiLeftStatusFitsBesideButton(
+          maxWidth: 232,
+          statusWidth: 142.7,
+          buttonWidth: button,
+        ),
+        isFalse,
+        reason: 'Service de noms indisponible',
+      );
+      expect(142.7 <= 212, isTrue);
+      expect(156.2 <= 212, isTrue);
+    });
+
+    test('le décor du champ coupe le remplissage et les bordures du thème', () {
+      const theme = InputDecorationTheme(
+        filled: true,
+        fillColor: Color(0xFF25282E),
+        isDense: true,
+        border: OutlineInputBorder(),
+      );
+      final effective = komiLeftFlatFieldDecoration.applyDefaults(theme);
+      expect(effective.filled, isFalse);
+      expect(effective.fillColor, const Color(0xFF25282E));
+      expect(effective.border, InputBorder.none);
+      expect(effective.enabledBorder, InputBorder.none);
+      expect(effective.focusedBorder, InputBorder.none);
+      expect(effective.disabledBorder, InputBorder.none);
+      expect(effective.errorBorder, InputBorder.none);
+      expect(effective.focusedErrorBorder, InputBorder.none);
+    });
+
+    testWidgets('le champ focalisé ou désactivé ne reprend pas le thème',
+        (tester) async {
+      const fill = Color(0xFF25282E);
+      Future<void> pumpField({required bool enabled}) {
+        return tester.pumpWidget(MaterialApp(
+          theme: ThemeData(
+            useMaterial3: false,
+            inputDecorationTheme: const InputDecorationTheme(
+              filled: true,
+              fillColor: fill,
+              border: OutlineInputBorder(),
+            ),
+          ),
+          home: Scaffold(
+            body: TextField(
+              enabled: enabled,
+              decoration: komiLeftFlatFieldDecoration,
+            ),
+          ),
+        ));
+      }
+
+      await pumpField(enabled: true);
+      await tester.tap(find.byType(TextField));
+      await tester.pump();
+      final focused =
+          tester.widget<InputDecorator>(find.byType(InputDecorator));
+      final focusedDecoration = focused.decoration.applyDefaults(
+        Theme.of(tester.element(find.byType(TextField))).inputDecorationTheme,
+      );
+      expect(focusedDecoration.filled, isFalse);
+      expect(focusedDecoration.focusedBorder, InputBorder.none);
+
+      await pumpField(enabled: false);
+      final disabled =
+          tester.widget<InputDecorator>(find.byType(InputDecorator));
+      final disabledDecoration = disabled.decoration.applyDefaults(
+        Theme.of(tester.element(find.byType(TextField))).inputDecorationTheme,
+      );
+      expect(disabledDecoration.filled, isFalse);
+      expect(disabledDecoration.disabledBorder, InputBorder.none);
+    });
+  });
+
   group('garde-fous de source', () {
     late final String panel;
     late final String home;
@@ -261,15 +487,30 @@ void main() {
       expect(panel, contains('Icons.alternate_email'));
       expect(panel, contains('kKomiLeftNameMaxLength'));
       expect(panel, contains('_revealPassword = false'));
-      expect(panel, contains('obscureText: !revealed'));
+      expect(panel, contains('komiLeftFlatFieldDecoration'));
+      expect(panel, contains('komiLeftPasswordView('));
+      expect(panel, contains('approveMode: model.approveMode'));
+      expect(panel, contains('verificationMethod: model.verificationMethod'));
+      expect(panel, contains('komiLeftMaskedPassword('));
+      expect(panel, contains('view.canReveal'));
+      expect(panel, contains('view.canRefresh'));
+      expect(panel, contains('widget.onEditPassword'));
+      expect(panel, contains('onDoubleTap: () => _copyPassword(view)'));
+      expect(logic, contains("approveMode == 'click'"));
+      expect(logic, contains('kKomiLeftPermanentPassword'));
+      expect(logic, contains("value == '-'"));
       expect(panel, contains('Icons.visibility_outlined'));
       expect(panel, contains('Icons.visibility_off_outlined'));
       expect(panel, contains('Icons.refresh'));
       expect(panel, contains('bind.mainUpdateTemporaryPassword()'));
       expect(panel, contains('Icons.edit_outlined'));
-      expect(panel, contains("approveMode != 'click'"));
-      expect(panel, contains('kUsePermanentPassword'));
-      expect(panel, contains("value == '-'"));
+      expect(panel, isNot(contains('obscureText: !revealed')));
+      expect(panel, isNot(contains("fontFamily: 'monospace'")));
+      expect(panel, isNot(contains('setApproveMode')));
+      expect(panel, isNot(contains('setVerificationMethod')));
+      expect(panel, contains('fontSize: 21'));
+      expect(panel, contains('letterSpacing: -0.8'));
+      expect(panel, contains('letterSpacing: revealed ? 0.4 : 4'));
       expect(panel, isNot(contains('debugPrint')));
       expect(panel, isNot(contains('print(')));
       for (final toast in RegExp(r'showToast\(([^;]*)\);').allMatches(panel)) {
@@ -277,6 +518,7 @@ void main() {
         expect(call, isNot(contains('serverPasswd')));
         expect(call, isNot(contains('value')));
         expect(call, isNot(contains('password')));
+        expect(call, isNot(contains('secret')));
       }
     });
 

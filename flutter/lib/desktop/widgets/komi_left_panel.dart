@@ -261,14 +261,24 @@ class _KomiLeftPanelState extends State<KomiLeftPanel> {
     showToast(komiLeftCopy('copied', french: _french));
   }
 
-  void _copyPassword(ServerModel model) {
-    final showOneTime = model.approveMode != 'click' &&
-        model.verificationMethod != kUsePermanentPassword;
-    if (!showOneTime) return;
-    final value = model.serverPasswd.text;
-    if (value.isEmpty || value == '-') return;
-    Clipboard.setData(ClipboardData(text: value));
+  void _copyPassword(KomiLeftPasswordView view) {
+    final secret = view.secret;
+    if (!view.canCopy || secret == null || secret.isEmpty) return;
+    Clipboard.setData(ClipboardData(text: secret));
     showToast(translate('Copied'));
+  }
+
+  double _textWidth(BuildContext context, String text, TextStyle style) {
+    if (text.isEmpty) return 0;
+    final painter = TextPainter(
+      text: TextSpan(text: text, style: style),
+      textDirection: Directionality.of(context),
+      textScaler: MediaQuery.textScalerOf(context),
+      maxLines: 1,
+    )..layout();
+    final width = painter.size.width;
+    painter.dispose();
+    return width;
   }
 
   Future<void> _toggleTheme() async {
@@ -366,7 +376,6 @@ class _KomiLeftPanelState extends State<KomiLeftPanel> {
                         height: 1.2,
                         fontWeight: FontWeight.w600,
                         letterSpacing: -0.8,
-                        fontFamily: 'monospace',
                         color: colors.text,
                       ),
                     ),
@@ -445,15 +454,9 @@ class _KomiLeftPanelState extends State<KomiLeftPanel> {
                   style: TextStyle(
                     fontSize: 14,
                     fontWeight: FontWeight.w500,
-                    fontFamily: 'monospace',
                     color: colors.text,
                   ),
-                  decoration: const InputDecoration(
-                    border: InputBorder.none,
-                    isDense: true,
-                    isCollapsed: true,
-                    contentPadding: EdgeInsets.zero,
-                  ),
+                  decoration: komiLeftFlatFieldDecoration,
                 ).workaroundFreezeLinuxMint(),
               ),
               const SizedBox(width: 8),
@@ -465,18 +468,71 @@ class _KomiLeftPanelState extends State<KomiLeftPanel> {
           ),
         ),
         const SizedBox(height: 11),
-        Row(
-          children: [
-            Expanded(child: _nameStatus(colors, view)),
-            const SizedBox(width: 5),
-            _createButton(colors, french, model, view),
-          ],
-        ),
+        _nameActions(colors, french, model, view),
       ],
     );
   }
 
-  Widget _nameStatus(KomiLeftPalette colors, KomiLeftNameView view) {
+  Widget _nameActions(
+    KomiLeftPalette colors,
+    bool french,
+    ServerModel model,
+    KomiLeftNameView view,
+  ) {
+    final statusStyle = TextStyle(
+      fontSize: 11,
+      height: 1.25,
+      color: colors.muted,
+    );
+    const buttonStyle = TextStyle(fontSize: 12, fontWeight: FontWeight.w600);
+    final label = komiLeftCopy('create', french: french);
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final iconWidth =
+            view.phase == KomiLeftNamePhase.available && view.status.isNotEmpty
+                ? 19.0
+                : 0.0;
+        final sideBySide = komiLeftStatusFitsBesideButton(
+          maxWidth: constraints.maxWidth,
+          statusWidth:
+              _textWidth(context, view.status, statusStyle) + iconWidth,
+          // Horizontal padding, border, and a small safety margin.
+          buttonWidth: _textWidth(context, label, buttonStyle) + 28,
+        );
+        final status = _nameStatus(
+          colors,
+          view,
+          statusStyle,
+          maxLines: sideBySide ? 1 : 2,
+        );
+        final button = _createButton(colors, french, model, view);
+        if (sideBySide) {
+          return Row(
+            children: [
+              Expanded(child: status),
+              const SizedBox(width: 5),
+              button,
+            ],
+          );
+        }
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            status,
+            const SizedBox(height: 6),
+            Align(alignment: Alignment.centerRight, child: button),
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _nameStatus(
+    KomiLeftPalette colors,
+    KomiLeftNameView view,
+    TextStyle statusStyle, {
+    required int maxLines,
+  }) {
     if (view.status.isEmpty) return const SizedBox(height: 16);
     final available = view.phase == KomiLeftNamePhase.available;
     return Row(
@@ -488,9 +544,10 @@ class _KomiLeftPanelState extends State<KomiLeftPanel> {
         Flexible(
           child: Text(
             view.status,
-            maxLines: 2,
+            maxLines: maxLines,
+            softWrap: maxLines > 1,
             overflow: TextOverflow.ellipsis,
-            style: TextStyle(fontSize: 11, color: colors.muted),
+            style: statusStyle,
           ),
         ),
       ],
@@ -525,7 +582,45 @@ class _KomiLeftPanelState extends State<KomiLeftPanel> {
   }
 
   Widget _passwordCard(KomiLeftPalette colors, ServerModel model) {
-    final revealed = _revealPassword;
+    final view = komiLeftPasswordView(
+      raw: model.serverPasswd.text,
+      approveMode: model.approveMode,
+      verificationMethod: model.verificationMethod,
+      french: _french,
+    );
+    final revealed = view.canReveal && _revealPassword;
+    final actions = Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        _KomiBorderIcon(
+          colors: colors,
+          icon: revealed
+              ? Icons.visibility_off_outlined
+              : Icons.visibility_outlined,
+          tooltip: revealed
+              ? translate('komi_hide_password')
+              : translate('komi_show_password'),
+          onPressed: view.canReveal
+              ? () => setState(() => _revealPassword = !revealed)
+              : null,
+        ),
+        const SizedBox(width: 6),
+        _KomiBorderIcon(
+          colors: colors,
+          icon: Icons.refresh,
+          tooltip: translate('Refresh Password'),
+          onPressed:
+              view.canRefresh ? () => bind.mainUpdateTemporaryPassword() : null,
+        ),
+        const SizedBox(width: 6),
+        _KomiBorderIcon(
+          colors: colors,
+          icon: Icons.edit_outlined,
+          tooltip: translate('Change Password'),
+          onPressed: widget.onEditPassword,
+        ),
+      ],
+    );
     return _KomiCard(
       colors: colors,
       child: Column(
@@ -540,60 +635,50 @@ class _KomiLeftPanelState extends State<KomiLeftPanel> {
             ),
           ),
           const SizedBox(height: 13),
-          Row(
-            children: [
-              Expanded(
-                child: GestureDetector(
-                  onDoubleTap: () => _copyPassword(model),
-                  child: TextField(
-                    controller: model.serverPasswd,
-                    readOnly: true,
-                    obscureText: !revealed,
-                    obscuringCharacter: '•',
-                    enableInteractiveSelection: revealed,
-                    style: TextStyle(
-                      fontSize: 17,
-                      height: 1,
-                      letterSpacing: 1,
-                      fontWeight: FontWeight.w500,
-                      fontFamily: 'monospace',
-                      color: colors.text,
+          if (view.hasSecret)
+            Row(
+              children: [
+                Expanded(
+                  child: GestureDetector(
+                    onDoubleTap: () => _copyPassword(view),
+                    child: Text(
+                      revealed
+                          ? view.secret!
+                          : komiLeftMaskedPassword(view.secret!),
+                      maxLines: 1,
+                      softWrap: false,
+                      overflow: TextOverflow.fade,
+                      style: TextStyle(
+                        fontSize: 17,
+                        height: 1,
+                        letterSpacing: revealed ? 0.4 : 4,
+                        fontWeight: FontWeight.w500,
+                        color: colors.text,
+                      ),
                     ),
-                    decoration: const InputDecoration(
-                      border: InputBorder.none,
-                      isCollapsed: true,
-                      contentPadding: EdgeInsets.zero,
-                    ),
-                  ).workaroundFreezeLinuxMint(),
+                  ),
                 ),
-              ),
-              const SizedBox(width: 8),
-              _KomiBorderIcon(
-                colors: colors,
-                icon: revealed
-                    ? Icons.visibility_off_outlined
-                    : Icons.visibility_outlined,
-                tooltip: revealed
-                    ? translate('komi_hide_password')
-                    : translate('komi_show_password'),
-                onPressed: () => setState(() => _revealPassword = !revealed),
-              ),
-              const SizedBox(width: 6),
-              _KomiBorderIcon(
-                colors: colors,
-                icon: Icons.refresh,
-                tooltip: translate('Refresh Password'),
-                onPressed: () => bind.mainUpdateTemporaryPassword(),
-              ),
-              const SizedBox(width: 6),
-              _KomiBorderIcon(
-                colors: colors,
-                icon: Icons.edit_outlined,
-                tooltip: translate('Change Password'),
-                onPressed: widget.onEditPassword,
-              ),
-            ],
-          ),
+                const SizedBox(width: 8),
+                actions,
+              ],
+            )
+          else
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  view.status,
+                  style: TextStyle(
+                    fontSize: 12,
+                    height: 1.35,
+                    fontWeight: FontWeight.w500,
+                    color: colors.muted,
+                  ),
+                ),
+                const SizedBox(height: 10),
+                Align(alignment: Alignment.centerRight, child: actions),
+              ],
+            ),
         ],
       ),
     );
