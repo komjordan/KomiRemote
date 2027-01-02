@@ -17,6 +17,7 @@ const String kKomiLogCollapseFr = 'Réduire';
 const String kKomiLogExpandFr = 'Développer';
 const String kKomiLogEmptyFr = 'Aucune connexion enregistrée';
 const String kKomiLogInProgressFr = 'En cours';
+const String kKomiLogInterruptedFr = 'Interrompue';
 const String kKomiLogColumnDirectionFr = 'Sens';
 const String kKomiLogColumnPeerFr = 'Poste / ID';
 const String kKomiLogColumnWhenFr = 'Date et heure';
@@ -33,6 +34,7 @@ class KomiLogCopy {
   final String expand;
   final String empty;
   final String inProgress;
+  final String interrupted;
   final String columnDirection;
   final String columnPeer;
   final String columnWhen;
@@ -49,6 +51,7 @@ class KomiLogCopy {
     required this.expand,
     required this.empty,
     required this.inProgress,
+    required this.interrupted,
     required this.columnDirection,
     required this.columnPeer,
     required this.columnWhen,
@@ -67,6 +70,7 @@ const KomiLogCopy kKomiLogCopyFr = KomiLogCopy(
   expand: kKomiLogExpandFr,
   empty: kKomiLogEmptyFr,
   inProgress: kKomiLogInProgressFr,
+  interrupted: kKomiLogInterruptedFr,
   columnDirection: kKomiLogColumnDirectionFr,
   columnPeer: kKomiLogColumnPeerFr,
   columnWhen: kKomiLogColumnWhenFr,
@@ -84,6 +88,7 @@ const KomiLogCopy kKomiLogCopyEn = KomiLogCopy(
   expand: 'Expand',
   empty: 'No connection recorded',
   inProgress: 'In progress',
+  interrupted: 'Interrupted',
   columnDirection: 'Direction',
   columnPeer: 'Computer / ID',
   columnWhen: 'Date and time',
@@ -121,6 +126,7 @@ KomiLogCopy komiLogCopyForLocale(
     expand: text('komi_log_expand', kKomiLogCopyEn.expand),
     empty: text('komi_log_empty', kKomiLogCopyEn.empty),
     inProgress: text('komi_log_in_progress', kKomiLogCopyEn.inProgress),
+    interrupted: text('komi_log_interrupted', kKomiLogCopyEn.interrupted),
     columnDirection: kKomiLogCopyEn.columnDirection,
     columnPeer: kKomiLogCopyEn.columnPeer,
     columnWhen: kKomiLogCopyEn.columnWhen,
@@ -151,6 +157,7 @@ KomiLogPeerParts komiLogPeerParts(String peerName, String peerId) {
 }
 
 String komiLogDurationLabel(KomiConnectionLogEntry entry, KomiLogCopy copy) {
+  if (entry.interrupted) return copy.interrupted;
   if (entry.inProgress) return copy.inProgress;
   return komiFormatLogDuration(entry.durationSeconds ?? 0);
 }

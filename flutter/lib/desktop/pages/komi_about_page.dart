@@ -387,22 +387,28 @@ class _KomiAboutPageState extends State<KomiAboutPage> {
     String value, {
     bool mono = false,
   }) {
+    // The mockup uses an inline block: the background hugs the text and
+    // still wraps when the window is too narrow for one line.
     final valueWidget = mono
-        ? Container(
-            width: double.infinity,
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-            decoration: BoxDecoration(
-              color: palette.monoBackground,
-              borderRadius: BorderRadius.circular(6),
-              border: Border.all(color: palette.monoBorder),
-            ),
-            child: SelectableText(
-              value,
-              style: TextStyle(
-                fontFamily: 'monospace',
-                fontSize: 12.5,
-                height: 1.35,
-                color: palette.text,
+        ? Align(
+            alignment: Alignment.centerLeft,
+            child: Container(
+              key: const Key('komi-about-fingerprint'),
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+              decoration: BoxDecoration(
+                color: palette.monoBackground,
+                borderRadius: BorderRadius.circular(6),
+                border: Border.all(color: palette.monoBorder),
+              ),
+              child: SelectableText(
+                value,
+                textWidthBasis: TextWidthBasis.longestLine,
+                style: TextStyle(
+                  fontFamily: 'monospace',
+                  fontSize: 12.5,
+                  height: 1.35,
+                  color: palette.text,
+                ),
               ),
             ),
           )

@@ -148,6 +148,22 @@ void main() {
     expect(find.text('02/01/2027 11:13'), findsOneWidget);
     expect(find.text('RustDesk 1.5.5'), findsOneWidget);
     expect(find.text(_snapshot.fingerprint), findsOneWidget);
+    final fingerprint =
+        tester.getSize(find.byKey(const Key('komi-about-fingerprint')));
+    final fingerprintText = tester.getSize(find.text(_snapshot.fingerprint));
+    final valueColumn = tester.getSize(
+      find
+          .ancestor(
+            of: find.byKey(const Key('komi-about-fingerprint')),
+            matching: find.byType(Align),
+          )
+          .first,
+    );
+    // The background hugs the hash (padding and border only). It does not
+    // stretch to the value column. The glyph width depends on the test font.
+    expect(fingerprint.width, greaterThan(fingerprintText.width));
+    expect(fingerprint.width, lessThan(fingerprintText.width + 40));
+    expect(valueColumn.width, greaterThan(fingerprint.width));
     expect(find.text('Code source'), findsOneWidget);
     expect(find.text('Mentions légales'), findsOneWidget);
     expect(find.text('Licence AGPL-3.0'), findsOneWidget);
@@ -228,6 +244,12 @@ void main() {
     final logo = tester.getRect(find.byKey(const Key('komi-about-logo')));
     final button = tester.getRect(find.text(kKomiAboutUpdateLabel));
     expect(button.top, greaterThan(logo.bottom - 1));
+    final fingerprint =
+        tester.getSize(find.byKey(const Key('komi-about-fingerprint')));
+    final cardWidth = card.width;
+    expect(fingerprint.width, lessThanOrEqualTo(cardWidth));
+    expect(fingerprint.width, greaterThan(40));
+    expect(find.text(_snapshot.fingerprint), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
