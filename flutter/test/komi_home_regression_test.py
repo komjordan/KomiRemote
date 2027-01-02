@@ -24,19 +24,32 @@ class AutomaticNameTests(unittest.TestCase):
         self.assertIn('kKomiDisplayNameOption', home)
         self.assertIn("kOptionKomiDeviceName = 'komi-device-name'", NAME.read_text())
 
-    def test_custom_name_field_replaces_the_hostname_display(self):
+    def test_custom_name_field_keeps_the_hostname_visible(self):
         home = HOME.read_text(encoding='utf-8')
         panel = (ROOT / 'flutter/lib/desktop/widgets/komi_left_panel.dart').read_text(
             encoding='utf-8')
         logic = (ROOT / 'flutter/lib/desktop/widgets/komi_left_panel_logic.dart').read_text(
             encoding='utf-8')
+        names = NAME.read_text(encoding='utf-8')
         self.assertNotIn('Widget _buildDeviceNameDisplay(', home)
         self.assertNotIn('komiAutomaticDeviceName', home)
+        self.assertNotIn('kOptionKomiDeviceName', home)
         self.assertIn('KomiLeftPanel(', home)
         self.assertIn("translate('komi_home_device_name')", panel)
+        self.assertIn('KomiCurrentMachineNameLine(', panel)
+        self.assertIn('if (_confirmedAlias == null)', panel)
+        self.assertIn('komiVisibleMachineName(hostname: hostname)', panel)
+        self.assertIn('Platform.localHostname', panel)
+        self.assertNotIn('kOptionKomiDeviceName', panel)
+        self.assertNotIn('mainSetLocalOption', panel)
+        self.assertNotIn('mainSetOption', panel)
+        self.assertNotIn('text: _machineName', panel)
+        self.assertNotIn('text: hostname', panel)
+        self.assertIn('String komiVisibleMachineName(', names)
         self.assertIn(
             'Choisissez un nom facile à retenir, utilisable à la place de votre ID.',
             logic)
+        self.assertIn("'current': 'Nom actuel'", logic)
         self.assertIn('Créer ce nom', logic)
 
 
