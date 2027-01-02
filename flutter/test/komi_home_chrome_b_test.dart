@@ -1,0 +1,300 @@
+import 'dart:io';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_hbb/desktop/widgets/komi_connect_card.dart';
+import 'package:flutter_hbb/desktop/widgets/komi_peer_card.dart';
+import 'package:flutter_hbb/desktop/widgets/komi_peer_tabs.dart';
+import 'package:flutter_hbb/desktop/widgets/komi_top_bar.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+const _hintFr = 'Saisissez l\u2019ID ou le nom du poste\u2026';
+
+void main() {
+  test('placeholder français du champ de connexion', () {
+    expect(komiConnectFieldHint('fr', 'Enter Remote ID'), _hintFr);
+    expect(komiConnectFieldHint('fr_FR', 'Enter Remote ID'), _hintFr);
+    expect(komiConnectFieldHint('fr-CA', 'Enter Remote ID'), _hintFr);
+    expect(komiConnectFieldHint('en', 'Enter Remote ID'), 'Enter Remote ID');
+    expect(
+        komiConnectFieldHint('en', 'Saisissez l\u2019ID de l\u2019appareil distant'),
+        _hintFr);
+    expect(komiConnectFieldHint('de', 'Remote-ID eingeben'),
+        'Remote-ID eingeben');
+    expect(_hintFr.contains('!'), isFalse);
+    expect(_hintFr.contains('\u2014'), isFalse);
+  });
+
+  test('libellé de version v2.0 sans changer la version produit', () {
+    expect(komiTopBarVersionText(), 'v2.0');
+    expect(komiTopBarVersionText('2.0.0'), 'v2.0');
+    expect(kKomiHomeTabKey, 'Home');
+    expect(kKomiSettingsTabKey, 'Settings');
+  });
+
+  test('le menu expose le nom personnalisé et À propos', () {
+    final actions = komiMainMenuActions(
+      settingsEnabled: true,
+      safetyEnabled: true,
+      networkEnabled: true,
+      aboutEnabled: true,
+      settingsLabel: 'Paramètres',
+      customNameLabel: 'Nom de connexion personnalisé',
+      relayLabel: 'Serveur ID/relais',
+      aboutLabel: 'À propos',
+    );
+    expect(actions.map((action) => action.id), [
+      KomiMainMenuAction.settings,
+      KomiMainMenuAction.customName,
+      KomiMainMenuAction.relay,
+      KomiMainMenuAction.about,
+    ]);
+    for (final action in actions) {
+      expect(action.label.contains('!'), isFalse);
+      expect(action.label.contains('\u2014'), isFalse);
+    }
+
+    final aboutOnly = komiMainMenuActions(
+      settingsEnabled: false,
+      safetyEnabled: false,
+      networkEnabled: false,
+      aboutEnabled: true,
+      settingsLabel: 'Paramètres',
+      customNameLabel: 'Nom de connexion personnalisé',
+      relayLabel: 'Serveur ID/relais',
+      aboutLabel: 'À propos',
+    );
+    expect(aboutOnly.map((action) => action.id), [KomiMainMenuAction.about]);
+  });
+
+  test('onglets des postes et colonnes de la grille', () {
+    expect(komiPeerTabsShowLabels(900), isFalse);
+    expect(komiPeerTabsShowLabels(1099), isFalse);
+    expect(komiPeerTabsShowLabels(1100), isTrue);
+    expect(komiPeerTabsShowLabels(1400), isTrue);
+    expect(komiPeerTabIcon(0), Icons.schedule);
+    expect(komiPeerTabIcon(1), Icons.star_border);
+    expect(komiPeerTabIcon(2), Icons.explore_outlined);
+    expect(komiPeerGridColumns(1084), 5);
+    expect(komiPeerGridColumns(800), 4);
+    expect(komiPeerGridColumns(616), 3);
+    expect(komiPeerGridColumns(400), 2);
+    expect(komiPeerGridColumns(200), 1);
+    expect(komiPeerCardWidth(1084), closeTo((1084 - 12 * 4) / 5, 0.001));
+    expect(komiPeerCardWidth(616), closeTo((616 - 12 * 2) / 3, 0.001));
+    expect(kKomiPeerCardHeight, 122);
+    expect(kKomiTitleBarHeight, 42);
+  });
+
+  test('les fichiers partagés gardent le journal et évitent les onglets dupliqués',
+      () {
+    final tabPage =
+        File('lib/desktop/pages/desktop_tab_page.dart').readAsStringSync();
+    final connection =
+        File('lib/desktop/pages/connection_page.dart').readAsStringSync();
+    final consts = File('lib/consts.dart').readAsStringSync();
+    expect(tabPage.contains('select: false'), isTrue);
+    expect(tabPage.contains('onKomiMenuAction'), isTrue);
+    expect(tabPage.contains('openKomiSettings'), isTrue);
+    expect(tabPage.contains('OutlinedButton'), isFalse);
+    expect(connection.contains('const KomiConnectionLogBand()'), isTrue);
+    expect(connection.contains('KomiConnectCard'), isTrue);
+    expect(connection.contains('KomiConnectSplitButton'), isTrue);
+    expect(connection.contains('_buildKomiConnectionTitle'), isFalse);
+    expect(connection.contains('IDTextInputFormatter'), isTrue);
+    expect(consts.contains('const String kTabLabelHomePage = "Home";'), isTrue);
+    expect(
+        consts.contains('const String kTabLabelSettingPage = "Settings";'),
+        isTrue);
+    expect(consts.contains('kDesktopRemoteTabBarHeight = 28.0'), isTrue);
+  });
+
+  testWidgets('barre du haut : Accueil, Paramètres, v2.0 et menu',
+      (tester) async {
+    tester.view.physicalSize = const Size(1400, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    String? selected;
+    var tab = 0;
+    await tester.pumpWidget(MaterialApp(
+      locale: const Locale('fr'),
+      home: Scaffold(
+        body: KomiTopBar(
+          panel: const Color(0xFF1E2126),
+          background: const Color(0xFF16181C),
+          border: const Color(0xFF353941),
+          text: const Color(0xFFECEEF1),
+          muted: const Color(0xFFA7ADB7),
+          accent: const Color(0xFF4FBB85),
+          accentSoft: const Color(0xFF223A30),
+          logo: const SizedBox(width: 23, height: 23, key: Key('komi-logo')),
+          tabs: const [
+            KomiMainTabSpec(
+              key: kKomiHomeTabKey,
+              label: 'Accueil',
+              icon: Icons.home_outlined,
+            ),
+            KomiMainTabSpec(
+              key: kKomiSettingsTabKey,
+              label: 'Paramètres',
+              icon: Icons.settings_outlined,
+              outlinedWhenIdle: true,
+            ),
+          ],
+          selectedIndex: 0,
+          onSelectTab: (index) => tab = index,
+          menuActions: const [
+            KomiMainMenuAction(
+              KomiMainMenuAction.customName,
+              'Nom de connexion personnalisé',
+              Icons.badge_outlined,
+            ),
+            KomiMainMenuAction(
+              KomiMainMenuAction.about,
+              'À propos',
+              Icons.info_outline,
+            ),
+          ],
+          onMenuAction: (id) => selected = id,
+          windowButtons: const SizedBox(width: 72, height: 28),
+        ),
+      ),
+    ));
+
+    expect(find.text('Accueil'), findsOneWidget);
+    expect(find.text('Paramètres'), findsOneWidget);
+    expect(find.text('v2.0'), findsOneWidget);
+    expect(find.byIcon(Icons.menu), findsOneWidget);
+    expect(find.byKey(const Key('komi-logo')), findsOneWidget);
+
+    await tester.tap(find.text('Paramètres'));
+    await tester.pump();
+    expect(tab, 1);
+
+    await tester.tap(find.byKey(const Key('komi-main-menu')));
+    await tester.pumpAndSettle();
+    expect(find.text('Nom de connexion personnalisé'), findsOneWidget);
+    expect(find.text('À propos'), findsOneWidget);
+    await tester.tap(find.text('Nom de connexion personnalisé'));
+    await tester.pumpAndSettle();
+    expect(selected, KomiMainMenuAction.customName);
+  });
+
+  testWidgets('carte de connexion : titre à gauche, loupe et bouton scindé',
+      (tester) async {
+    tester.view.physicalSize = const Size(1400, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    var connected = 0;
+    Offset? menuAt;
+    await tester.pumpWidget(MaterialApp(
+      theme: ThemeData(brightness: Brightness.dark),
+      home: Scaffold(
+        body: KomiConnectCard(
+          title: 'Contrôler un bureau à distance',
+          helpTooltip: 'Aide',
+          onHelp: () {},
+          input: const TextField(
+            decoration: InputDecoration(
+              hintText: _hintFr,
+              border: InputBorder.none,
+              isCollapsed: true,
+            ),
+          ),
+          connectButton: KomiConnectSplitButton(
+            label: 'Se connecter',
+            menuOpen: false,
+            onConnect: () => connected++,
+            onMenu: (position) => menuAt = position,
+          ),
+        ),
+      ),
+    ));
+
+    final title =
+        tester.widget<Text>(find.byKey(const Key('komi-connect-title')));
+    expect(title.textAlign, TextAlign.left);
+    expect(title.data, 'Contrôler un bureau à distance');
+    expect(find.byKey(const Key('komi-connect-search')), findsOneWidget);
+    expect(find.text(_hintFr), findsOneWidget);
+    expect(find.text('Se connecter'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('komi-connect-button')));
+    await tester.pump();
+    expect(connected, 1);
+
+    await tester.tap(find.byKey(const Key('komi-connect-menu')));
+    await tester.pump();
+    expect(menuAt, isNotNull);
+    expect(menuAt!.dx, greaterThan(0));
+  });
+
+  testWidgets('onglets des postes : libellés larges, icônes et tooltip étroits',
+      (tester) async {
+    Future<void> pumpStrip(double width) {
+      return tester.pumpWidget(MaterialApp(
+        home: MediaQuery(
+          data: MediaQueryData(size: Size(width, 700)),
+          child: const Scaffold(
+            body: KomiPeerTabStrip(
+              tabs: [
+                KomiPeerTabSpec(Icons.schedule, 'Sessions récentes'),
+                KomiPeerTabSpec(Icons.star_border, 'Favoris'),
+                KomiPeerTabSpec(Icons.explore_outlined, 'Réseau'),
+              ],
+              selectedIndex: 0,
+            ),
+          ),
+        ),
+      ));
+    }
+
+    await pumpStrip(900);
+    expect(find.text('Sessions récentes'), findsNothing);
+    expect(find.text('Favoris'), findsNothing);
+    expect(find.text('Réseau'), findsNothing);
+    expect(find.byTooltip('Sessions récentes'), findsOneWidget);
+    expect(find.byTooltip('Favoris'), findsOneWidget);
+    expect(find.byTooltip('Réseau'), findsOneWidget);
+    expect(find.byIcon(Icons.schedule), findsOneWidget);
+    expect(find.byIcon(Icons.star_border), findsOneWidget);
+    expect(find.byIcon(Icons.explore_outlined), findsOneWidget);
+
+    await pumpStrip(1400);
+    expect(find.text('Sessions récentes'), findsOneWidget);
+    expect(find.text('Favoris'), findsOneWidget);
+    expect(find.text('Réseau'), findsOneWidget);
+    expect(find.byTooltip('Sessions récentes'), findsNothing);
+  });
+
+  testWidgets('carte de poste : hauteur, identifiant et menu points',
+      (tester) async {
+    await tester.pumpWidget(MaterialApp(
+      theme: ThemeData(brightness: Brightness.dark),
+      home: const Scaffold(
+        body: Center(
+          child: SizedBox(
+            width: 180,
+            height: kKomiPeerCardHeight,
+            child: KomiPeerCardFace(
+              icon: Icon(Icons.computer, size: kKomiPeerCardIconSize),
+              name: 'Poste atelier',
+              idText: '123 456 789',
+              online: true,
+              onlineTooltip: 'En ligne',
+              trailing: KomiPeerCardDots(),
+            ),
+          ),
+        ),
+      ),
+    ));
+
+    expect(tester.getSize(find.byType(KomiPeerCardFace)).height,
+        kKomiPeerCardHeight);
+    expect(find.text('Poste atelier'), findsOneWidget);
+    expect(find.text('123 456 789'), findsOneWidget);
+    expect(find.text('•••'), findsOneWidget);
+    expect(find.byTooltip('En ligne'), findsOneWidget);
+  });
+}

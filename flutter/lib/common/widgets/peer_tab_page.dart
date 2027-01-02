@@ -25,6 +25,7 @@ import 'package:url_launcher/url_launcher_string.dart';
 
 import '../../common.dart';
 import '../../desktop/komi_branding.dart' show isKomiRemote;
+import '../../desktop/widgets/komi_peer_tabs.dart';
 import '../../models/platform_model.dart';
 
 Color _komiPeerActionColor(BuildContext context,
@@ -126,12 +127,22 @@ class _PeerTabPageState extends State<PeerTabPage>
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Obx(() => SizedBox(
-              height: isKomiRemote ? 36 : 32,
-              child: Container(
-                padding: stateGlobal.isPortrait.isTrue
-                    ? EdgeInsets.symmetric(horizontal: 2)
-                    : null,
-                child: selectionWrap(Row(
+              height: isKomiRemote ? (isMobile ? 36 : 42) : 32,
+              child: DecoratedBox(
+                decoration: isKomiRemote && !isMobile
+                    ? BoxDecoration(
+                        border: Border(
+                          bottom: BorderSide(
+                            color: KomiPalette.of(context).border,
+                          ),
+                        ),
+                      )
+                    : const BoxDecoration(),
+                child: Container(
+                  padding: stateGlobal.isPortrait.isTrue
+                      ? EdgeInsets.symmetric(horizontal: 2)
+                      : null,
+                  child: selectionWrap(Row(
                   crossAxisAlignment: CrossAxisAlignment.center,
                   children: [
                     Expanded(
@@ -143,6 +154,7 @@ class _PeerTabPageState extends State<PeerTabPage>
                       ..._landscapeRightActions(context)
                   ],
                 )),
+                ),
               ),
             ).paddingOnly(right: stateGlobal.isPortrait.isTrue ? 0 : 12)),
         if (isKomiRemote)
@@ -162,6 +174,11 @@ class _PeerTabPageState extends State<PeerTabPage>
   }
 
   Widget _createSwitchBar(BuildContext context) {
+    if (isKomiRemote && !isMobile) {
+      final showLabels =
+          komiPeerTabsShowLabels(MediaQuery.sizeOf(context).width);
+      return _createSwitchBarTabs(context, showLabels: showLabels);
+    }
     return LayoutBuilder(builder: (context, constraints) {
       final windowWidth = MediaQuery.sizeOf(context).width;
       final showLabels = isKomiRemote &&
@@ -195,6 +212,27 @@ class _PeerTabPageState extends State<PeerTabPage>
             bottom: BorderSide(width: 2, color: color!),
           ));
           counter += 1;
+          if (isKomiRemote && !isMobile) {
+            return ReorderableDragStartListener(
+              key: ValueKey(t),
+              index: counter,
+              child: KomiPeerTab(
+                icon: komiPeerTabIcon(t, fallback: model.tabIcon(t)),
+                label: model.tabLabel(t),
+                selected: selected,
+                showLabel: showLabels,
+                accent: KomiPalette.of(context).accent,
+                muted: KomiPalette.of(context).muted,
+                onTap: isOptionFixed(kOptionPeerTabIndex)
+                    ? null
+                    : () async {
+                        await handleTabSelection(t);
+                        await bind.setLocalFlutterOption(
+                            k: kOptionPeerTabIndex, v: t.toString());
+                      },
+              ),
+            );
+          }
           return ReorderableDragStartListener(
               key: ValueKey(t),
               index: counter,
