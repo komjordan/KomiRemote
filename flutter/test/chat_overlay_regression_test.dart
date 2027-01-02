@@ -48,6 +48,10 @@ RawKeyDownEvent _enter({bool shift = false, bool repeat = false}) {
   );
 }
 
+// ChatModel reads the weak target at once. The list keeps each session
+// reachable for its test, which a bare WeakReference does not.
+final _retainedSessions = <_Session>[];
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -57,7 +61,9 @@ void main() {
   setUp(() {
     binding = _Binding();
     platformFFI.setBindingForTesting(binding);
-    chat = ChatModel(WeakReference(_Session()));
+    final session = _Session();
+    _retainedSessions.add(session);
+    chat = ChatModel(WeakReference(session));
   });
 
   tearDown(() {
