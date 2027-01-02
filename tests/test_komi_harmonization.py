@@ -5,8 +5,11 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 HOME = ROOT / "flutter/lib/desktop/pages/desktop_home_page.dart"
 CONNECTION = ROOT / "flutter/lib/desktop/pages/connection_page.dart"
+CONNECT_CARD = ROOT / "flutter/lib/desktop/widgets/komi_connect_card.dart"
 PEERS = ROOT / "flutter/lib/common/widgets/peer_tab_page.dart"
+PEER_TABS = ROOT / "flutter/lib/desktop/widgets/komi_peer_tabs.dart"
 SETTINGS = ROOT / "flutter/lib/desktop/pages/desktop_setting_page.dart"
+THEME = ROOT / "flutter/lib/common.dart"
 UI_INTERFACE = ROOT / "src/ui_interface.rs"
 FR = ROOT / "src/lang/fr.rs"
 EN = ROOT / "src/lang/en.rs"
@@ -31,23 +34,40 @@ class KomiHarmonization(unittest.TestCase):
         self.assertNotIn("suffixIcon: const Icon(Icons.edit_outlined", source)
 
     def test_connect_button_uses_komi_installer_palette(self):
-        source = CONNECTION.read_text(encoding="utf-8")
-        self.assertIn("backgroundColor: MyTheme.accent", source)
-        self.assertIn("foregroundColor: const Color(0xFF10261B)", source)
-        self.assertRegex(
-            source,
-            r"disabledBackgroundColor:\s*MyTheme\.accent\.withOpacity\(0\.55\)",
-        )
-        self.assertIn("borderRadius: BorderRadius.circular(10)", source)
+        # Bouton extrait dans la carte. Le vert est MyTheme.accent, le texte
+        # reste celui de l'installateur. Le bouton scindé est toujours actif :
+        # l'opacité 0,55 ne s'applique pas à un état impossible.
+        page = CONNECTION.read_text(encoding="utf-8")
+        card = CONNECT_CARD.read_text(encoding="utf-8")
+        theme = THEME.read_text(encoding="utf-8")
+        self.assertIn("static const Color accent = Color(0xFF4FBB85)", theme)
+        self.assertIn("const Color kKomiConnectButton = Color(0xFF4FBB85)", card)
+        self.assertIn("const Color kKomiConnectButtonText = Color(0xFF10261B)", card)
+        self.assertIn("color: kKomiConnectButton", card)
+        self.assertIn("color: kKomiConnectButtonText", card)
+        self.assertIn("borderRadius: BorderRadius.circular(10)", card)
+        self.assertIn("KomiConnectSplitButton(", page)
 
     def test_peer_navigation_actions_use_komi_accent(self):
         source = PEERS.read_text(encoding="utf-8")
+        tabs = PEER_TABS.read_text(encoding="utf-8")
         self.assertIn("Color _komiPeerActionColor", source)
         select_all = source.split("Widget selectAll(", 1)[1].split("Widget closeSelection(", 1)[0]
         self.assertIn("color: _komiPeerActionColor(context)", select_all)
         self.assertRegex(source, r"isKomiRemote\s*\?\s*MyTheme\.accent")
         self.assertIn("_komiPeerActionColor(context", source)
-        self.assertIn("colorFilter: svgColor(_komiPeerActionColor(context", source)
+        self.assertIn("accent: KomiPalette.of(context).accent", source)
+        self.assertRegex(source, r"return active \? palette\.accent : palette\.muted")
+        self.assertIn(
+            "color: _komiDesktopToolColor(context, active: true)",
+            source,
+        )
+        self.assertIn(
+            "colorFilter: svgColor(_komiDesktopToolColor(context, active: false))",
+            source,
+        )
+        self.assertRegex(tabs, r"selected \? accent : muted")
+        self.assertIn("const Color(0xFF4FBB85)", tabs)
 
     def test_about_is_simplified_and_has_horizontal_logo(self):
         source = SETTINGS.read_text(encoding="utf-8")
