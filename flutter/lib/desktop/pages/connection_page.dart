@@ -23,6 +23,7 @@ import '../../desktop/widgets/material_mod_popup_menu.dart' as mod_menu;
 import 'package:flutter_hbb/desktop/komi_branding.dart' show isKomiRemote;
 import 'package:flutter_hbb/desktop/komi_connection_log_view.dart';
 import 'package:flutter_hbb/desktop/widgets/komi_connect_card.dart';
+import 'package:flutter_hbb/desktop/komi_tool_icon.dart';
 import 'package:flutter_hbb/desktop/widgets/komi_peer_tabs.dart';
 
 class OnlineStatusWidget extends StatefulWidget {
@@ -690,9 +691,19 @@ class _ConnectionPageState extends State<ConnectionPage>
                       child: _menuOpen.value
                           ? Transform.rotate(
                               angle: pi,
-                              child: Icon(IconFont.more, size: 14),
+                              child: KomiToolIcon(
+                                icon: IconFont.more,
+                                size: 14,
+                                applyTheme: isKomiRemote && !isMobile,
+                                active: true,
+                              ),
                             )
-                          : Icon(IconFont.more, size: 14),
+                          : KomiToolIcon(
+                              icon: IconFont.more,
+                              size: 14,
+                              applyTheme: isKomiRemote && !isMobile,
+                              hoverable: true,
+                            ),
                       onTapDown: (e) {
                         offset = e.globalPosition;
                       },

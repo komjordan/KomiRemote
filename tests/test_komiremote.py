@@ -56,19 +56,19 @@ class BrandPresentation(unittest.TestCase):
         self.assertIn('Purslane Tech Pte. Ltd. All rights reserved.', rc)
 
     def test_about_keeps_required_legal_access_without_removed_project_lines(self):
-        about = (ROOT / 'flutter/lib/desktop/pages/desktop_setting_page.dart').read_text().split('class _AboutState', 1)[1]
-        self.assertIn('_komiAboutInfo(', about)
-        for required in ('Description : Bureau à distance', 'Éditeur : Axel KAMGAING KOM', 'https://komjordan.fr',
-                         "const TextSpan(text: 'Licence : ')", "Text('GNU AGPL-3.0', style: linkStyle)",
-                         "', sans aucune garantie'", 'Version modifiée de RustDesk, 2026.',
-                         'Empreinte numérique', 'LEGAL-NOTICES-KOMIREMOTE.md'):
-            self.assertIn(required, about)
+        about = (ROOT / 'flutter/lib/desktop/pages/komi_about_page.dart').read_text()
+        logic = (ROOT / 'flutter/lib/desktop/komi_about_logic.dart').read_text()
+        for required in ('Bureau à distance', 'Empreinte numérique', 'LEGAL-NOTICES-KOMIREMOTE.md',
+                         'Axel KAMGAING KOM', 'Purslane Tech Pte. Ltd.', 'Licence AGPL-3.0'):
+            self.assertIn(required, logic)
+        self.assertIn('launchUrlString(link.url)', about)
+        self.assertIn('KomiAboutLink(kKomiAboutSourceLabel, kKomiSourceUrl)', logic)
         self.assertNotIn('Fork indépendant de RustDesk OSS', about)
-        # Source link points at the exact published tag.
-        self.assertIn("link('Code source', kKomiSourceUrl, kKomiSourceUrl)", about)
         self.assertNotIn("Projet d'origine", about)
-        # Upstream attribution and access to full legal notices remain visible.
-        self.assertIn('Purslane Tech Pte. Ltd.', about)
+        self.assertNotIn('Éditeur :', about)
+        self.assertNotIn('Éditeur :', logic)
+        self.assertNotIn('Portfolio', about)
+        self.assertNotIn('Fait avec cœur', about)
 
     def test_manual_approval_is_engine_default(self):
         cfg = (ROOT / 'src/komi_config.rs').read_text()

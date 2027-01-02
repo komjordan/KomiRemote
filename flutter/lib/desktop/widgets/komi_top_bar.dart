@@ -8,9 +8,18 @@ const double kKomiTitleBarHeight = 42;
 const String kKomiHomeTabKey = 'Home';
 const String kKomiSettingsTabKey = 'Settings';
 
-/// Libellé court affiché à droite : « v2.0 » pour la version produit 2.0.0.
+/// Badge À propos : fond #1F3A2C, texte #4FBB85, coins très arrondis.
+const Color kKomiVersionBadgeBackground = Color(0xFF1F3A2C);
+const Color kKomiVersionBadgeForeground = Color(0xFF4FBB85);
+const double kKomiVersionBadgeRadius = 20;
+
+/// Libellé du badge : « Version 2.0 » pour la version produit 2.0.0.
 String komiTopBarVersionText([String version = kKomiCurrentVersion]) =>
-    'v${komiProductVersionLabel(version)}';
+    'Version ${komiProductVersionLabel(version)}';
+
+/// Même libellé dans le pied de page, précédé du nom, sans badge.
+String komiFooterVersionText([String version = kKomiCurrentVersion]) =>
+    'KomiRemote ${komiTopBarVersionText(version)}';
 
 String komiMenuTooltip(String languageCode) {
   final code = languageCode.toLowerCase();
@@ -169,15 +178,7 @@ class KomiTopBar extends StatelessWidget {
             ),
           ],
           Expanded(child: _dragArea(const SizedBox.expand())),
-          Text(
-            komiTopBarVersionText(),
-            key: const Key('komi-top-version'),
-            style: TextStyle(
-              fontSize: 11,
-              fontWeight: FontWeight.w400,
-              color: muted,
-            ),
-          ),
+          const KomiVersionBadge(),
           const SizedBox(width: 10),
           PopupMenuButton<String>(
             key: const Key('komi-main-menu'),
@@ -212,6 +213,33 @@ class KomiTopBar extends StatelessWidget {
           const SizedBox(width: 8),
           windowButtons,
         ],
+      ),
+    );
+  }
+}
+
+/// Pastille verte de la version, identique au badge de l'en-tête À propos.
+class KomiVersionBadge extends StatelessWidget {
+  const KomiVersionBadge({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      key: const Key('komi-top-version'),
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+      decoration: const BoxDecoration(
+        color: kKomiVersionBadgeBackground,
+        borderRadius:
+            BorderRadius.all(Radius.circular(kKomiVersionBadgeRadius)),
+      ),
+      child: Text(
+        komiTopBarVersionText(),
+        style: const TextStyle(
+          color: kKomiVersionBadgeForeground,
+          fontSize: 12,
+          height: 1.2,
+          fontWeight: FontWeight.w500,
+        ),
       ),
     );
   }

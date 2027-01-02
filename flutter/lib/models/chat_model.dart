@@ -14,7 +14,7 @@ import 'package:flutter_hbb/models/state_model.dart';
 import 'package:get/get.dart';
 import 'package:uuid/uuid.dart';
 import 'package:window_manager/window_manager.dart';
-import 'package:flutter_svg/flutter_svg.dart';
+import 'package:flutter_hbb/desktop/komi_tool_icon.dart';
 
 import '../consts.dart';
 import '../common.dart';
@@ -287,7 +287,10 @@ class ChatModel with ChangeNotifier {
             }
           },
           backgroundColor: Theme.of(context).colorScheme.primary,
-          child: SvgPicture.asset('assets/chat2.svg'),
+          child: KomiToolIcon(
+            svgAsset: 'assets/chat2.svg',
+            color: Theme.of(context).colorScheme.onPrimary,
+          ),
         ),
       );
     });

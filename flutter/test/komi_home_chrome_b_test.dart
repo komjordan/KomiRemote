@@ -24,11 +24,20 @@ void main() {
     expect(_hintFr.contains('\u2014'), isFalse);
   });
 
-  test('libellé de version v2.0 sans changer la version produit', () {
-    expect(komiTopBarVersionText(), 'v2.0');
-    expect(komiTopBarVersionText('2.0.0'), 'v2.0');
+  test('badge Version 2.0 sans changer la version produit', () {
+    expect(komiTopBarVersionText(), 'Version 2.0');
+    expect(komiTopBarVersionText('2.0.0'), 'Version 2.0');
+    expect(komiTopBarVersionText('2.1.0'), 'Version 2.1');
+    expect(komiFooterVersionText(), 'KomiRemote Version 2.0');
+    expect(kKomiVersionBadgeBackground, const Color(0xFF1F3A2C));
+    expect(kKomiVersionBadgeForeground, const Color(0xFF4FBB85));
+    expect(kKomiVersionBadgeRadius, 20);
     expect(kKomiHomeTabKey, 'Home');
     expect(kKomiSettingsTabKey, 'Settings');
+    for (final label in [komiTopBarVersionText(), komiFooterVersionText()]) {
+      expect(label.contains('!'), isFalse);
+      expect(label.contains('\u2014'), isFalse);
+    }
   });
 
   test('le menu expose le nom personnalisé et À propos', () {
@@ -116,7 +125,7 @@ void main() {
     expect(consts.contains('kDesktopRemoteTabBarHeight = 28.0'), isTrue);
   });
 
-  testWidgets('barre du haut : Accueil, Paramètres, v2.0 et menu',
+  testWidgets('barre du haut : Accueil, Paramètres, badge Version 2.0 et menu',
       (tester) async {
     tester.view.physicalSize = const Size(1400, 900);
     tester.view.devicePixelRatio = 1;
@@ -171,7 +180,19 @@ void main() {
 
     expect(find.text('Accueil'), findsOneWidget);
     expect(find.text('Paramètres'), findsOneWidget);
-    expect(find.text('v2.0'), findsOneWidget);
+    expect(find.text('Version 2.0'), findsOneWidget);
+    expect(find.text('v2.0'), findsNothing);
+    final badge =
+        tester.widget<Container>(find.byKey(const Key('komi-top-version')));
+    final decoration = badge.decoration! as BoxDecoration;
+    expect(decoration.color, kKomiVersionBadgeBackground);
+    expect(
+      decoration.borderRadius,
+      BorderRadius.circular(kKomiVersionBadgeRadius),
+    );
+    final version = tester.widget<Text>(find.text('Version 2.0'));
+    expect(version.style!.color, kKomiVersionBadgeForeground);
+    expect(version.style!.fontSize, 12);
     expect(find.byIcon(Icons.menu), findsOneWidget);
     expect(find.byKey(const Key('komi-logo')), findsOneWidget);
 
@@ -186,6 +207,40 @@ void main() {
     await tester.tap(find.text('Nom de connexion personnalisé'));
     await tester.pumpAndSettle();
     expect(selected, KomiMainMenuAction.customName);
+
+    await tester.pumpWidget(MaterialApp(
+      theme: ThemeData(brightness: Brightness.light),
+      home: Scaffold(
+        body: KomiTopBar(
+          panel: const Color(0xFFFFFFFF),
+          background: const Color(0xFFF6F7F9),
+          border: const Color(0xFFCFD5DC),
+          text: const Color(0xFF202329),
+          muted: const Color(0xFF5F6671),
+          accent: const Color(0xFF238454),
+          accentSoft: const Color(0xFFE7F4ED),
+          tabs: const [
+            KomiMainTabSpec(
+              key: kKomiHomeTabKey,
+              label: 'Accueil',
+              icon: Icons.home_outlined,
+            ),
+          ],
+          selectedIndex: 0,
+          onSelectTab: (_) {},
+          menuActions: const [],
+          windowButtons: const SizedBox(width: 72, height: 28),
+        ),
+      ),
+    ));
+    final lightBadge =
+        tester.widget<Container>(find.byKey(const Key('komi-top-version')));
+    final lightDecoration = lightBadge.decoration! as BoxDecoration;
+    expect(lightDecoration.color, const Color(0xFF1F3A2C));
+    expect(
+      tester.widget<Text>(find.text('Version 2.0')).style!.color,
+      const Color(0xFF4FBB85),
+    );
   });
 
   testWidgets('carte de connexion : titre à gauche, loupe et bouton scindé',

@@ -71,13 +71,15 @@ class KomiHarmonization(unittest.TestCase):
 
     def test_about_is_simplified_and_has_horizontal_logo(self):
         source = SETTINGS.read_text(encoding="utf-8")
+        page = (ROOT / "flutter/lib/desktop/pages/komi_about_page.dart").read_text(encoding="utf-8")
+        logic = (ROOT / "flutter/lib/desktop/komi_about_logic.dart").read_text(encoding="utf-8")
         self.assertNotIn("line('Projet : Fork indépendant de RustDesk OSS')", source)
-        # v15: the source link is back, pinned to the published release tag.
-        self.assertIn("link('Code source', kKomiSourceUrl, kKomiSourceUrl)", source)
+        self.assertNotIn("line('Projet : Fork indépendant de RustDesk OSS')", page)
+        self.assertIn("const KomiAboutPage()", source)
+        self.assertIn("KomiAboutLink(kKomiAboutSourceLabel, kKomiSourceUrl)", logic)
         self.assertNotIn('"Projet d\'origine"', source)
-        self.assertIn("title_suffix: [", source)
-        self.assertIn("Widget _komiAboutLogo()", source)
-        self.assertIn("loadLogo()", source)
+        self.assertNotIn('"Projet d\'origine"', page)
+        self.assertIn("assets/icon.svg", page)
 
     def test_printer_controls_are_hidden_only_for_komiremote(self):
         source = SETTINGS.read_text(encoding="utf-8")

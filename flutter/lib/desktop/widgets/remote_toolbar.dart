@@ -19,6 +19,7 @@ import 'package:window_size/window_size.dart' as window_size;
 
 import '../../common.dart';
 import '../../common/komi_menu_highlight.dart';
+import '../komi_tool_icon.dart';
 import '../../models/model.dart';
 import '../../models/platform_model.dart';
 import '../../common/shared_state.dart';
@@ -356,7 +357,6 @@ class _ToolbarTheme {
   static const Color blueColor = Color(0xFF4FBB85);
   static const Color activeIcon = Color(0xFF10261B);
   static const Color hoverBlueColor = Color(0xFF3FA874);
-  static Color inactiveColor = Colors.grey[800]!;
   static Color hoverInactiveColor = Colors.grey[700]!;
 
   static const Color redColor = Color(0xFFDC3545);
@@ -377,11 +377,12 @@ class _ToolbarTheme {
           ? const Color(0xFFECEEF1)
           : const Color(0xFF202329);
 
-  static Color glyphOn(BuildContext context, Color fill) {
+  static Color glyphOn(BuildContext context, Color fill, {bool hovered = false}) {
     if (fill == blueColor || fill == hoverBlueColor) return activeIcon;
     if (fill == redColor || fill == hoverRedColor) {
       return RemoteToolbarActionButton.defaultForeground;
     }
+    if (hovered) return komiToolAccentColor(Theme.of(context).brightness);
     return neutralIcon(context);
   }
   // kMinInteractiveDimension
@@ -1146,27 +1147,10 @@ class _MainMonitorSwitchButton extends StatelessWidget {
         icon: SizedBox(
           width: _ToolbarTheme.buttonSize,
           height: _ToolbarTheme.buttonSize,
-          child: Stack(
-            alignment: const Alignment(0, -0.125),
-            children: [
-              SvgPicture.asset(
-                'assets/display_switcher.svg',
-                colorFilter:
-                    const ColorFilter.mode(Colors.white, BlendMode.srcIn),
-                width: _ToolbarTheme.buttonSize,
-                height: _ToolbarTheme.buttonSize,
-              ),
-              Text(
-                label,
-                textAlign: TextAlign.center,
-                style: const TextStyle(
-                  color: Colors.black,
-                  fontSize: 11,
-                  height: 1,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-            ],
+          child: KomiMonitorGlyph(
+            label: label,
+            size: _ToolbarTheme.buttonSize,
+            cutout: _ToolbarTheme.neutralFill(context),
           ),
         ),
       );
@@ -1208,8 +1192,8 @@ class _MonitorMenu extends StatelessWidget {
 
   Widget buildMonitorMenu(BuildContext context) {
     final width = SimpleWrapper<double>(0);
-    final monitorsIcon =
-        globalMonitorsWidget(width, Colors.white, Colors.black38);
+    final monitorsIcon = globalMonitorsWidget(width, _ToolbarTheme.activeIcon,
+        _ToolbarTheme.blueColor, Theme.of(context).brightness);
     return _IconSubmenuButton(
         tooltip: 'Select Monitor',
         icon: monitorsIcon,
@@ -1257,8 +1241,8 @@ class _MonitorMenu extends StatelessWidget {
         '${i + 1}',
         style: TextStyle(
           color: i == curDisplay
-              ? _ToolbarTheme.activeIcon
-              : _ToolbarTheme.neutralIcon(context),
+              ? _ToolbarTheme.blueColor
+              : komiToolCutoutColor(Theme.of(context).brightness),
           fontSize: 12,
           fontWeight: FontWeight.bold,
         ),
@@ -1275,8 +1259,8 @@ class _MonitorMenu extends StatelessWidget {
           final width = SimpleWrapper<double>(0);
           Widget? monitorsIcon;
           if (isAllMonitors) {
-            monitorsIcon = globalMonitorsWidget(
-                width, _ToolbarTheme.activeIcon, _ToolbarTheme.blueColor);
+            monitorsIcon = globalMonitorsWidget(width, _ToolbarTheme.activeIcon,
+                _ToolbarTheme.blueColor, Theme.of(context).brightness);
           }
           return _IconMenuButton(
             tooltip: isMulti
@@ -1303,14 +1287,16 @@ class _MonitorMenu extends StatelessWidget {
                     child: Stack(
                       alignment: Alignment.center,
                       children: [
-                        SvgPicture.asset(
-                          "assets/screen.svg",
-                          colorFilter: ColorFilter.mode(
-                              i == display.value
-                                  ? _ToolbarTheme.activeIcon
-                                  : _ToolbarTheme.neutralIcon(context),
-                              BlendMode.srcIn),
-                        ),
+                        i == display.value
+                            ? SvgPicture.asset(
+                                'assets/screen.svg',
+                                colorFilter:
+                                    komiSvgTint(_ToolbarTheme.activeIcon),
+                              )
+                            : const KomiToolIcon(
+                                svgAsset: 'assets/screen.svg',
+                                strong: true,
+                              ),
                         Obx(() => buildOneMonitorButton(context, i, display.value)),
                       ],
                     ),
@@ -1328,8 +1314,8 @@ class _MonitorMenu extends StatelessWidget {
     return monitorList;
   }
 
-  globalMonitorsWidget(
-      SimpleWrapper<double> width, Color activeTextColor, Color activeBgColor) {
+  globalMonitorsWidget(SimpleWrapper<double> width, Color activeTextColor,
+      Color activeBgColor, Brightness brightness) {
     getMonitors() {
       final pi = ffi.ffiModel.pi;
       RxInt display = CurrentDisplayState.find(id);
@@ -1364,7 +1350,9 @@ class _MonitorMenu extends StatelessWidget {
                 color: Colors.grey,
                 width: 1.0,
               ),
-              color: display.value == i ? activeBgColor : Colors.white,
+              color: display.value == i
+                  ? activeBgColor
+                  : komiToolCutoutColor(brightness),
             ),
             child: Center(
                 child: Text(
@@ -1372,7 +1360,7 @@ class _MonitorMenu extends StatelessWidget {
               style: TextStyle(
                 color: display.value == i
                     ? activeTextColor
-                    : _ToolbarTheme.inactiveColor,
+                    : komiToolInkColor(brightness),
                 fontSize: fontSize,
                 fontWeight: FontWeight.bold,
               ),
@@ -2229,7 +2217,12 @@ class _CustomScaleMenuControlsState
               iconSize: 16,
               padding: EdgeInsets.all(1),
               constraints: smallBtnConstraints,
-              icon: const Icon(Icons.remove),
+              icon: const KomiToolIcon(
+                icon: Icons.remove,
+                size: 16,
+                strong: true,
+                hoverable: true,
+              ),
               onPressed: () => nudgeScale(-1),
             ),
           ),
@@ -2240,7 +2233,12 @@ class _CustomScaleMenuControlsState
               iconSize: 16,
               padding: EdgeInsets.all(1),
               constraints: smallBtnConstraints,
-              icon: const Icon(Icons.add),
+              icon: const KomiToolIcon(
+                icon: Icons.add,
+                size: 16,
+                strong: true,
+                hoverable: true,
+              ),
               onPressed: () => nudgeScale(1),
             ),
           ),
@@ -3245,14 +3243,18 @@ class _IconMenuButtonState extends State<_IconMenuButton> {
   Widget build(BuildContext context) {
     assert(widget.assetName != null || widget.icon != null);
     final fill = hover ? widget.hoverColor : widget.color;
-    final icon = widget.icon ??
-        SvgPicture.asset(
-          widget.assetName!,
-          colorFilter: ColorFilter.mode(
-              _ToolbarTheme.glyphOn(context, fill), BlendMode.srcIn),
-          width: _ToolbarTheme.buttonSize,
-          height: _ToolbarTheme.buttonSize,
-        );
+    final icon = KomiIconTone(
+      hovered: hover,
+      child: widget.icon ??
+          SvgPicture.asset(
+            widget.assetName!,
+            colorFilter: ColorFilter.mode(
+                _ToolbarTheme.glyphOn(context, fill, hovered: hover),
+                BlendMode.srcIn),
+            width: _ToolbarTheme.buttonSize,
+            height: _ToolbarTheme.buttonSize,
+          ),
+    );
     var button = SizedBox(
       width: widget.width ?? _ToolbarTheme.buttonSize,
       height: _ToolbarTheme.buttonSize,
@@ -3332,14 +3334,18 @@ class _IconSubmenuButtonState extends State<_IconSubmenuButton> {
   Widget build(BuildContext context) {
     assert(widget.svg != null || widget.icon != null);
     final fill = hover ? widget.hoverColor : widget.color;
-    final icon = widget.icon ??
-        SvgPicture.asset(
-          widget.svg!,
-          colorFilter: ColorFilter.mode(
-              _ToolbarTheme.glyphOn(context, fill), BlendMode.srcIn),
-          width: _ToolbarTheme.buttonSize,
-          height: _ToolbarTheme.buttonSize,
-        );
+    final icon = KomiIconTone(
+      hovered: hover,
+      child: widget.icon ??
+          SvgPicture.asset(
+            widget.svg!,
+            colorFilter: ColorFilter.mode(
+                _ToolbarTheme.glyphOn(context, fill, hovered: hover),
+                BlendMode.srcIn),
+            width: _ToolbarTheme.buttonSize,
+            height: _ToolbarTheme.buttonSize,
+          ),
+    );
     final menuActivity = _RemoteToolbarMenuActivityScope.maybeOf(context);
     final menuChildren = widget.menuChildrenGetter(this).map((e) {
       final tracked = _buildPointerTrackWidget(e, widget.ffi);
@@ -4080,27 +4086,11 @@ class _MinimizedMonitorSwitchButton extends StatelessWidget {
               return null;
             }),
           ),
-          child: Stack(
-            alignment: const Alignment(0, -0.125),
-            children: [
-              SvgPicture.asset(
-                'assets/display_switcher.svg',
-                colorFilter:
-                    ColorFilter.mode(
-                        _ToolbarTheme.neutralIcon(context), BlendMode.srcIn),
-                width: iconSize,
-                height: iconSize,
-              ),
-              Text(
-                label,
-                style: TextStyle(
-                  color: _ToolbarTheme.neutralIcon(context),
-                  fontSize: 9,
-                  height: 1,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-            ],
+          child: KomiHoverTone(
+            child: KomiMonitorGlyph(
+              label: label,
+              size: iconSize,
+            ),
           ),
         ),
       );

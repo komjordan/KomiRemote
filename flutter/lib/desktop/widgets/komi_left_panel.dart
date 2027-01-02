@@ -1,9 +1,11 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_hbb/common.dart';
 import 'package:flutter_hbb/common/formatter/id_formatter.dart' show trimID;
+import 'package:flutter_hbb/desktop/komi_device_name.dart';
 import 'package:flutter_hbb/desktop/komi_public_names.dart';
 import 'package:flutter_hbb/desktop/widgets/komi_left_panel_logic.dart';
 import 'package:flutter_hbb/models/platform_model.dart';
@@ -15,7 +17,8 @@ export 'komi_left_panel_logic.dart';
 /// Left column of the desktop home screen, matched to mockup C-final.
 ///
 /// The ID gear inherited from RustDesk is intentionally absent. ID and name
-/// settings stay on the Paramètres page (Sécurité).
+/// settings stay on the Paramètres page (Sécurité). Without a reserved custom
+/// name, the card shows the live machine name above an empty creation field.
 class KomiLeftPanel extends StatefulWidget {
   final bool showIdentity;
   final VoidCallback? onEditPassword;
@@ -68,6 +71,19 @@ class _KomiLeftPanelState extends State<KomiLeftPanel> {
     final value = komiActivePublicName.value;
     if (value != null && validKomiAlias(value)) return value;
     return null;
+  }
+
+  /// Live hostname, the same fallback the home screen showed before.
+  /// The legacy local alias is not read, and this value stays out of the
+  /// creation field and the name registry.
+  String get _machineName {
+    var hostname = '';
+    try {
+      hostname = Platform.localHostname;
+    } catch (_) {
+      hostname = '';
+    }
+    return komiVisibleMachineName(hostname: hostname);
   }
 
   void _onConfirmedName() {
@@ -297,9 +313,11 @@ class _KomiLeftPanelState extends State<KomiLeftPanel> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const Padding(
-            padding: EdgeInsets.fromLTRB(18, 18, 18, 23),
-            child: _KomiBrand(),
+          const KomiLogoZoneBackdrop(
+            child: Padding(
+              padding: EdgeInsets.fromLTRB(18, 18, 18, 23),
+              child: _KomiBrand(),
+            ),
           ),
           if (widget.showIdentity)
             Padding(
@@ -432,6 +450,15 @@ class _KomiLeftPanelState extends State<KomiLeftPanel> {
           ),
         ),
         const SizedBox(height: 12),
+        if (_confirmedAlias == null) ...[
+          KomiCurrentMachineNameLine(
+            name: _machineName,
+            french: french,
+            labelColor: colors.muted,
+            nameColor: colors.text,
+          ),
+          const SizedBox(height: 12),
+        ],
         Container(
           height: 40,
           padding: const EdgeInsets.symmetric(horizontal: 10),

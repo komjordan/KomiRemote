@@ -11,6 +11,7 @@ import 'package:get/get.dart';
 
 import '../../common.dart';
 import '../komi_menu_highlight.dart';
+import '../../desktop/komi_tool_icon.dart';
 
 class MyGroup extends StatefulWidget {
   final EdgeInsets? menuPadding;
@@ -309,8 +310,15 @@ class _MyGroupState extends State<MyGroup> {
                 Container(
                   width: 20,
                   height: 20,
-                  child: Icon(IconFont.deviceGroupOutline,
-                      color: fg ?? MyTheme.accent, size: 19),
+                  // fg vaut #10261B sur le vert #4FBB85. Sans cela, l'état
+                  // actif repeindrait l'icône en vert d'accent, illisible.
+                  child: KomiToolIcon(
+                    icon: IconFont.deviceGroupOutline,
+                    size: 19,
+                    applyTheme: !isMobile,
+                    color: fg,
+                    fallback: MyTheme.accent,
+                  ),
                 ).marginOnly(right: 4),
                 Expanded(
                     child: Text(name,
