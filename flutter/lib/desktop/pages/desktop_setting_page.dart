@@ -2779,7 +2779,7 @@ List<Widget> _komiAboutInfo(
         margin: const EdgeInsets.only(top: 8, bottom: 10),
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
         decoration: BoxDecoration(
-          color: isDark ? const Color(0xFF171F1C) : MyTheme.grayBg,
+          color: isDark ? const Color(0xFF25282E) : const Color(0xFFECEEF2),
           border: Border.all(color: const Color(0xFF4FBB85), width: 1),
           borderRadius: BorderRadius.circular(8),
         ),
@@ -2797,7 +2797,7 @@ List<Widget> _komiAboutInfo(
                     style: TextStyle(
                         color: isDark
                             ? const Color(0xFFE8ECEA)
-                            : const Color(0xFF171F1C),
+                            : const Color(0xFF202329),
                         fontWeight: FontWeight.w600),
                   ),
                   const SizedBox(height: 6),
@@ -2851,7 +2851,7 @@ List<Widget> _komiAboutInfo(
         margin: const EdgeInsets.only(top: 3, bottom: 6),
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
         decoration: BoxDecoration(
-          color: isDark ? const Color(0xFF171F1C) : MyTheme.grayBg,
+          color: isDark ? const Color(0xFF25282E) : const Color(0xFFECEEF2),
           border: Border.all(color: const Color(0xFF4FBB85), width: 1),
           borderRadius: BorderRadius.circular(6),
         ),
@@ -2860,7 +2860,7 @@ List<Widget> _komiAboutInfo(
           style: TextStyle(
             fontFamily: 'monospace',
             fontSize: 12,
-            color: isDark ? const Color(0xFFE8ECEA) : const Color(0xFF171F1C),
+            color: isDark ? const Color(0xFFDCEBE3) : const Color(0xFF202329),
           ),
         ),
       );
@@ -2873,7 +2873,7 @@ List<Widget> _komiAboutInfo(
         margin: const EdgeInsets.symmetric(horizontal: 4),
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
         decoration: BoxDecoration(
-          color: isDark ? const Color(0xFF171F1C) : MyTheme.grayBg,
+          color: isDark ? const Color(0xFF25282E) : const Color(0xFFECEEF2),
           border: Border.all(color: const Color(0xFF4FBB85), width: 1),
           borderRadius: BorderRadius.circular(8),
         ),
@@ -2885,11 +2885,11 @@ List<Widget> _komiAboutInfo(
               style: TextStyle(
                   color: isDark
                       ? const Color(0xFFE8ECEA)
-                      : const Color(0xFF171F1C)),
+                      : const Color(0xFF202329)),
             ),
             const SizedBox(height: 8),
             Text(
-              'Fait avec cœur dans ce monde chaotique !',
+              'Fait avec cœur dans ce monde chaotique',
               textAlign: TextAlign.center,
               style: TextStyle(
                   color: isDark

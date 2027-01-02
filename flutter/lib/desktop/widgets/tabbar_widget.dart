@@ -600,6 +600,9 @@ class _DesktopTabState extends State<DesktopTab>
   /// Conditions:
   /// - hide single item when only has one item (home) on [DesktopTabPage].
   bool isHideSingleItem() {
+    if (appName == 'KomiRemote' && controller.tabType == DesktopTabType.main) {
+      return false;
+    }
     return state.value.tabs.length == 1 &&
         (controller.tabType == DesktopTabType.main ||
             controller.tabType == DesktopTabType.install);
@@ -961,6 +964,9 @@ class _ListView extends StatelessWidget {
   /// Conditions:
   /// - hide single item when only has one item (home) on [DesktopTabPage].
   bool isHideSingleItem() {
+    if (appName == 'KomiRemote' && controller.tabType == DesktopTabType.main) {
+      return false;
+    }
     return state.value.tabs.length == 1 &&
             controller.tabType == DesktopTabType.main ||
         controller.tabType == DesktopTabType.install;
@@ -1492,6 +1498,30 @@ class TabbarTheme extends ThemeExtension<TabbarTheme> {
       hoverColor: Colors.black26,
       closeHoverColor: Colors.black,
       selectedTabBackgroundColor: Colors.black26);
+
+  static const komiLight = TabbarTheme(
+      selectedTabIconColor: Color(0xFF4FBB85),
+      unSelectedTabIconColor: Color(0xFF5F6671),
+      selectedTextColor: Color(0xFF238454),
+      unSelectedTextColor: Color(0xFF5F6671),
+      selectedIconColor: Color(0xFF202329),
+      unSelectedIconColor: Color(0xFF5F6671),
+      dividerColor: Color(0xFFCFD5DC),
+      hoverColor: Color(0xFFE7F4ED),
+      closeHoverColor: Color(0xFFECEEF2),
+      selectedTabBackgroundColor: Color(0xFFE7F4ED));
+
+  static const komiDark = TabbarTheme(
+      selectedTabIconColor: Color(0xFF4FBB85),
+      unSelectedTabIconColor: Color(0xFFA7ADB7),
+      selectedTextColor: Color(0xFF4FBB85),
+      unSelectedTextColor: Color(0xFFA7ADB7),
+      selectedIconColor: Color(0xFFECEEF1),
+      unSelectedIconColor: Color(0xFFA7ADB7),
+      dividerColor: Color(0xFF353941),
+      hoverColor: Color(0xFF223A30),
+      closeHoverColor: Color(0xFF25282E),
+      selectedTabBackgroundColor: Color(0xFF223A30));
 
   @override
   ThemeExtension<TabbarTheme> copyWith({

@@ -303,6 +303,13 @@ class _PeerCardState extends State<_PeerCard>
             alias: peer.alias, hostname: peer.hostname, id: peer.id)
         : (peer.alias.isEmpty ? formatID(peer.id) : peer.alias);
     final detailName = isKomiRecent ? formatID(peer.id) : nativeDetail;
+    final komiHeader = appName == 'KomiRemote';
+    final headerColor = komiHeader
+        ? KomiPalette.of(context).device
+        : str2color('${peer.id}${peer.platform}', 0x7f);
+    final headerText =
+        komiHeader ? KomiPalette.of(context).deviceText : Colors.white70;
+    final platformGlyph = getPlatformImage(peer.platform, size: 60);
     final child = Card(
       color: Colors.transparent,
       elevation: 0,
@@ -321,7 +328,7 @@ class _PeerCardState extends State<_PeerCard>
               children: [
                 Expanded(
                   child: Container(
-                    color: str2color('${peer.id}${peer.platform}', 0x7f),
+                    color: headerColor,
                     child: Row(
                       children: [
                         Expanded(
@@ -330,8 +337,13 @@ class _PeerCardState extends State<_PeerCard>
                             children: [
                               Container(
                                 padding: const EdgeInsets.all(6),
-                                child:
-                                    getPlatformImage(peer.platform, size: 60),
+                                child: komiHeader
+                                    ? ColorFiltered(
+                                        colorFilter: ColorFilter.mode(
+                                            headerText, BlendMode.srcIn),
+                                        child: platformGlyph,
+                                      )
+                                    : platformGlyph,
                               ),
                               Row(
                                 children: [
@@ -343,8 +355,8 @@ class _PeerCardState extends State<_PeerCard>
                                       waitDuration: const Duration(seconds: 1),
                                       child: Text(
                                         isKomiRecent ? primaryName : detailName,
-                                        style: const TextStyle(
-                                            color: Colors.white70,
+                                        style: TextStyle(
+                                            color: headerText,
                                             fontSize: 12),
                                         textAlign: TextAlign.center,
                                         overflow: TextOverflow.ellipsis,
