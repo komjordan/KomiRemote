@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_hbb/desktop/widgets/komi_left_panel_logic.dart';
@@ -210,6 +212,102 @@ void main() {
     });
   });
 
+  group('garde-fous de source', () {
+    late final String panel;
+    late final String home;
+    late final String logic;
+    late final String tab;
+    late final String settings;
+
+    setUpAll(() {
+      panel =
+          File('lib/desktop/widgets/komi_left_panel.dart').readAsStringSync();
+      home =
+          File('lib/desktop/pages/desktop_home_page.dart').readAsStringSync();
+      logic = File('lib/desktop/widgets/komi_left_panel_logic.dart')
+          .readAsStringSync();
+      tab = File('lib/desktop/pages/desktop_tab_page.dart').readAsStringSync();
+      settings = File('lib/desktop/pages/desktop_setting_page.dart')
+          .readAsStringSync();
+    });
+
+    test('la carte ID a le soleil, la copie, et plus de roue dentée', () {
+      expect(panel, contains('Icons.wb_sunny_outlined'));
+      expect(panel, contains('MyTheme.changeDarkMode'));
+      expect(panel, contains('Icons.content_copy_outlined'));
+      expect(panel, contains("komiLeftCopy('copied'"));
+      expect(panel, isNot(contains('Icons.settings_outlined')));
+      expect(home, isNot(contains('Icons.settings_outlined')));
+      expect(tab, contains('Icons.settings_outlined'));
+      expect(tab, contains('DesktopTabPage.onAddSetting'));
+      expect(settings, contains('changeId()'));
+      expect(settings, contains('Nom de connexion personnalisé'));
+    });
+
+    test(
+        'le nom est branché sur la logique réelle et le mot de passe reste masqué',
+        () {
+      expect(logic, contains('Nom disponible'));
+      expect(panel, isNot(contains('Nom disponible')));
+      expect(panel, contains('KomiNameManagement.configured()'));
+      expect(panel, contains('management.availability'));
+      expect(panel, contains('management.change'));
+      expect(panel, contains('komiNameDialogOperation'));
+      expect(panel, contains('komiActivePublicName.value = alias'));
+      expect(panel, contains('isChangeIdDisabled()'));
+      expect(panel, contains('bind.mainIsInstalled()'));
+      expect(panel, contains('callMainCheckSuperUserPermission()'));
+      expect(panel, contains('bind.mainGetUnlockPin()'));
+      expect(panel, contains('Icons.alternate_email'));
+      expect(panel, contains('kKomiLeftNameMaxLength'));
+      expect(panel, contains('_revealPassword = false'));
+      expect(panel, contains('obscureText: !revealed'));
+      expect(panel, contains('Icons.visibility_outlined'));
+      expect(panel, contains('Icons.visibility_off_outlined'));
+      expect(panel, contains('Icons.refresh'));
+      expect(panel, contains('bind.mainUpdateTemporaryPassword()'));
+      expect(panel, contains('Icons.edit_outlined'));
+      expect(panel, contains("approveMode != 'click'"));
+      expect(panel, contains('kUsePermanentPassword'));
+      expect(panel, contains("value == '-'"));
+      expect(panel, isNot(contains('debugPrint')));
+      expect(panel, isNot(contains('print(')));
+      for (final toast in RegExp(r'showToast\(([^;]*)\);').allMatches(panel)) {
+        final call = toast.group(1)!;
+        expect(call, isNot(contains('serverPasswd')));
+        expect(call, isNot(contains('value')));
+        expect(call, isNot(contains('password')));
+      }
+    });
+
+    test('les cartes sont bordées et l’accueil ne garde que l’intégration', () {
+      expect(panel, contains('Border.all'));
+      expect(panel, contains('BorderRadius.circular(10)'));
+      expect(panel, isNot(contains('_kKomiIdentityAccentWidth')));
+      expect(panel, contains("Image.asset(\n          'assets/icon.png'"));
+      expect(panel, contains("const TextSpan(text: 'Komi')"));
+      expect(panel, contains("text: 'Remote'"));
+      expect(home, contains('KomiLeftPanel('));
+      expect(home, contains('showIdentity: !isOutgoingOnly'));
+      expect(home, contains('SettingsTabKey.safety'));
+      expect(home, contains('komiLeftPanelWidthFor'));
+      expect(home, contains('KomiLeftPalette.of'));
+      expect(home,
+          contains('if (!isKomiRemote || isOutgoingOnly) buildTip(context)'));
+      expect(home, isNot(contains('_buildDeviceNameDisplay')));
+      expect(home, isNot(contains('_buildKomiIdentityBlock')));
+      expect(home, isNot(contains('_buildKomiIdentityAction')));
+      expect(home, isNot(contains('komiAutomaticDeviceName')));
+      expect(home, isNot(contains('kOptionKomiDeviceName')));
+      expect(home,
+          contains('_syncSessionDisplayName(komiActivePublicName.value)'));
+      expect(home, contains('_syncSessionDisplayName(confirmed)'));
+      expect(home, contains('komiScheduleUpdateCheck()'));
+      expect(home, contains('Widget buildHelpCards('));
+      expect(home, contains('Widget buildInstallCard('));
+      expect(home, contains('!isKomiRemote &&'));
+    });
+  });
 }
 
 KomiLeftNameView _view({

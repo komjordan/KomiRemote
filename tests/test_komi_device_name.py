@@ -15,8 +15,11 @@ class KomiDeviceNameIntegration(unittest.TestCase):
         self.assertIn("Config::get_option", connection)
         self.assertIn("pi.hostname =", connection)
         self.assertIn("mainSetLocalOption", home)
-        self.assertIn("komiAutomaticDeviceName", home)
         self.assertIn("mainGetLocalOption", home)
+        self.assertIn("_syncSessionDisplayName", home)
+        self.assertIn("kKomiDisplayNameOption", home)
+        self.assertNotIn("komiAutomaticDeviceName", home)
+        self.assertNotIn("kOptionKomiDeviceName", home)
 
     def test_does_not_change_id_or_protocol_schema(self):
         connection = (ROOT / "src/server/connection.rs").read_text(encoding="utf-8")

@@ -33,7 +33,7 @@ class KomiUiSimplification(unittest.TestCase):
         self.assertIn("BoxConstraints(minHeight: constraints.maxHeight)", source)
         self.assertIn("MainAxisAlignment.spaceBetween", source)
         self.assertNotIn("FutureBuilder<Widget>", source)
-        self.assertIn("isKomiRemote ? 280.0", source)
+        self.assertIn("komiLeftPanelWidthFor", source)
         self.assertIn("_kKomiIdentityAccentHeight", source)
 
     def test_komiremote_main_window_starts_at_920_by_740(self):
@@ -55,10 +55,18 @@ class KomiUiSimplification(unittest.TestCase):
 
     def test_id_gear_alias_and_mode_aware_copy_are_preserved(self):
         source = HOME.read_text(encoding="utf-8")
+        panel = (ROOT / "flutter/lib/desktop/widgets/komi_left_panel.dart").read_text(
+            encoding="utf-8"
+        )
+        tab = (ROOT / "flutter/lib/desktop/pages/desktop_tab_page.dart").read_text(
+            encoding="utf-8"
+        )
         fr = (ROOT / "src/lang/fr.rs").read_text(encoding="utf-8")
         self.assertIn("const Color(0xFF4FBB85)", source)
-        self.assertIn("Icons.settings_outlined", source)
-        self.assertIn("Platform.localHostname", source)
+        self.assertNotIn("Icons.settings_outlined", source)
+        self.assertNotIn("Icons.settings_outlined", panel)
+        self.assertIn("Icons.settings_outlined", tab)
+        self.assertNotIn("Platform.localHostname", source)
         self.assertIn('(\"komi_device_name\", \"Alias\")', fr)
         self.assertIn("model.approveMode == 'click'", source)
         self.assertIn("model.approveMode == 'password'", source)

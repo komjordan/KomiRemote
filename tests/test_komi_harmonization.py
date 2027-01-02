@@ -15,9 +15,18 @@ EN = ROOT / "src/lang/en.rs"
 class KomiHarmonization(unittest.TestCase):
     def test_identity_sections_share_layout_and_action_button(self):
         source = HOME.read_text(encoding="utf-8")
-        self.assertGreaterEqual(source.count("_buildKomiIdentityBlock("), 4)
-        self.assertGreaterEqual(source.count("_buildKomiIdentityAction("), 4)
-        self.assertIn("const double _kKomiIdentityActionSize = 30.0", source)
+        panel = (ROOT / "flutter/lib/desktop/widgets/komi_left_panel.dart").read_text(
+            encoding="utf-8"
+        )
+        self.assertNotIn("_buildKomiIdentityBlock(", source)
+        self.assertNotIn("_buildKomiIdentityAction(", source)
+        self.assertIn("KomiLeftPanel(", source)
+        self.assertIn("Border.all", panel)
+        self.assertIn("BorderRadius.circular(10)", panel)
+        self.assertNotIn("_kKomiIdentityAccentWidth", panel)
+        self.assertNotIn("Icons.settings_outlined", panel)
+        self.assertIn("width: 30", panel)
+        self.assertIn("height: 30", panel)
         self.assertIn("color: MyTheme.accent", source)
         self.assertNotIn("suffixIcon: const Icon(Icons.edit_outlined", source)
 

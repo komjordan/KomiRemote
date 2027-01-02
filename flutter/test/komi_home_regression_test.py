@@ -18,22 +18,26 @@ class AutomaticNameTests(unittest.TestCase):
                          '_deviceNameController', '_deviceNameFocusNode',
                          '_deviceNameSaveTimer'):
             self.assertFalse(obsolete in home, obsolete)
-        self.assertIn('komiAutomaticDeviceName(Platform.localHostname)', home)
+        self.assertNotIn('komiAutomaticDeviceName', home)
+        self.assertIn('KomiLeftPanel(', home)
+        self.assertIn('_syncSessionDisplayName', home)
+        self.assertIn('kKomiDisplayNameOption', home)
         self.assertIn("kOptionKomiDeviceName = 'komi-device-name'", NAME.read_text())
 
-    def test_home_name_is_noneditable_and_info_uses_accessible_button(self):
+    def test_custom_name_field_replaces_the_hostname_display(self):
         home = HOME.read_text(encoding='utf-8')
-        self.assertIn('Widget _buildDeviceNameDisplay(', home)
-        block = home.split('Widget _buildDeviceNameDisplay(')[1].split(
-            'Widget buildPopupMenu(')[0]
-        self.assertNotIn('TextFormField', block)
-        self.assertNotIn('switch2page', block)
-        self.assertIn("translate('komi_home_device_name')", block)
-        self.assertIn('IconButton(', block)
-        self.assertIn('tooltip: customizationHint', block)
-        self.assertIn('Pour modifier ce nom, allez dans Paramètres > Sécurité > Nom de connexion personnalisé.', block)
-        self.assertIn('showDialog<void>', block)
-        self.assertIn('TextOverflow.ellipsis', block)
+        panel = (ROOT / 'flutter/lib/desktop/widgets/komi_left_panel.dart').read_text(
+            encoding='utf-8')
+        logic = (ROOT / 'flutter/lib/desktop/widgets/komi_left_panel_logic.dart').read_text(
+            encoding='utf-8')
+        self.assertNotIn('Widget _buildDeviceNameDisplay(', home)
+        self.assertNotIn('komiAutomaticDeviceName', home)
+        self.assertIn('KomiLeftPanel(', home)
+        self.assertIn("translate('komi_home_device_name')", panel)
+        self.assertIn(
+            'Choisissez un nom facile à retenir, utilisable à la place de votre ID.',
+            logic)
+        self.assertIn('Créer ce nom', logic)
 
 
 class PresentationTests(unittest.TestCase):

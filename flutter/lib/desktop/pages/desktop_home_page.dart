@@ -10,8 +10,8 @@ import 'package:flutter_hbb/common/widgets/animated_rotation_widget.dart';
 import 'package:flutter_hbb/common/widgets/custom_password.dart';
 import 'package:flutter_hbb/consts.dart';
 import 'package:flutter_hbb/desktop/komi_branding.dart';
-import 'package:flutter_hbb/desktop/komi_device_name.dart';
 import 'package:flutter_hbb/common/formatter/id_formatter.dart' show trimID;
+import 'package:flutter_hbb/desktop/widgets/komi_left_panel.dart';
 import 'package:flutter_hbb/desktop/komi_public_names.dart';
 import 'package:flutter_hbb/desktop/komi_update.dart';
 import 'package:flutter_hbb/desktop/komi_update_logic.dart';
@@ -46,7 +46,6 @@ const double _kKomiIdentityAccentWidth = 2.0;
 const double _kKomiIdentityAccentHeight = 52.0;
 const double _kKomiIdentityBlockHeight = 57.0;
 const double _kKomiIdentityVerticalGap = 6.0;
-const double _kKomiIdentityActionSize = 30.0;
 
 class _DesktopHomePageState extends State<DesktopHomePage>
     with AutomaticKeepAliveClientMixin, WidgetsBindingObserver {
@@ -147,7 +146,6 @@ class _DesktopHomePageState extends State<DesktopHomePage>
 
   final RxBool _editHover = false.obs;
   final RxBool _block = false.obs;
-  bool _revealOneTimePassword = false;
 
   final GlobalKey _childKey = GlobalKey();
 
@@ -191,13 +189,21 @@ class _DesktopHomePageState extends State<DesktopHomePage>
           alignment: Alignment.center,
           child: loadPowered(context),
         ),
-      Align(
-        alignment: Alignment.center,
-        child: loadLogo(),
-      ),
-      buildTip(context),
-      if (!isOutgoingOnly) buildIDBoard(context),
-      if (!isOutgoingOnly) buildPasswordBoard(context),
+      if (isKomiRemote)
+        KomiLeftPanel(
+          showIdentity: !isOutgoingOnly,
+          onEditPassword: bind.isDisableSettings()
+              ? null
+              : () => DesktopSettingPage.switch2page(SettingsTabKey.safety),
+        )
+      else
+        Align(
+          alignment: Alignment.center,
+          child: loadLogo(),
+        ),
+      if (!isKomiRemote || isOutgoingOnly) buildTip(context),
+      if (!isOutgoingOnly && !isKomiRemote) buildIDBoard(context),
+      if (!isOutgoingOnly && !isKomiRemote) buildPasswordBoard(context),
     ];
     final helpCard = Obx(() {
       final card = buildHelpCards(stateGlobal.updateUrl.value);
@@ -226,8 +232,13 @@ class _DesktopHomePageState extends State<DesktopHomePage>
     return ChangeNotifierProvider.value(
       value: gFFI.serverModel,
       child: Container(
-        width: isKomiRemote ? 280.0 : (isIncomingOnly ? 280.0 : 200.0),
-        color: Theme.of(context).colorScheme.background,
+        width: isKomiRemote
+            ? komiLeftPanelWidthFor(MediaQuery.sizeOf(context).width,
+                incomingOnly: isIncomingOnly)
+            : (isIncomingOnly ? 280.0 : 200.0),
+        color: isKomiRemote
+            ? KomiLeftPalette.of(Theme.of(context).brightness).panel
+            : Theme.of(context).colorScheme.background,
         child: Stack(
           children: [
             LayoutBuilder(
@@ -297,7 +308,8 @@ class _DesktopHomePageState extends State<DesktopHomePage>
       child: Row(
         children: [
           SizedBox(
-            width: 280,
+            width: komiLeftPanelWidthFor(MediaQuery.sizeOf(context).width,
+                incomingOnly: bind.isIncomingOnly()),
             child: Padding(
               padding: const EdgeInsets.only(left: 16),
               child: Align(
@@ -317,154 +329,8 @@ class _DesktopHomePageState extends State<DesktopHomePage>
     );
   }
 
-  Widget _buildKomiIdentityAction({
-    required IconData icon,
-    required String tooltip,
-    required VoidCallback onTap,
-  }) {
-    final hover = false.obs;
-    return Tooltip(
-      message: tooltip,
-      child: Obx(() => SizedBox(
-            width: _kKomiIdentityActionSize,
-            height: _kKomiIdentityActionSize,
-            child: Material(
-              color: hover.value
-                  ? MyTheme.accent.withOpacity(0.14)
-                  : Colors.transparent,
-              borderRadius: BorderRadius.circular(7),
-              child: InkWell(
-                borderRadius: BorderRadius.circular(7),
-                onTap: onTap,
-                onHover: (value) => hover.value = value,
-                child: Center(
-                  child: Icon(icon, size: 18, color: MyTheme.accent),
-                ),
-              ),
-            ),
-          )),
-    );
-  }
-
-  Widget _buildKomiIdentityBlock({
-    required BuildContext context,
-    required String label,
-    required Widget value,
-    required List<Widget> actions,
-    VoidCallback? onDoubleTap,
-    VoidCallback? onTap,
-    String? tapTooltip,
-    EdgeInsets? margin,
-  }) {
-    final palette = KomiPalette.of(context);
-    return Container(
-      height: _kKomiIdentityBlockHeight,
-      margin: margin ??
-          const EdgeInsets.only(
-            left: _kKomiIdentityLeftMargin,
-            right: _kKomiIdentityRightMargin,
-            top: _kKomiIdentityVerticalGap,
-            bottom: _kKomiIdentityVerticalGap,
-          ),
-      decoration: BoxDecoration(
-        color: palette.card,
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: palette.border),
-      ),
-      child: Row(
-        children: [
-          Container(
-            width: _kKomiIdentityAccentWidth,
-            height: _kKomiIdentityAccentHeight,
-            color: MyTheme.accent,
-          ),
-          const SizedBox(width: _kKomiIdentityInset),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                SizedBox(
-                  height: 22,
-                  child: Align(
-                    alignment: Alignment.centerLeft,
-                    child: Text(
-                      label,
-                      style: TextStyle(
-                        fontSize: 14,
-                        color: Theme.of(context)
-                            .textTheme
-                            .titleLarge
-                            ?.color
-                            ?.withOpacity(0.5),
-                      ),
-                    ),
-                  ),
-                ),
-                Expanded(
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: onTap == null
-                            ? GestureDetector(
-                                onDoubleTap: onDoubleTap,
-                                child: value,
-                              )
-                            : Tooltip(
-                                message: tapTooltip ?? '',
-                                child: MouseRegion(
-                                  cursor: SystemMouseCursors.click,
-                                  child: GestureDetector(
-                                    behavior: HitTestBehavior.opaque,
-                                    onTap: onTap,
-                                    child: AbsorbPointer(child: value),
-                                  ),
-                                ),
-                              ),
-                      ),
-                      SizedBox(
-                        width: _kKomiIdentityActionSize *
-                            actions.length.clamp(1, 4).toDouble(),
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.end,
-                          children: actions,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
   buildIDBoard(BuildContext context) {
     final model = gFFI.serverModel;
-    if (isKomiRemote) {
-      final idBoard = _buildKomiIdentityBlock(
-        context: context,
-        label: translate('ID'),
-        value: TextFormField(
-          controller: model.serverId,
-          readOnly: true,
-          decoration: const InputDecoration(
-            border: InputBorder.none,
-            isDense: true,
-            contentPadding: EdgeInsets.zero,
-          ),
-          style: const TextStyle(fontSize: 22, color: MyTheme.accent),
-        ).workaroundFreezeLinuxMint(),
-        onTap: () {
-          Clipboard.setData(ClipboardData(text: model.serverId.text));
-          showToast('ID copié dans le presse-papiers');
-        },
-        tapTooltip: 'Cliquer pour copier l’ID',
-        actions: [buildPopupMenu(context)],
-      );
-      return Column(children: [idBoard, _buildDeviceNameDisplay(context)]);
-    }
     final idBoard = Container(
       margin: const EdgeInsets.only(
           left: _kKomiIdentityLeftMargin, right: _kKomiIdentityRightMargin),
@@ -535,81 +401,7 @@ class _DesktopHomePageState extends State<DesktopHomePage>
     return idBoard;
   }
 
-  Widget _buildDeviceNameDisplay(BuildContext context) {
-    final rawId = trimID(gFFI.serverModel.serverId.text);
-    final activeName = (_confirmedId == rawId && _confirmedPublicName != null)
-        ? _confirmedPublicName!
-        : (komiActivePublicName.value ?? null);
-    final deviceName = activeName ?? komiAutomaticDeviceName(Platform.localHostname);
-    const customizationHint =
-        'Pour modifier ce nom, allez dans Paramètres > Sécurité > Nom de connexion personnalisé.';
-    return _buildKomiIdentityBlock(
-      context: context,
-      label: translate('komi_home_device_name'),
-      value: Align(
-        alignment: Alignment.centerLeft,
-        child: Text(
-          deviceName,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: activeName != null
-              ? const TextStyle(fontSize: 22, color: MyTheme.accent)
-              : Theme.of(context)
-                  .textTheme
-                  .bodyMedium
-                  ?.copyWith(fontSize: 22),
-        ),
-      ),
-      onTap: activeName == null
-          ? null
-          : () {
-              Clipboard.setData(ClipboardData(text: activeName));
-              showToast('Nom copié dans le presse-papiers');
-            },
-      tapTooltip: activeName == null ? null : 'Cliquer pour copier le nom',
-      actions: [
-        SizedBox(
-          width: _kKomiIdentityActionSize,
-          height: _kKomiIdentityActionSize,
-          child: IconButton(
-            padding: EdgeInsets.zero,
-            tooltip: customizationHint,
-            icon: Icon(Icons.info_outline,
-                size: 18, color: Theme.of(context).colorScheme.primary),
-            onPressed: () => showDialog<void>(
-              context: context,
-              builder: (dialogContext) => AlertDialog(
-                title: Text(translate('komi_home_device_name')),
-                content: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 360),
-                  child: SingleChildScrollView(
-                    child: Text(_confirmedPublicName != null
-                        ? 'Ce nom permet de se connecter à cet appareil sans saisir son ID. $customizationHint'
-                        : 'Nom d’hôte local (aucun nom de connexion confirmé). $customizationHint'),
-                  ),
-                ),
-                actions: [
-                  TextButton(
-                    onPressed: () => Navigator.of(dialogContext).pop(),
-                    child: Text(translate('OK')),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-
   Widget buildPopupMenu(BuildContext context) {
-    if (isKomiRemote) {
-      return _buildKomiIdentityAction(
-        icon: Icons.settings_outlined,
-        tooltip: translate('Settings'),
-        onTap: DesktopTabPage.onAddSetting,
-      );
-    }
     final textColor = Theme.of(context).textTheme.titleLarge?.color;
     RxBool hover = false.obs;
     return InkWell(
@@ -623,7 +415,7 @@ class _DesktopHomePageState extends State<DesktopHomePage>
                 ? Theme.of(context).scaffoldBackgroundColor
                 : Theme.of(context).colorScheme.background,
             child: Icon(
-              isKomiRemote ? Icons.settings_outlined : Icons.more_vert_outlined,
+              Icons.more_vert_outlined,
               size: 20,
               color: hover.value ? textColor : textColor?.withOpacity(0.5),
             ),
@@ -650,55 +442,6 @@ class _DesktopHomePageState extends State<DesktopHomePage>
     final textColor = Theme.of(context).textTheme.titleLarge?.color;
     final showOneTime = model.approveMode != 'click' &&
         model.verificationMethod != kUsePermanentPassword;
-    if (isKomiRemote) {
-      final actions = <Widget>[];
-      if (showOneTime) {
-        actions.add(_buildKomiIdentityAction(
-          icon: _revealOneTimePassword
-              ? Icons.visibility_off_outlined
-              : Icons.visibility_outlined,
-          tooltip: _revealOneTimePassword
-              ? translate('komi_hide_password')
-              : translate('komi_show_password'),
-          onTap: () => setState(
-              () => _revealOneTimePassword = !_revealOneTimePassword),
-        ));
-        actions.add(_buildKomiIdentityAction(
-          icon: Icons.refresh,
-          tooltip: translate('Refresh Password'),
-          onTap: () => bind.mainUpdateTemporaryPassword(),
-        ));
-      }
-      if (!bind.isDisableSettings()) {
-        actions.add(_buildKomiIdentityAction(
-          icon: Icons.edit_outlined,
-          tooltip: translate('Change Password'),
-          onTap: () => DesktopSettingPage.switch2page(SettingsTabKey.safety),
-        ));
-      }
-      return _buildKomiIdentityBlock(
-        context: context,
-        label: translate('One-time Password'),
-        value: TextFormField(
-          controller: model.serverPasswd,
-          readOnly: true,
-          obscureText: !_revealOneTimePassword,
-          decoration: const InputDecoration(
-            border: InputBorder.none,
-            isDense: true,
-            contentPadding: EdgeInsets.zero,
-          ),
-          style: const TextStyle(fontSize: 15),
-        ).workaroundFreezeLinuxMint(),
-        onDoubleTap: showOneTime
-            ? () {
-                Clipboard.setData(ClipboardData(text: model.serverPasswd.text));
-                showToast(translate('Copied'));
-              }
-            : null,
-        actions: actions,
-      );
-    }
     return Container(
       height: _kKomiIdentityBlockHeight,
       margin: const EdgeInsets.only(
