@@ -20,6 +20,7 @@ import 'package:window_manager/window_manager.dart';
 import 'package:visibility_detector/visibility_detector.dart';
 
 import '../../utils/multi_window_manager.dart';
+import 'komi_top_bar.dart';
 
 const double _kTabBarHeight = kDesktopRemoteTabBarHeight;
 const double _kIconSize = 18;
@@ -106,7 +107,7 @@ class DesktopTabController {
 
   int get length => state.value.tabs.length;
 
-  void add(TabInfo tab) {
+  void add(TabInfo tab, {bool select = true}) {
     if (!isDesktop) return;
     final index = state.value.tabs.indexWhere((e) => e.key == tab.key);
     int toIndex;
@@ -119,6 +120,9 @@ class DesktopTabController {
       state.value.scrollController.itemCount = state.value.tabs.length;
       toIndex = state.value.tabs.length - 1;
       assert(toIndex >= 0);
+    }
+    if (!select) {
+      return;
     }
     try {
       // tabPage has not been initialized, call `onSelected` at the end of initState
@@ -252,6 +256,8 @@ class DesktopTab extends StatefulWidget {
   final Color? selectedTabBackgroundColor;
   final Color? unSelectedTabBackgroundColor;
   final Color? selectedBorderColor;
+  final List<KomiMainMenuAction> komiMenuActions;
+  final ValueChanged<String>? onKomiMenuAction;
 
   final DesktopTabController controller;
 
@@ -277,6 +283,8 @@ class DesktopTab extends StatefulWidget {
     this.selectedTabBackgroundColor,
     this.unSelectedTabBackgroundColor,
     this.selectedBorderColor,
+    this.komiMenuActions = const [],
+    this.onKomiMenuAction,
   }) : super(key: key);
 
   static RxString tablabelGetter(String peerId) {
@@ -314,6 +322,8 @@ class _DesktopTabState extends State<DesktopTab>
   Color? get unSelectedTabBackgroundColor =>
       widget.unSelectedTabBackgroundColor;
   Color? get selectedBorderColor => widget.selectedBorderColor;
+  List<KomiMainMenuAction> get komiMenuActions => widget.komiMenuActions;
+  ValueChanged<String>? get onKomiMenuAction => widget.onKomiMenuAction;
   DesktopTabController get controller => widget.controller;
   RxList<String> get invisibleTabKeys => widget.invisibleTabKeys;
   Debouncer get _scrollDebounce => widget._scrollDebounce;
@@ -527,14 +537,18 @@ class _DesktopTabState extends State<DesktopTab>
       Obx(() {
         if (stateGlobal.showTabBar.isTrue &&
             !(kUseCompatibleUiMode && isHideSingleItem())) {
-          final showBottomDivider = _showTabBarBottomDivider(tabType);
+          final komiMainBar =
+              appName == 'KomiRemote' && tabType == DesktopTabType.main;
+          final showBottomDivider =
+              !komiMainBar && _showTabBarBottomDivider(tabType);
+          final barHeight =
+              komiMainBar ? kKomiTitleBarHeight : _kTabBarHeight;
           return SizedBox(
-            height: _kTabBarHeight,
+            height: barHeight,
             child: Column(
               children: [
                 SizedBox(
-                  height:
-                      showBottomDivider ? _kTabBarHeight - 1 : _kTabBarHeight,
+                  height: showBottomDivider ? barHeight - 1 : barHeight,
                   child: _buildBar(),
                 ),
                 if (showBottomDivider)
@@ -609,6 +623,9 @@ class _DesktopTabState extends State<DesktopTab>
   }
 
   Widget _buildBar() {
+    if (appName == 'KomiRemote' && tabType == DesktopTabType.main) {
+      return _buildKomiMainBar();
+    }
     final isIncomingHomePage = bind.isIncomingOnly() && isInHomePage();
     return Row(
       children: [
@@ -712,6 +729,75 @@ class _DesktopTabState extends State<DesktopTab>
         ).paddingOnly(left: 10)
       ],
     );
+  }
+
+  Widget _buildKomiMainBar() {
+    final palette = KomiPalette.of(context);
+    void onBarTap() {
+      final isIncomingHomePage = bind.isIncomingOnly() && isInHomePage();
+      if (!isIncomingHomePage && showMaximize) {
+        final current = DateTime.now().millisecondsSinceEpoch;
+        final elapsed = current - _lastClickTime;
+        _lastClickTime = current;
+        if (elapsed < bind.getDoubleClickTime()) {
+          toggleMaximize(isMainWindow)
+              .then((value) => stateGlobal.setMaximized(value));
+        }
+      }
+    }
+
+    return Obx(() {
+      final tabs = state.value.tabs;
+      final selected = state.value.selected;
+      return KomiTopBar(
+        panel: palette.panel,
+        background: palette.bg,
+        border: palette.border,
+        text: palette.text,
+        muted: palette.muted,
+        accent: palette.accent,
+        accentSoft: palette.accentSoft,
+        logo: (kUseCompatibleUiMode || isMacOS) ? null : loadIcon(23),
+        reserveTrafficLights: isMacOS,
+        tabs: [
+          for (final tab in tabs)
+            KomiMainTabSpec(
+              key: tab.key,
+              label: translate(tab.label),
+              icon: komiMainTabIcon(tab.key, fallback: tab.unselectedIcon),
+              outlinedWhenIdle: komiMainTabOutlinedWhenIdle(tab.key),
+            ),
+        ],
+        selectedIndex: selected < 0 || selected >= tabs.length ? 0 : selected,
+        onSelectTab: (index) {
+          if (index < 0 || index >= state.value.tabs.length) return;
+          final tab = state.value.tabs[index];
+          controller.jumpTo(index);
+          tab.onTap?.call();
+        },
+        menuActions: komiMenuActions,
+        onMenuAction: onKomiMenuAction,
+        onDragStart: (_) => startDragging(isMainWindow),
+        onDragCancel: () {
+          if (isMacOS) setMovable(isMainWindow, false);
+        },
+        onDragEnd: (_) {
+          if (isMacOS) setMovable(isMainWindow, false);
+        },
+        onBarTap: onBarTap,
+        windowButtons: WindowActionPanel(
+          isMainWindow: isMainWindow,
+          state: state,
+          tabController: controller,
+          invisibleTabKeys: invisibleTabKeys,
+          showMinimize: showMinimize,
+          showMaximize: showMaximize,
+          showClose: showClose,
+          onClose: onWindowCloseButton,
+          labelGetter: labelGetter,
+        ),
+      );
+    });
   }
 }
 

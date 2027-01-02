@@ -4,6 +4,7 @@ import 'package:flutter_hbb/consts.dart';
 import 'package:flutter_hbb/desktop/komi_branding.dart';
 import 'package:flutter_hbb/desktop/pages/desktop_home_page.dart';
 import 'package:flutter_hbb/desktop/pages/desktop_setting_page.dart';
+import 'package:flutter_hbb/desktop/widgets/komi_top_bar.dart';
 import 'package:flutter_hbb/desktop/widgets/tabbar_widget.dart';
 import 'package:flutter_hbb/models/platform_model.dart';
 import 'package:flutter_hbb/models/state_model.dart';
@@ -18,6 +19,17 @@ class DesktopTabPage extends StatefulWidget {
 
   @override
   State<DesktopTabPage> createState() => _DesktopTabPageState();
+
+  static void openKomiSettings(SettingsTabKey page) {
+    DesktopSettingPage.switch2page(page);
+    // The settings page may register its controller only after the next frame.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      DesktopSettingPage.switch2page(page);
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        DesktopSettingPage.switch2page(page);
+      });
+    });
+  }
 
   static void onAddSetting(
       {SettingsTabKey initialPage = SettingsTabKey.general}) {
@@ -53,6 +65,26 @@ class _DesktopTabPageState extends State<DesktopTabPage> {
         page: DesktopHomePage(
           key: const ValueKey(kTabLabelHomePage),
         )));
+    if (isKomiRemote &&
+        !bind.isIncomingOnly() &&
+        !bind.isDisableSettings() &&
+        DesktopSettingPage.tabKeys.isNotEmpty) {
+      final initial = DesktopSettingPage.tabKeys.contains(SettingsTabKey.general)
+          ? SettingsTabKey.general
+          : DesktopSettingPage.tabKeys.first;
+      tabController.add(
+          TabInfo(
+              key: kTabLabelSettingPage,
+              label: kTabLabelSettingPage,
+              selectedIcon: Icons.settings_outlined,
+              unselectedIcon: Icons.settings_outlined,
+              closable: false,
+              page: DesktopSettingPage(
+                key: const ValueKey(kTabLabelSettingPage),
+                initialTabkey: initial,
+              )),
+          select: false);
+    }
     if (bind.isIncomingOnly()) {
       tabController.onSelected = (key) {
         if (key == kTabLabelHomePage) {
@@ -90,6 +122,39 @@ class _DesktopTabPageState extends State<DesktopTabPage> {
     super.dispose();
   }
 
+  List<KomiMainMenuAction> _komiMenuActions() {
+    final keys = DesktopSettingPage.tabKeys;
+    final settingsOk = !bind.isIncomingOnly() && !bind.isDisableSettings();
+    return komiMainMenuActions(
+      settingsEnabled:
+          settingsOk && keys.contains(SettingsTabKey.general),
+      safetyEnabled: settingsOk && keys.contains(SettingsTabKey.safety),
+      networkEnabled: settingsOk && keys.contains(SettingsTabKey.network),
+      aboutEnabled: keys.contains(SettingsTabKey.about),
+      settingsLabel: translate('Settings'),
+      customNameLabel: translate('komi_home_device_name'),
+      relayLabel: translate('ID/Relay Server'),
+      aboutLabel: translate('About'),
+    );
+  }
+
+  void _onKomiMenu(String id) {
+    switch (id) {
+      case KomiMainMenuAction.settings:
+        DesktopTabPage.openKomiSettings(SettingsTabKey.general);
+        break;
+      case KomiMainMenuAction.customName:
+        DesktopTabPage.openKomiSettings(SettingsTabKey.safety);
+        break;
+      case KomiMainMenuAction.relay:
+        DesktopTabPage.openKomiSettings(SettingsTabKey.network);
+        break;
+      case KomiMainMenuAction.about:
+        DesktopTabPage.openKomiSettings(SettingsTabKey.about);
+        break;
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final tabWidget = Container(
@@ -97,32 +162,20 @@ class _DesktopTabPageState extends State<DesktopTabPage> {
             backgroundColor: Theme.of(context).colorScheme.background,
             body: DesktopTab(
               controller: tabController,
-              tail: Offstage(
-                offstage: bind.isIncomingOnly() || bind.isDisableSettings(),
-                child: isKomiRemote
-                    ? Padding(
-                        padding: const EdgeInsets.only(right: 6),
-                        child: OutlinedButton.icon(
-                          onPressed: DesktopTabPage.onAddSetting,
-                          icon: const Icon(Icons.settings_outlined, size: 16),
-                          label: Text(translate('Settings')),
-                          style: OutlinedButton.styleFrom(
-                            foregroundColor: KomiPalette.of(context).text,
-                            side: BorderSide(
-                                color: KomiPalette.of(context).border),
-                            visualDensity: VisualDensity.compact,
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 10, vertical: 8),
-                          ),
-                        ),
-                      )
-                    : ActionIcon(
+              komiMenuActions: isKomiRemote ? _komiMenuActions() : const [],
+              onKomiMenuAction: isKomiRemote ? _onKomiMenu : null,
+              tail: isKomiRemote
+                  ? null
+                  : Offstage(
+                      offstage:
+                          bind.isIncomingOnly() || bind.isDisableSettings(),
+                      child: ActionIcon(
                         message: 'Settings',
                         icon: IconFont.menu,
                         onTap: DesktopTabPage.onAddSetting,
                         isClose: false,
                       ),
-              ),
+                    ),
             )));
     return isMacOS || kUseCompatibleUiMode
         ? tabWidget
