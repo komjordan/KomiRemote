@@ -1634,7 +1634,10 @@ Widget getOnline(double rightPadding, bool online) {
               radius: 3, backgroundColor: online ? Colors.green : kColorWarn)));
 }
 
-bool _komiPeerChrome() => !isMobile && appName == 'KomiRemote';
+bool _komiPeerChrome() {
+  if (isMobile || !platformFFI.isBindingReady) return false;
+  return appName == 'KomiRemote';
+}
 
 Widget build_more(BuildContext context,
     {bool invert = false, VoidCallback? onTap}) {

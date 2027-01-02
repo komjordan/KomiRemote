@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_hbb/common.dart' show MyTheme;
 import 'package:flutter_hbb/common/komi_menu_highlight.dart';
 import 'package:flutter_hbb/desktop/widgets/popup_menu.dart';
+import 'package:get/get.dart';
 
 import 'request_approval_menu_test.dart' as menu;
 
@@ -12,7 +13,130 @@ Color _menuHover(ThemeData theme) => theme.brightness == Brightness.light
     ? KomiMenuHighlight.green
     : KomiMenuHighlight.green;
 
+Finder _outerTrigger(String label) => find
+    .ancestor(of: find.text(label), matching: find.byType(TextButton))
+    .at(1);
+
+Color _triggerFill(WidgetTester tester, String label) {
+  final shape = find
+      .descendant(
+          of: _outerTrigger(label), matching: find.byType(PhysicalShape))
+      .first;
+  return tester.widget<PhysicalShape>(shape).color;
+}
+
+Color _triggerText(WidgetTester tester, String label) =>
+    DefaultTextStyle.of(tester.element(find.text(label))).style.color!;
+
+Color _triggerIcon(WidgetTester tester, String label) {
+  final icon = find.descendant(
+    of: _outerTrigger(label),
+    matching: find.byIcon(Icons.keyboard_arrow_right),
+  );
+  return IconTheme.of(tester.element(icon)).color!;
+}
+
+void _expectTriggerColors(
+  WidgetTester tester,
+  String label,
+  Color fill,
+  Color foreground, {
+  required String reason,
+}) {
+  expect(_triggerFill(tester, label), fill, reason: reason);
+  expect(_triggerText(tester, label), foreground, reason: reason);
+  expect(_triggerIcon(tester, label), foreground, reason: reason);
+}
+
 void main() {
+  testWidgets('submenu ink matches the effective fill in both themes',
+      (tester) async {
+    tester.view.physicalSize = const Size(1200, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    for (final theme in [MyTheme.lightTheme, MyTheme.darkTheme]) {
+      final reason = theme.brightness.name;
+      await menu.openMenu(
+        tester,
+        [],
+        theme: theme,
+        includeRename: false,
+        extraEntries: [
+          MenuEntrySubMenu<String>(
+            text: 'Hidden',
+            enabled: false.obs,
+            entries: [
+              MenuEntryButton<String>(
+                childBuilder: (_) => const Text('Secret'),
+                proc: () {},
+              ),
+            ],
+          ),
+        ],
+      );
+      _expectTriggerColors(
+        tester,
+        'Hidden',
+        Colors.transparent,
+        Colors.grey,
+        reason: '$reason disabled',
+      );
+
+      var focused = false;
+      for (var i = 0; i < 40; i++) {
+        await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+        await tester.pump();
+        if (_triggerFill(tester, 'Request approval') ==
+            KomiMenuHighlight.green) {
+          focused = true;
+          break;
+        }
+      }
+      expect(focused, isTrue, reason: '$reason keyboard focus');
+      _expectTriggerColors(
+        tester,
+        'Request approval',
+        KomiMenuHighlight.green,
+        KomiMenuHighlight.onGreen,
+        reason: '$reason keyboard focus',
+      );
+
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      await mouse.addPointer(location: const Offset(2, 2));
+      final row = tester.getRect(_outerTrigger('Request approval'));
+      await mouse.moveTo(row.center);
+      await tester.pump();
+      _expectTriggerColors(
+        tester,
+        'Request approval',
+        KomiMenuHighlight.green,
+        KomiMenuHighlight.onGreen,
+        reason: '$reason pointer',
+      );
+      await tester.pump(const Duration(milliseconds: 250));
+      expect(find.text('Terminal'), findsOneWidget, reason: reason);
+      await mouse.moveTo(Offset(2, row.center.dy));
+      await tester.pump();
+      final colors =
+          KomiMenuHighlight.of(tester.element(find.text('Request approval')));
+      _expectTriggerColors(
+        tester,
+        'Request approval',
+        colors.hover,
+        colors.onHover,
+        reason: '$reason open submenu',
+      );
+      expect(find.text('Terminal'), findsOneWidget, reason: reason);
+      await tester.tap(find.text('Hidden'));
+      await tester.pumpAndSettle();
+      expect(find.text('Secret'), findsNothing, reason: reason);
+      await tester.tapAt(const Offset(2, 2));
+      await tester.pumpAndSettle();
+      await mouse.removePointer();
+    }
+  });
+
   testWidgets('submenu highlight stays steady while opening', (tester) async {
     for (final theme in [MyTheme.lightTheme, MyTheme.darkTheme]) {
       await menu.openMenu(tester, [], theme: theme);
@@ -23,12 +147,16 @@ void main() {
       await tester.pump(const Duration(milliseconds: 199));
       for (final milliseconds in [1, 16, 50]) {
         await tester.pump(Duration(milliseconds: milliseconds));
-        final background = tester.widget<PhysicalShape>(find.descendant(
-            of: menu.approvalRow, matching: find.byType(PhysicalShape)).first);
+        final background = tester.widget<PhysicalShape>(find
+            .descendant(
+                of: menu.approvalRow, matching: find.byType(PhysicalShape))
+            .first);
         expect(background.color, _menuHover(theme));
-        final innerButton = find.ancestor(
-            of: find.text('Request approval'),
-            matching: find.byType(TextButton)).first;
+        final innerButton = find
+            .ancestor(
+                of: find.text('Request approval'),
+                matching: find.byType(TextButton))
+            .first;
         final ink = Material.of(tester.element(innerButton)) as RenderObject;
         expect(ink, isNot(paints..rect(color: Colors.black.withOpacity(0.08))));
       }
@@ -90,7 +218,8 @@ void main() {
         if (action == 'Rename') {
           expect(outerFocus.hasFocus, isFalse);
         } else {
-          expect(Focus.of(tester.element(find.byIcon(Icons.edit))).hasPrimaryFocus,
+          expect(
+              Focus.of(tester.element(find.byIcon(Icons.edit))).hasPrimaryFocus,
               isTrue);
         }
         if (action != 'Edit RDP') {
@@ -183,8 +312,7 @@ void main() {
     final button =
         find.ancestor(of: target, matching: find.byType(TextButton)).first;
     final context = tester.element(button);
-    expect(
-        Material.of(context) as RenderObject,
+    expect(Material.of(context) as RenderObject,
         paints..rect(color: KomiMenuHighlight.green));
     await tester.tap(target);
     await tester.pump(const Duration(milliseconds: 600));
@@ -276,7 +404,8 @@ void main() {
         await tester.pumpAndSettle();
       }
       final text = find.text('Second option');
-      final buttons = find.ancestor(of: text, matching: find.byType(TextButton));
+      final buttons =
+          find.ancestor(of: text, matching: find.byType(TextButton));
       final rowFocus = Focus.of(tester.element(buttons.first));
       for (var i = 0; i < 30 && !rowFocus.hasFocus; i++) {
         await tester.sendKeyEvent(LogicalKeyboardKey.tab);
@@ -286,7 +415,8 @@ void main() {
       await tester.sendKeyEvent(LogicalKeyboardKey.enter);
       await tester.pumpAndSettle();
       expect(changes, ['two']);
-      expect(find.descendant(of: buttons.last, matching: find.byIcon(Icons.check)),
+      expect(
+          find.descendant(of: buttons.last, matching: find.byIcon(Icons.check)),
           findsOneWidget);
       await tester.sendKeyEvent(LogicalKeyboardKey.escape);
       await tester.pumpAndSettle();
