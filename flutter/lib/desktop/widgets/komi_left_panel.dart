@@ -663,21 +663,16 @@ class _KomiLeftPanelState extends State<KomiLeftPanel> {
               ],
             )
           else
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Text(
-                  view.status,
-                  style: TextStyle(
-                    fontSize: 12,
-                    height: 1.35,
-                    fontWeight: FontWeight.w500,
-                    color: colors.muted,
-                  ),
-                ),
-                const SizedBox(height: 10),
-                Align(alignment: Alignment.centerRight, child: actions),
-              ],
+            KomiLeftPasswordStatus(
+              status: view.status,
+              actionsWidth: kKomiLeftPasswordActionsWidth,
+              style: TextStyle(
+                fontSize: 12,
+                height: 1.35,
+                fontWeight: FontWeight.w500,
+                color: colors.muted,
+              ),
+              actions: actions,
             ),
         ],
       ),

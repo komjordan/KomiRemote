@@ -63,11 +63,16 @@ class PresentationTests(unittest.TestCase):
     def test_new_keys_have_nonempty_english_and_french_resources(self):
         for language in ('en', 'fr'):
             resource = (ROOT / 'src/lang' / (language + '.rs')).read_text()
-            for key in ('komi_home_device_name', 'komi_home_device_name_help',
+            for key in ('komi_home_device_name',
                         'komi_connection_help_title', 'komi_connection_help'):
                 self.assertEqual(resource.count('("' + key + '",'), 1, key)
                 self.assertNotIn('("' + key + '", "")', resource)
+            self.assertNotIn('komi_home_device_name_help', resource)
             self.assertIn('("komi_device_name", "Alias")', resource)
+        en = (ROOT / 'src/lang/en.rs').read_text()
+        fr = (ROOT / 'src/lang/fr.rs').read_text()
+        self.assertNotIn('not available yet', en)
+        self.assertNotIn('ne sont pas encore disponibles', fr)
 
 
 if __name__ == '__main__':

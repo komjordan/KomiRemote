@@ -298,6 +298,64 @@ void main() {
       expect(komiLeftMaskedPassword(view.secret!).length, 8);
     });
 
+    testWidgets(
+        'le texte long prend la largeur et les boutons suivent sur une ligne compacte',
+        (tester) async {
+      const status = 'Les connexions nécessitent une acceptation manuelle';
+      const actionsKey = Key('password-actions');
+      // 232 is the 280 px card, 212 the 260 px card.
+      for (final width in const [232.0, 212.0]) {
+        await tester.pumpWidget(_passwordStatusHarness(
+          width: width,
+          status: status,
+          actions: const Row(
+            key: actionsKey,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              SizedBox(width: 30, height: 30),
+              SizedBox(width: 6),
+              SizedBox(width: 30, height: 30),
+              SizedBox(width: 6),
+              SizedBox(width: 30, height: 30),
+            ],
+          ),
+        ));
+
+        expect(tester.takeException(), isNull);
+        final text = tester.getRect(find.text(status));
+        final actions = tester.getRect(find.byKey(actionsKey));
+        expect(text.width, greaterThan(width - 8));
+        expect(text.height, greaterThan(24));
+        expect(text.left, lessThan(8));
+        expect(actions.top, greaterThanOrEqualTo(text.bottom - 1));
+        expect((actions.left - text.left).abs(), lessThan(2));
+        expect(actions.width, kKomiLeftPasswordActionsWidth);
+        expect(actions.right, lessThan(width - 40));
+      }
+    });
+
+    testWidgets('un texte court place les boutons juste à côté',
+        (tester) async {
+      const status = 'Prêt';
+      const actionsKey = Key('password-actions');
+      await tester.pumpWidget(_passwordStatusHarness(
+        width: 232,
+        status: status,
+        actions: const SizedBox(
+          key: actionsKey,
+          width: kKomiLeftPasswordActionsWidth,
+          height: 30,
+        ),
+      ));
+
+      expect(tester.takeException(), isNull);
+      final text = tester.getRect(find.text(status));
+      final actions = tester.getRect(find.byKey(actionsKey));
+      expect(text.width, lessThan(80));
+      expect(actions.left - text.right, inInclusiveRange(6, 12));
+      expect((actions.center.dy - text.center.dy).abs(), lessThan(8));
+    });
+
     test('un champ vide hors mode clic ne dessine pas un point', () {
       final view = komiLeftPasswordView(
         raw: '   ',
@@ -504,6 +562,13 @@ void main() {
       expect(panel, contains('Icons.refresh'));
       expect(panel, contains('bind.mainUpdateTemporaryPassword()'));
       expect(panel, contains('Icons.edit_outlined'));
+      expect(panel, contains('if (view.hasSecret)'));
+      expect(panel, contains('KomiLeftPasswordStatus('));
+      expect(
+        panel,
+        isNot(contains(
+            'Align(alignment: Alignment.centerRight, child: actions)')),
+      );
       expect(panel, isNot(contains('obscureText: !revealed')));
       expect(panel, isNot(contains("fontFamily: 'monospace'")));
       expect(panel, isNot(contains('setApproveMode')));
@@ -550,6 +615,33 @@ void main() {
       expect(home, contains('!isKomiRemote &&'));
     });
   });
+}
+
+Widget _passwordStatusHarness({
+  required double width,
+  required String status,
+  required Widget actions,
+}) {
+  return MaterialApp(
+    home: Scaffold(
+      body: Align(
+        alignment: Alignment.topLeft,
+        child: SizedBox(
+          width: width,
+          child: KomiLeftPasswordStatus(
+            status: status,
+            actionsWidth: kKomiLeftPasswordActionsWidth,
+            style: const TextStyle(
+              fontSize: 12,
+              height: 1.35,
+              fontWeight: FontWeight.w500,
+            ),
+            actions: actions,
+          ),
+        ),
+      ),
+    ),
+  );
 }
 
 KomiLeftNameView _view({

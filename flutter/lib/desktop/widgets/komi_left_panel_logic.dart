@@ -334,3 +334,76 @@ String komiLeftMaskedPassword(String secret) {
   if (komiLeftPasswordIsPlaceholder(secret)) return '';
   return '•' * secret.length;
 }
+
+/// Three bordered actions: 30 px each, with 6 px between them.
+const double kKomiLeftPasswordActionsWidth = 30 * 3 + 6 * 2;
+
+const double _kKomiLeftPasswordActionGap = 8;
+
+/// Status line of the one-time password card.
+///
+/// The explanation keeps the full card width. When that sentence and the
+/// actions fit on one line, the actions sit just after the text. Otherwise
+/// they move to the next line as one compact group, aligned with the text.
+class KomiLeftPasswordStatus extends StatelessWidget {
+  final String status;
+  final TextStyle style;
+  final Widget actions;
+  final double actionsWidth;
+
+  const KomiLeftPasswordStatus({
+    super.key,
+    required this.status,
+    required this.style,
+    required this.actions,
+    this.actionsWidth = kKomiLeftPasswordActionsWidth,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final maxWidth = constraints.maxWidth;
+        final painter = TextPainter(
+          text: TextSpan(text: status, style: style),
+          textDirection: Directionality.of(context),
+          textScaler: MediaQuery.textScalerOf(context),
+          maxLines: 1,
+        )..layout(maxWidth: double.infinity);
+        final textWidth = painter.width;
+        painter.dispose();
+        final beside = maxWidth.isFinite &&
+            textWidth + _kKomiLeftPasswordActionGap + actionsWidth <=
+                maxWidth - 1;
+        if (beside) {
+          return Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              Text(
+                status,
+                maxLines: 1,
+                softWrap: false,
+                overflow: TextOverflow.fade,
+                style: style,
+              ),
+              const SizedBox(width: _kKomiLeftPasswordActionGap),
+              actions,
+            ],
+          );
+        }
+        return Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            SizedBox(
+              width: maxWidth,
+              child: Text(status, style: style),
+            ),
+            const SizedBox(height: _kKomiLeftPasswordActionGap),
+            actions,
+          ],
+        );
+      },
+    );
+  }
+}

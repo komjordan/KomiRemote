@@ -16,7 +16,6 @@ pub static ref T: std::collections::HashMap<&'static str, &'static str> =
         ("komi_log_in_progress", "In progress"),
         ("komi_show_password", "Show password"),
         ("komi_hide_password", "Hide password"),
-        ("komi_home_device_name_help", "This name is your computer hostname, or KomiRemote if it is unavailable. Custom connection names are not available yet. Use your numeric ID to connect."),
         ("komi_connection_help_title", "How to connect?"),
         ("komi_connection_help", "Enter the remote device’s KomiRemote ID, then click Connect.\n\nFor advanced connections, you can also use an IP address or a compatible domain."),
         ("komi_status_connected", "Connected"),
