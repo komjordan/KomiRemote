@@ -352,15 +352,37 @@ class ToolbarState {
 }
 
 class _ToolbarTheme {
-  static const Color blueColor = MyTheme.button;
-  // Hover fills must differ visibly from the base fill (MyTheme.accent is the
-  // same green as MyTheme.button, so it gave no hover feedback at all).
-  static const Color hoverBlueColor = Color(0xFF2E8B57);
+  static const Color blueColor = Color(0xFF4FBB85);
+  static const Color activeIcon = Color(0xFF10261B);
+  static const Color hoverBlueColor = Color(0xFF3FA874);
   static Color inactiveColor = Colors.grey[800]!;
   static Color hoverInactiveColor = Colors.grey[700]!;
 
-  static const Color redColor = Colors.redAccent;
-  static const Color hoverRedColor = Color(0xFFC62828);
+  static const Color redColor = Color(0xFFDC3545);
+  static const Color hoverRedColor = Color(0xFFB02A37);
+
+  static Color neutralFill(BuildContext context) =>
+      Theme.of(context).brightness == Brightness.dark
+          ? const Color(0xFF25282E)
+          : const Color(0xFFECEEF2);
+
+  static Color neutralHover(BuildContext context) =>
+      Theme.of(context).brightness == Brightness.dark
+          ? const Color(0xFF353941)
+          : const Color(0xFFCFD5DC);
+
+  static Color neutralIcon(BuildContext context) =>
+      Theme.of(context).brightness == Brightness.dark
+          ? const Color(0xFFECEEF1)
+          : const Color(0xFF202329);
+
+  static Color glyphOn(BuildContext context, Color fill) {
+    if (fill == blueColor || fill == hoverBlueColor) return activeIcon;
+    if (fill == redColor || fill == hoverRedColor) {
+      return RemoteToolbarActionButton.defaultForeground;
+    }
+    return neutralIcon(context);
+  }
   // kMinInteractiveDimension
   static const double height = 20.0;
   static const double dividerHeight = 12.0;
@@ -380,17 +402,15 @@ class _ToolbarTheme {
   static const double menuButtonBorderRadius = 3.0;
 
   static Color borderColor(BuildContext context) =>
-      MyTheme.color(context).border3 ?? MyTheme.border;
+      Theme.of(context).brightness == Brightness.dark
+          ? const Color(0xFF353941)
+          : const Color(0xFFCFD5DC);
 
-  /// Same background as the expanded toolbar, falling back to the theme
-  /// surface so the collapsed bar follows light/dark themes.
+  /// Anthracite bar in the dark theme, white in the light theme.
   static Color barBackground(BuildContext context) =>
-      Theme.of(context)
-          .menuBarTheme
-          .style
-          ?.backgroundColor
-          ?.resolve(WidgetState.values.toSet()) ??
-      Theme.of(context).colorScheme.surface;
+      Theme.of(context).brightness == Brightness.dark
+          ? const Color(0xFF1E2126)
+          : const Color(0xFFFFFFFF);
 
   /// Spacing around toolbar buttons, as on the expanded toolbar's buttons.
   static EdgeInsets buttonMargin(bool isHorizontal) => isHorizontal
@@ -975,11 +995,7 @@ class _RemoteToolbarState extends State<RemoteToolbar> {
       elevation: _ToolbarTheme.elevation,
       shadowColor: MyTheme.color(context).shadow,
       borderRadius: toolbarBorderRadius,
-      color: Theme.of(context)
-          .menuBarTheme
-          .style
-          ?.backgroundColor
-          ?.resolve(MaterialState.values.toSet()),
+      color: _ToolbarTheme.barBackground(context),
       child: SingleChildScrollView(
         scrollDirection: innerAxis,
         child: Theme(
@@ -1042,11 +1058,12 @@ class _PinMenu extends StatelessWidget {
         assetName: state.pin ? "assets/pinned.svg" : "assets/unpinned.svg",
         tooltip: state.pin ? 'Unpin Toolbar' : 'Pin Toolbar',
         onPressed: state.switchPin,
-        color:
-            state.pin ? _ToolbarTheme.blueColor : _ToolbarTheme.inactiveColor,
+        color: state.pin
+            ? _ToolbarTheme.blueColor
+            : _ToolbarTheme.neutralFill(context),
         hoverColor: state.pin
             ? _ToolbarTheme.hoverBlueColor
-            : _ToolbarTheme.hoverInactiveColor,
+            : _ToolbarTheme.neutralHover(context),
       ),
     );
   }
@@ -1066,10 +1083,10 @@ class _MobileActionMenu extends StatelessWidget {
               !ffi.dialogManager.mobileActionsOverlayVisible.value),
           color: ffi.dialogManager.mobileActionsOverlayVisible.isTrue
               ? _ToolbarTheme.blueColor
-              : _ToolbarTheme.inactiveColor,
+              : _ToolbarTheme.neutralFill(context),
           hoverColor: ffi.dialogManager.mobileActionsOverlayVisible.isTrue
               ? _ToolbarTheme.hoverBlueColor
-              : _ToolbarTheme.hoverInactiveColor,
+              : _ToolbarTheme.neutralHover(context),
         ));
   }
 }
@@ -1122,8 +1139,8 @@ class _MainMonitorSwitchButton extends StatelessWidget {
 
       return _IconMenuButton(
         tooltip: cycle.tooltip,
-        color: _ToolbarTheme.blueColor,
-        hoverColor: _ToolbarTheme.hoverBlueColor,
+        color: _ToolbarTheme.neutralFill(context),
+        hoverColor: _ToolbarTheme.neutralHover(context),
         onPressed: cycle.next,
         icon: SizedBox(
           width: _ToolbarTheme.buttonSize,
@@ -1197,8 +1214,8 @@ class _MonitorMenu extends StatelessWidget {
         icon: monitorsIcon,
         ffi: ffi,
         width: width.value,
-        color: _ToolbarTheme.blueColor,
-        hoverColor: _ToolbarTheme.hoverBlueColor,
+        color: _ToolbarTheme.neutralFill(context),
+        hoverColor: _ToolbarTheme.neutralHover(context),
         menuStyle: MenuStyle(
             padding:
                 MaterialStatePropertyAll(EdgeInsets.symmetric(horizontal: 6))),
@@ -1235,12 +1252,12 @@ class _MonitorMenu extends StatelessWidget {
         child: Text(translate('Show displays as individual windows')));
   }
 
-  buildOneMonitorButton(i, curDisplay) => Text(
+  buildOneMonitorButton(BuildContext context, i, curDisplay) => Text(
         '${i + 1}',
         style: TextStyle(
           color: i == curDisplay
-              ? _ToolbarTheme.blueColor
-              : _ToolbarTheme.inactiveColor,
+              ? _ToolbarTheme.activeIcon
+              : _ToolbarTheme.neutralIcon(context),
           fontSize: 12,
           fontWeight: FontWeight.bold,
         ),
@@ -1258,7 +1275,7 @@ class _MonitorMenu extends StatelessWidget {
           Widget? monitorsIcon;
           if (isAllMonitors) {
             monitorsIcon = globalMonitorsWidget(
-                width, Colors.white, _ToolbarTheme.blueColor);
+                width, _ToolbarTheme.activeIcon, _ToolbarTheme.blueColor);
           }
           return _IconMenuButton(
             tooltip: isMulti
@@ -1271,10 +1288,10 @@ class _MonitorMenu extends StatelessWidget {
             topLevel: false,
             color: i == display.value
                 ? _ToolbarTheme.blueColor
-                : _ToolbarTheme.inactiveColor,
+                : _ToolbarTheme.neutralFill(context),
             hoverColor: i == display.value
                 ? _ToolbarTheme.hoverBlueColor
-                : _ToolbarTheme.hoverInactiveColor,
+                : _ToolbarTheme.neutralHover(context),
             width: isAllMonitors ? width.value : null,
             icon: isAllMonitors
                 ? monitorsIcon
@@ -1287,10 +1304,13 @@ class _MonitorMenu extends StatelessWidget {
                       children: [
                         SvgPicture.asset(
                           "assets/screen.svg",
-                          colorFilter:
-                              ColorFilter.mode(Colors.white, BlendMode.srcIn),
+                          colorFilter: ColorFilter.mode(
+                              i == display.value
+                                  ? _ToolbarTheme.activeIcon
+                                  : _ToolbarTheme.neutralIcon(context),
+                              BlendMode.srcIn),
                         ),
-                        Obx(() => buildOneMonitorButton(i, display.value)),
+                        Obx(() => buildOneMonitorButton(context, i, display.value)),
                       ],
                     ),
                   ),
@@ -1411,8 +1431,8 @@ class _ControlMenu extends StatelessWidget {
     return _IconSubmenuButton(
         tooltip: 'Control Actions',
         svg: "assets/actions.svg",
-        color: _ToolbarTheme.blueColor,
-        hoverColor: _ToolbarTheme.hoverBlueColor,
+        color: _ToolbarTheme.neutralFill(context),
+        hoverColor: _ToolbarTheme.neutralHover(context),
         ffi: ffi,
         menuChildrenGetter: (_) => toolbarControls(context, id, ffi).map((e) {
               if (e.divider) {
@@ -1915,8 +1935,8 @@ class _DisplayMenuState extends State<_DisplayMenu> {
       tooltip: 'Display Settings',
       svg: "assets/display.svg",
       ffi: widget.ffi,
-      color: _ToolbarTheme.blueColor,
-      hoverColor: _ToolbarTheme.hoverBlueColor,
+      color: _ToolbarTheme.neutralFill(context),
+      hoverColor: _ToolbarTheme.neutralHover(context),
       menuChildrenGetter: menuChildrenGetter,
     );
   }
@@ -2676,8 +2696,8 @@ class _KeyboardMenu extends StatelessWidget {
         tooltip: 'Keyboard Settings',
         svg: "assets/keyboard_mouse.svg",
         ffi: ffi,
-        color: _ToolbarTheme.blueColor,
-        hoverColor: _ToolbarTheme.hoverBlueColor,
+        color: _ToolbarTheme.neutralFill(context),
+        hoverColor: _ToolbarTheme.neutralHover(context),
         menuChildrenGetter: (_) => [
               keyboardMode(),
               localKeyboardType(),
@@ -2944,8 +2964,8 @@ class _ChatMenuState extends State<_ChatMenu> {
           key: chatButtonKey,
           svg: 'assets/chat.svg',
           ffi: widget.ffi,
-          color: _ToolbarTheme.blueColor,
-          hoverColor: _ToolbarTheme.hoverBlueColor,
+          color: _ToolbarTheme.neutralFill(context),
+          hoverColor: _ToolbarTheme.neutralHover(context),
           menuChildrenGetter: (_) => [textChat(), voiceCall(), videoCall(), videoCamera()]);
     }
   }
@@ -2956,8 +2976,8 @@ class _ChatMenuState extends State<_ChatMenu> {
       tooltip: 'Text chat',
       key: chatButtonKey,
       onPressed: _textChatOnPressed,
-      color: _ToolbarTheme.blueColor,
-      hoverColor: _ToolbarTheme.hoverBlueColor,
+      color: _ToolbarTheme.neutralFill(context),
+      hoverColor: _ToolbarTheme.neutralHover(context),
     );
   }
 
@@ -3144,10 +3164,10 @@ class _RecordMenu extends StatelessWidget {
       onPressed: () => recordingModel.toggle(),
       color: recordingModel.start
           ? _ToolbarTheme.redColor
-          : _ToolbarTheme.blueColor,
+          : _ToolbarTheme.neutralFill(context),
       hoverColor: recordingModel.start
           ? _ToolbarTheme.hoverRedColor
-          : _ToolbarTheme.hoverBlueColor,
+          : _ToolbarTheme.neutralHover(context),
     );
   }
 }
@@ -3223,10 +3243,12 @@ class _IconMenuButtonState extends State<_IconMenuButton> {
   @override
   Widget build(BuildContext context) {
     assert(widget.assetName != null || widget.icon != null);
+    final fill = hover ? widget.hoverColor : widget.color;
     final icon = widget.icon ??
         SvgPicture.asset(
           widget.assetName!,
-          colorFilter: ColorFilter.mode(Colors.white, BlendMode.srcIn),
+          colorFilter: ColorFilter.mode(
+              _ToolbarTheme.glyphOn(context, fill), BlendMode.srcIn),
           width: _ToolbarTheme.buttonSize,
           height: _ToolbarTheme.buttonSize,
         );
@@ -3308,10 +3330,12 @@ class _IconSubmenuButtonState extends State<_IconSubmenuButton> {
   @override
   Widget build(BuildContext context) {
     assert(widget.svg != null || widget.icon != null);
+    final fill = hover ? widget.hoverColor : widget.color;
     final icon = widget.icon ??
         SvgPicture.asset(
           widget.svg!,
-          colorFilter: ColorFilter.mode(Colors.white, BlendMode.srcIn),
+          colorFilter: ColorFilter.mode(
+              _ToolbarTheme.glyphOn(context, fill), BlendMode.srcIn),
           width: _ToolbarTheme.buttonSize,
           height: _ToolbarTheme.buttonSize,
         );
@@ -3721,8 +3745,9 @@ class _DraggableShowHideState extends State<_DraggableShowHide> {
         child: RemoteToolbarActionButton(
           tooltip: translate('Move Toolbar'),
           onPressed: () {},
-          backgroundColor: _ToolbarTheme.blueColor,
-          hoverColor: _ToolbarTheme.hoverBlueColor,
+          backgroundColor: _ToolbarTheme.neutralFill(context),
+          hoverColor: _ToolbarTheme.neutralHover(context),
+          foregroundColor: _ToolbarTheme.neutralIcon(context),
           margin: margin,
           child: Icon(
             widget.isHorizontal ? Icons.drag_indicator : Icons.drag_handle,
@@ -3764,12 +3789,12 @@ class _DraggableShowHideState extends State<_DraggableShowHide> {
         ? EdgeInsets.zero
         : _ToolbarTheme.buttonMargin(widget.isHorizontal);
 
-    buttonWrapper(VoidCallback? onPressed, Widget child,
-        {Color hoverColor = _ToolbarTheme.hoverBlueColor}) {
+    buttonWrapper(VoidCallback? onPressed, Widget child, {Color? hoverColor}) {
       return RemoteToolbarActionButton(
         tooltip: '', // The existing child keeps its state-specific tooltip.
-        backgroundColor: _ToolbarTheme.blueColor,
-        hoverColor: hoverColor,
+        backgroundColor: _ToolbarTheme.neutralFill(context),
+        hoverColor: hoverColor ?? _ToolbarTheme.neutralHover(context),
+        foregroundColor: _ToolbarTheme.neutralIcon(context),
         margin: handleMargin,
         onPressed: onPressed,
         child: child,
@@ -4021,7 +4046,7 @@ class _MinimizedMonitorSwitchButton extends StatelessWidget {
             padding: MaterialStateProperty.all(EdgeInsets.zero),
             backgroundColor: MaterialStateProperty.resolveWith((states) {
               if (states.contains(MaterialState.hovered)) {
-                return _ToolbarTheme.blueColor.withOpacity(0.15);
+                return _ToolbarTheme.neutralIcon(context).withOpacity(0.15);
               }
               return null;
             }),
@@ -4032,14 +4057,15 @@ class _MinimizedMonitorSwitchButton extends StatelessWidget {
               SvgPicture.asset(
                 'assets/display_switcher.svg',
                 colorFilter:
-                    ColorFilter.mode(_ToolbarTheme.blueColor, BlendMode.srcIn),
+                    ColorFilter.mode(
+                        _ToolbarTheme.neutralIcon(context), BlendMode.srcIn),
                 width: iconSize,
                 height: iconSize,
               ),
               Text(
                 label,
-                style: const TextStyle(
-                  color: Colors.white,
+                style: TextStyle(
+                  color: _ToolbarTheme.neutralIcon(context),
                   fontSize: 9,
                   height: 1,
                   fontWeight: FontWeight.bold,

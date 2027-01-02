@@ -211,9 +211,9 @@ class _ViewCameraPageState extends State<ViewCameraPage>
                     (keyboardIsVisible || _showGestureHelp)
                         ? Icons.expand_more
                         : Icons.expand_less,
-                    color: Colors.white,
+                    color: const Color(0xFF1E2126),
                   ),
-                  backgroundColor: MyTheme.accent,
+                  backgroundColor: const Color(0xFF4FBB85),
                   onPressed: () {
                     setState(() {
                       if (keyboardIsVisible) {
