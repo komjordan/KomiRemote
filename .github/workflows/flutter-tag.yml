@@ -11,6 +11,9 @@ on:
 
 jobs:
   run-flutter-tag-build:
+    # Tag pushes publish RustDesk releases. Keep that on rustdesk/rustdesk.
+    # Forks, including komjordan/KomiRemote, skip this job.
+    if: ${{ github.repository == 'rustdesk/rustdesk' }}
     uses: ./.github/workflows/flutter-build.yml
     secrets: inherit
     with:
