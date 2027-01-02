@@ -31,7 +31,9 @@ void main() {
     expect(info, isNotNull);
     expect(info!.version, '2.0.0');
     expect(info.url.toString(), 'https://komjordan.fr/komi.html');
-    expect(komiNewerUpdate(manifest(version: '1.6.0', build: 1))!.version, '1.6.0');
+    expect(komiNewerUpdate(manifest(version: '2.1.0', build: 1))!.version, '2.1.0');
+    expect(komiNewerUpdate(manifest(version: '1.6.0', build: 1)), isNull);
+    expect(komiNewerUpdate(manifest(version: '1.6.0', build: 999)), isNull);
     expect(komiNewerUpdate(manifest(build: kKomiCurrentBuild + 1, url: 'https://evil.example/x.exe')), isNull);
     expect(komiNewerUpdate(manifest(build: kKomiCurrentBuild + 1, url: 'http://komjordan.fr/komi.html')), isNull);
     expect(komiNewerUpdate('not json'), isNull);
