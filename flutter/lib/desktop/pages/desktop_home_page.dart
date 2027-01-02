@@ -10,6 +10,7 @@ import 'package:flutter_hbb/common/widgets/animated_rotation_widget.dart';
 import 'package:flutter_hbb/common/widgets/custom_password.dart';
 import 'package:flutter_hbb/consts.dart';
 import 'package:flutter_hbb/desktop/komi_branding.dart';
+import 'package:flutter_hbb/desktop/widgets/komi_portable_banner.dart';
 import 'package:flutter_hbb/desktop/komi_device_name.dart';
 import 'package:flutter_hbb/common/formatter/id_formatter.dart' show trimID;
 import 'package:flutter_hbb/desktop/komi_public_names.dart';
@@ -856,12 +857,33 @@ class _DesktopHomePageState extends State<DesktopHomePage>
   }
 
   Widget buildHelpCards(String updateUrl) {
-    if (isWindows &&
-        !bind.isDisableInstallation() &&
-        bind.mainIsInstalled() &&
-        !bind.isOutgoingOnly() &&
-        !mainGetBoolOptionSync(kOptionStopService) &&
-        !bind.mainIsInstalledDaemon(prompt: false)) {
+    KomiHelpCardChoice? windowsChoice;
+    var komiBinaryInstalled = false;
+    if (isWindows) {
+      final legacyInstalled = bind.mainIsInstalled();
+      final serviceInstalled = bind.mainIsInstalledDaemon(prompt: false);
+      final facts = isKomiRemote
+          ? komiInstallFactsFromJson(
+              bind.mainGetCommonSync(key: kKomiWindowsInstallFactsKey),
+              currentExecutable: Platform.resolvedExecutable,
+              portableRuntimeName:
+                  Platform.environment[kEnvPortableExecutable] ?? '',
+              legacyInstallFileExists: legacyInstalled,
+            )
+          : null;
+      komiBinaryInstalled =
+          facts != null && komiCurrentBinaryIsInstalled(facts);
+      windowsChoice = komiWindowsHelpCardChoice(
+        isKomiRemote: isKomiRemote,
+        installationDisabled: bind.isDisableInstallation(),
+        legacyInstalled: legacyInstalled,
+        serviceInstalled: serviceInstalled,
+        serviceStopped: mainGetBoolOptionSync(kOptionStopService),
+        outgoingOnly: bind.isOutgoingOnly(),
+        binaryInstalled: komiBinaryInstalled,
+      );
+    }
+    if (windowsChoice == KomiHelpCardChoice.daemonInstall) {
       return buildInstallCard("", "install_daemon_tip", "Install", () async {
         await rustDeskWinManager.closeAllSubWindows();
         await start_service(true);
@@ -899,14 +921,22 @@ class _DesktopHomePageState extends State<DesktopHomePage>
     }
 
     if (isWindows && !bind.isDisableInstallation()) {
-      if (!bind.mainIsInstalled()) {
+      if (windowsChoice == KomiHelpCardChoice.portableBanner) {
+        return KomiPortableBanner(onInstall: () async {
+          await rustDeskWinManager.closeAllSubWindows();
+          bind.mainGotoInstall();
+        });
+      }
+      if (windowsChoice == KomiHelpCardChoice.systemInstall) {
         return buildInstallCard(
             "", bind.isOutgoingOnly() ? "" : "install_tip", "Install",
             () async {
           await rustDeskWinManager.closeAllSubWindows();
           bind.mainGotoInstall();
         });
-      } else if (bind.mainIsInstalledLowerVersion()) {
+      }
+      if ((isKomiRemote ? komiBinaryInstalled : bind.mainIsInstalled()) &&
+          bind.mainIsInstalledLowerVersion()) {
         return buildInstallCard(
             "Status", "Your installation is lower version.", "Click to upgrade",
             () async {
