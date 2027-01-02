@@ -11,6 +11,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'package:flutter_hbb/common/komi_menu_highlight.dart';
 import 'package:flutter_hbb/common/widgets/peers_view.dart';
 import 'package:flutter_hbb/consts.dart';
 import 'package:flutter_hbb/models/ab_model.dart';
@@ -773,29 +774,31 @@ class FfiModel with ChangeNotifier {
                 width: 500,
                 child: ListView.builder(
                     itemBuilder: (context, index) {
-                      return Obx(() => GestureDetector(
-                            child: Container(
-                              decoration: BoxDecoration(
-                                color: selectedPrinterName.value ==
-                                        printerNames[index]
-                                    ? (defaultOrSelectedGroupValue.value ==
-                                            kValuePrinterIncomingJobSelected
-                                        ? MyTheme.button
-                                        : MyTheme.button.withOpacity(0.5))
-                                    : Theme.of(context).cardColor,
-                                borderRadius: BorderRadius.all(
-                                  Radius.circular(5.0),
-                                ),
+                      return Obx(() {
+                        final bool named = selectedPrinterName.value ==
+                            printerNames[index];
+                        final bool active = defaultOrSelectedGroupValue.value ==
+                            kValuePrinterIncomingJobSelected;
+                        return GestureDetector(
+                            child: KomiHighlightBox(
+                              selected: named && active,
+                              tinted: named && !active,
+                              idleColor: Theme.of(context).cardColor,
+                              radius: const BorderRadius.all(
+                                Radius.circular(5.0),
                               ),
-                              key: ValueKey(printerNames[index]),
-                              height: printerItemHeight,
-                              child: Align(
-                                alignment: Alignment.centerLeft,
-                                child: Padding(
-                                  padding: const EdgeInsets.only(left: 10.0),
-                                  child: Text(
-                                    printerNames[index],
-                                    style: TextStyle(fontSize: 14),
+                              builder: (context, fg) => Container(
+                                key: ValueKey(printerNames[index]),
+                                height: printerItemHeight,
+                                child: Align(
+                                  alignment: Alignment.centerLeft,
+                                  child: Padding(
+                                    padding: const EdgeInsets.only(left: 10.0),
+                                    child: Text(
+                                      printerNames[index],
+                                      style:
+                                          TextStyle(fontSize: 14, color: fg),
+                                    ),
                                   ),
                                 ),
                               ),
@@ -807,7 +810,8 @@ class FfiModel with ChangeNotifier {
                                         printerNames[index];
                                   }
                                 : null,
-                          ));
+                          );
+                      });
                     },
                     itemCount: printerNames.length),
               ),

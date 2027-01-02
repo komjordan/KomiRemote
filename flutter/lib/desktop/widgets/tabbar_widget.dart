@@ -7,6 +7,7 @@ import 'package:desktop_multi_window/desktop_multi_window.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart' hide TabBarTheme;
 import 'package:flutter_hbb/common.dart';
+import 'package:flutter_hbb/common/komi_menu_highlight.dart';
 import 'package:flutter_hbb/consts.dart';
 import 'package:flutter_hbb/desktop/komi_tool_icon.dart';
 import 'package:flutter_hbb/desktop/pages/remote_page.dart';
@@ -1173,19 +1174,31 @@ class _Tab extends StatefulWidget {
 class _TabState extends State<_Tab> with RestorationMixin {
   final RestorableBool restoreHover = RestorableBool(false);
 
+  Color? _tabRowColor(bool isSelected) {
+    final bool hot = isDesktop && restoreHover.value;
+    final KomiMenuHighlight colors = KomiMenuHighlight.of(context);
+    if (isSelected && hot) return colors.selectedHover;
+    if (isSelected) return widget.selectedTabBackgroundColor;
+    if (hot && isDesktop) return colors.hover;
+    return widget.unSelectedTabBackgroundColor;
+  }
+
   Widget _buildTabContent() {
     bool showIcon =
         widget.selectedIcon != null && widget.unselectedIcon != null;
     bool isSelected = widget.index == widget.selected;
 
+    final bool hot = isDesktop && restoreHover.value;
+    final KomiMenuHighlight colors = KomiMenuHighlight.of(context);
+    final Color? idleIcon = isSelected
+        ? MyTheme.tabbar(context).selectedTabIconColor
+        : MyTheme.tabbar(context).unSelectedTabIconColor;
     final icon = Offstage(
         offstage: !showIcon,
         child: Icon(
           isSelected ? widget.selectedIcon : widget.unselectedIcon,
           size: _kIconSize,
-          color: isSelected
-              ? MyTheme.tabbar(context).selectedTabIconColor
-              : MyTheme.tabbar(context).unSelectedTabIconColor,
+          color: !isSelected && hot ? colors.onHover : idleIcon,
         ).paddingOnly(right: 5));
     final labelWidget = Obx(() {
       return ConstrainedBox(
@@ -1201,7 +1214,9 @@ class _TabState extends State<_Tab> with RestorationMixin {
               style: TextStyle(
                   color: isSelected
                       ? MyTheme.tabbar(context).selectedTextColor
-                      : MyTheme.tabbar(context).unSelectedTextColor),
+                      : hot
+                          ? colors.onHover
+                          : MyTheme.tabbar(context).unSelectedTextColor),
               overflow: TextOverflow.ellipsis,
             ),
           ));
@@ -1257,6 +1272,7 @@ class _TabState extends State<_Tab> with RestorationMixin {
         onHover: (value) {
           hover.value = value;
           restoreHover.value = value;
+          if (mounted) setState(() {});
         },
         onTap: () => widget.onTap(),
         child: Container(
@@ -1271,9 +1287,7 @@ class _TabState extends State<_Tab> with RestorationMixin {
                   )
                 : null,
             child: Container(
-              color: isSelected
-                  ? widget.selectedTabBackgroundColor
-                  : widget.unSelectedTabBackgroundColor,
+              color: _tabRowColor(isSelected),
               child: Row(
                 children: [
                   SizedBox(
@@ -1338,12 +1352,15 @@ class _CloseButton extends StatelessWidget {
                   hoverColor: MyTheme.tabbar(context).closeHoverColor,
                   customBorder: const CircleBorder(),
                   onTap: () => onClose(),
-                  child: KomiHoverTone(
-                    child: KomiToolIcon(
-                      icon: Icons.close,
-                      size: _kIconSize,
-                      strong: tabSelected,
-                    ),
+                  // L'onglet sélectionné est vert #4FBB85 : pas de vert d'accent.
+                  child: KomiToolIcon(
+                    icon: Icons.close,
+                    size: _kIconSize,
+                    color: tabSelected
+                        ? MyTheme.tabbar(context).selectedIconColor
+                        : isDesktop
+                            ? KomiMenuHighlight.of(context).onHover
+                            : MyTheme.tabbar(context).unSelectedIconColor,
                   ),
                 );
               } else {
@@ -1590,28 +1607,28 @@ class TabbarTheme extends ThemeExtension<TabbarTheme> {
       selectedTabBackgroundColor: Colors.black26);
 
   static const komiLight = TabbarTheme(
-      selectedTabIconColor: Color(0xFF4FBB85),
+      selectedTabIconColor: KomiMenuHighlight.onGreen,
       unSelectedTabIconColor: Color(0xFF5F6671),
-      selectedTextColor: Color(0xFF238454),
+      selectedTextColor: KomiMenuHighlight.onGreen,
       unSelectedTextColor: Color(0xFF5F6671),
-      selectedIconColor: Color(0xFF202329),
+      selectedIconColor: KomiMenuHighlight.onGreen,
       unSelectedIconColor: Color(0xFF5F6671),
       dividerColor: Color(0xFFCFD5DC),
-      hoverColor: Color(0xFFE7F4ED),
+      hoverColor: KomiMenuHighlight.lightHover,
       closeHoverColor: Color(0xFFECEEF2),
-      selectedTabBackgroundColor: Color(0xFFE7F4ED));
+      selectedTabBackgroundColor: KomiMenuHighlight.green);
 
   static const komiDark = TabbarTheme(
-      selectedTabIconColor: Color(0xFF4FBB85),
+      selectedTabIconColor: KomiMenuHighlight.onGreen,
       unSelectedTabIconColor: Color(0xFFA7ADB7),
-      selectedTextColor: Color(0xFF4FBB85),
+      selectedTextColor: KomiMenuHighlight.onGreen,
       unSelectedTextColor: Color(0xFFA7ADB7),
-      selectedIconColor: Color(0xFFECEEF1),
+      selectedIconColor: KomiMenuHighlight.onGreen,
       unSelectedIconColor: Color(0xFFA7ADB7),
       dividerColor: Color(0xFF353941),
-      hoverColor: Color(0xFF223A30),
+      hoverColor: KomiMenuHighlight.darkHover,
       closeHoverColor: Color(0xFF25282E),
-      selectedTabBackgroundColor: Color(0xFF223A30));
+      selectedTabBackgroundColor: KomiMenuHighlight.green);
 
   @override
   ThemeExtension<TabbarTheme> copyWith({

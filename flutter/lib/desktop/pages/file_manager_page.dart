@@ -22,6 +22,7 @@ import 'package:flutter_hbb/web/dummy.dart'
 import '../../consts.dart';
 import '../../desktop/widgets/material_mod_popup_menu.dart' as mod_menu;
 import '../../common.dart';
+import '../../common/komi_menu_highlight.dart';
 import '../komi_tool_icon.dart';
 import '../../models/model.dart';
 import '../../models/platform_model.dart';
@@ -297,7 +298,7 @@ class _FileManagerPageState extends State<FileManagerPage>
                                 },
                                 child: const KomiToolIcon(
                                   svgAsset: 'assets/refresh.svg',
-                                  color: Colors.white,
+                                  color: KomiMenuHighlight.onGreen,
                                 ),
                                 color: MyTheme.accent,
                                 hoverColor: MyTheme.accent80,
@@ -307,7 +308,7 @@ class _FileManagerPageState extends State<FileManagerPage>
                               tooltip: translate("Delete"),
                               child: const KomiToolIcon(
                                 svgAsset: 'assets/close.svg',
-                                color: Colors.white,
+                                color: KomiMenuHighlight.onGreen,
                               ),
                               onPressed: () {
                                 jobController.jobTable.removeAt(index);
@@ -885,8 +886,8 @@ class _FileManagerViewState extends State<FileManagerView> {
                             ? 'Upload folder'
                             : 'Upload files'),
                         textAlign: TextAlign.right,
-                        style: TextStyle(
-                          color: Colors.white,
+                        style: const TextStyle(
+                          color: KomiMenuHighlight.onGreen,
                         ),
                       ).marginOnly(left: 8),
                     )).marginOnly(left: 16),
@@ -920,7 +921,7 @@ class _FileManagerViewState extends State<FileManagerView> {
                                           Brightness.light
                                       ? MyTheme.grayBg
                                       : MyTheme.darkGray
-                                  : Colors.white,
+                                  : KomiMenuHighlight.onGreen,
                             ),
                           )
                         : isWeb
@@ -935,7 +936,7 @@ class _FileManagerViewState extends State<FileManagerView> {
                                                   Brightness.light
                                               ? MyTheme.grayBg
                                               : MyTheme.darkGray
-                                          : Colors.white),
+                                          : KomiMenuHighlight.onGreen),
                                   alignment: Alignment.bottomRight,
                                 ),
                               ),
@@ -947,7 +948,7 @@ class _FileManagerViewState extends State<FileManagerView> {
                                         Brightness.light
                                     ? MyTheme.grayBg
                                     : MyTheme.darkGray
-                                : Colors.white),
+                                : KomiMenuHighlight.onGreen),
                           )
                         : Text(
                             translate(isWeb ? 'Download' : 'Receive'),
@@ -957,7 +958,7 @@ class _FileManagerViewState extends State<FileManagerView> {
                                           Brightness.light
                                       ? MyTheme.grayBg
                                       : MyTheme.darkGray
-                                  : Colors.white,
+                                  : KomiMenuHighlight.onGreen,
                             ),
                           ),
                   )),
@@ -1148,21 +1149,17 @@ class _FileManagerViewState extends State<FileManagerView> {
 
           return Padding(
             padding: EdgeInsets.symmetric(vertical: 1),
-            child: Obx(() => Container(
-                decoration: BoxDecoration(
-                  color: selectedItems.items.contains(entry)
-                      ? MyTheme.button
-                      : Theme.of(context).cardColor,
-                  borderRadius: BorderRadius.all(
-                    Radius.circular(5.0),
-                  ),
-                  border: rightClickEntry.value == entry
-                      ? Border.all(
-                          color: MyTheme.button,
-                          width: 1.0,
-                        )
-                      : null,
-                ),
+            child: Obx(() => KomiHighlightBox(
+                selected: selectedItems.items.contains(entry),
+                idleColor: Theme.of(context).cardColor,
+                radius: const BorderRadius.all(Radius.circular(5.0)),
+                border: rightClickEntry.value == entry
+                    ? Border.all(
+                        color: KomiMenuHighlight.green,
+                        width: 1.0,
+                      )
+                    : null,
+                builder: (context, fg) => Container(
                 key: ValueKey(entry.name),
                 height: kDesktopFileTransferRowHeight,
                 child: Column(
@@ -1182,32 +1179,24 @@ class _FileManagerViewState extends State<FileManagerView> {
                                       child: Row(children: [
                                         entry.isDrive
                                             ? Image(
-                                                    image: iconHardDrive,
-                                                    fit: BoxFit.scaleDown,
-                                                    color: selectedItems.items
-                                                            .contains(entry)
-                                                        ? Colors.white
-                                                        : komiToolInkColor(
-                                                            Theme.of(context)
-                                                                .brightness))
-                                                .paddingAll(4)
+                                                image: iconHardDrive,
+                                                fit: BoxFit.scaleDown,
+                                                color: fg ??
+                                                    komiToolInkColor(
+                                                        Theme.of(context)
+                                                            .brightness),
+                                              ).paddingAll(4)
                                             : KomiToolIcon(
                                                 svgAsset: entry.isFile
                                                     ? 'assets/file.svg'
                                                     : 'assets/folder.svg',
                                                 strong: true,
-                                                color: selectedItems.items
-                                                        .contains(entry)
-                                                    ? Colors.white
-                                                    : null,
+                                                // fg vaut #10261B sur #4FBB85.
+                                                color: fg,
                                               ),
                                         Expanded(
                                             child: Text(entry.name.nonBreaking,
-                                                style: TextStyle(
-                                                    color: selectedItems.items
-                                                            .contains(entry)
-                                                        ? Colors.white
-                                                        : null),
+                                                style: TextStyle(color: fg),
                                                 overflow:
                                                     TextOverflow.ellipsis))
                                       ]),
@@ -1232,10 +1221,7 @@ class _FileManagerViewState extends State<FileManagerView> {
                                         overflow: TextOverflow.ellipsis,
                                         style: TextStyle(
                                           fontSize: 12,
-                                          color: selectedItems.items
-                                                  .contains(entry)
-                                              ? Colors.white70
-                                              : MyTheme.darkGray,
+                                          color: fg ?? MyTheme.darkGray,
                                         ),
                                       )),
                                 ),
@@ -1259,10 +1245,7 @@ class _FileManagerViewState extends State<FileManagerView> {
                                     overflow: TextOverflow.ellipsis,
                                     style: TextStyle(
                                         fontSize: 10,
-                                        color:
-                                            selectedItems.items.contains(entry)
-                                                ? Colors.white70
-                                                : MyTheme.darkGray),
+                                        color: fg ?? MyTheme.darkGray),
                                   ),
                                 ),
                                 onTap: onTap,
@@ -1275,7 +1258,7 @@ class _FileManagerViewState extends State<FileManagerView> {
                       ),
                     ),
                   ],
-                ))),
+                )))),
           );
         });
 
