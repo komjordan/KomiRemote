@@ -2,18 +2,30 @@
 
 ## Contrat actuel des empreintes
 
-Le workflow `.github/workflows/komiremote-windows-test.yml` demande exactement
-deux entrées : `engine_sha256` et `usbmmidd_sha256`. `printer_sha256` et
-`adapter_sha256` ne sont plus des inputs. Le job ne télécharge plus
-`rustdesk_printer_driver_v4-1.4` ni `printer_driver_adapter.dll`, et le bundle
-ne doit pas les contenir. Le crate `remote_printer` reste, parce que le code
-Windows l'appelle encore.
+La seule entrée demandée est `engine_sha256`. `usbmmidd_sha256` n'est plus une entrée.
+`printer_sha256` et `adapter_sha256` ne sont plus des inputs. Le job ne
+télécharge plus `usbmmidd_v2`, ne construit plus `WindowInjection.dll`, et ne
+télécharge plus `rustdesk_printer_driver_v4-1.4` ni
+`printer_driver_adapter.dll`. Le portable ne doit contenir aucun de ces
+fichiers. Le crate `remote_printer` reste, parce que le code Windows l'appelle
+encore.
 
-L'autorisation du 18 octobre 2026, ci-dessous, portait encore sur quatre archives.
-Elle est conservée comme historique. Printer et adapter y ont été comparés aux
-digests éditeur ; ils ne sont plus utilisés par le workflow.
+Le livrable principal est `KomiRemote.exe`. Il ouvre l'application en mode
+portable : les fichiers sont extraits dans `%LOCALAPPDATA%\komiremote`, pas
+dans `%LOCALAPPDATA%\rustdesk`. Le nom ne finit pas par `install.exe`, donc le
+double-clic ne force pas `--install`. L'installation se fait depuis
+l'application. Hors SignPath, l'artefact
+`KomiRemote-windows-x64-unsigned-<sha>` contient cet EXE, son SHA-256 et le
+rapport de vérification. Le ZIP du dossier de préparation et les rapports sont
+dans `KomiRemote-windows-x64-diagnostics-<sha>`.
 
-## Autorisation bootstrap et baseline du 18 octobre 2026
+L'autorisation du 18 octobre 2026, ci-dessous, est historique. Elle portait encore sur quatre archives. Printer, adapter et USB ne sont plus demandés.
+Seule `engine_sha256` est désormais demandée.
+
+## Autorisation historique du 18 octobre 2026
+
+Cette section décrit la décision du 18 octobre 2026. Elle ne décrit pas les
+entrées du workflow actuel, qui ne demande plus que `engine_sha256`.
 
 L'utilisateur autorise explicitement le téléchargement des quatre assets officiels,
 y compris engine/USB **sans digest éditeur**, le calcul et gel d'une baseline avec
@@ -29,7 +41,8 @@ historique : quatre SHA256 (engine, USB, printer, adapter), IDs API, URLs
 officielles, dates UTC et tailles réellement téléchargées. Les deux
 digests éditeur disponibles (printer/adapter) ont été comparés aux octets avec
 succès ; engine/USB restent explicitement sans digest éditeur. Printer et
-adapter ne sont plus des entrées du workflow et ne sont plus embarqués. Aucun binaire de
+adapter ne sont plus des entrées du workflow et ne sont plus embarqués.
+`usbmmidd_v2` et `WindowInjection.dll` ne le sont plus non plus. Aucun binaire de
 ces archives n'a été exécuté. Après vérification SHA, extraction en scratch et
 contrôle de présence des routes INF/catalogue/sources USB/imprimante effectués ;
 USB a aussi été contrôlé après retrait des helpers/Win32. Un bug réel du helper
@@ -62,7 +75,9 @@ plus précisément la cause à PowerShell, à la casse ou à l'architecture.
 Le preflight consomme maintenant `steps.msbuild.outputs.msbuildPath` via `env`,
 convertit le répertoire avec `cygpath -u`, vérifie le fichier, puis appelle le
 chemin absolu cité `MSBuild.exe -version`. Après réussite, ce même chemin est
-exporté via `GITHUB_ENV` et réutilisé pour WindowInjection. Aucun contrôle n'est
+exporté via `GITHUB_ENV`. Ce chemin servait à compiler WindowInjection ; cette
+DLL n'est plus construite ni embarquée. Le preflight reste, pour échouer tôt si
+MSBuild manque avant le build natif. Aucun contrôle n'est
 supprimé ; SHA action, architecture par défaut et toolsets restent inchangés.
 Le test local reproduit l'exit 127 avec PATH sans MSBuild, puis réussit avec un
 chemin contenant des espaces. C'est une fixture Bash, pas MSBuild ni un build
@@ -77,9 +92,13 @@ fixtures ZIP/payload explicitement factices. Exception ciblée : l'archive offic
 NASM 3.01 a été téléchargée comme donnée, vérifiée contre le SHA512 du vcpkg épinglé
 et extraite en scratch ; son EXE n'a jamais été exécuté.
 
-**Sortie limitée à un bundle ZIP non autonome**, pas d'auto-extractible. La fermeture
-DLL/CRT de WindowInjection et le runtime Windows ne sont pas validés. Le nom
-`NOT-STANDALONE` et l'avertissement embarqué sont obligatoires. Les findings de
+**Historique : la sortie était alors limitée à un bundle ZIP non autonome**, sans
+auto-extractible. Ce n'est plus le contrat actuel : le livrable est
+`KomiRemote.exe`. Le nom `NOT-STANDALONE` était trompeur et n'est plus celui des
+artefacts. `docs/komiremote/NOT-STANDALONE.txt` reste pour les anciens liens et
+explique ce changement. La fermeture DLL/CRT de WindowInjection ne se pose plus
+pour le portable, puisque cette DLL n'est plus embarquée. Le runtime Windows de
+l'EXE n'est pas lancé par la CI. Les findings de
 `/home/hermes/projects/komiremote-ci-review.md` restent historiques ; ce document
 indique la réponse locale, sans lever les blocages humains ni autoriser un run.
 
@@ -96,14 +115,15 @@ architectures, les signatures et leurs caches partagés.
   `persist-credentials: false` sur les deux checkouts. GitHub fournit néanmoins
   ses jetons éphémères de checkout/artifacts en interne : « sans secrets » ne
   signifie pas qu'Actions fonctionne sans authentification interne.
-- Actions externes épinglées par SHA complet ; sources vcpkg et WindowInjection
-  épinglées. Pas de cache Rust/Flutter/vcpkg partagé ni export de runtime token.
+- Actions externes épinglées par SHA complet ; source vcpkg épinglée.
+  WindowInjection n'est plus clonée. Pas de cache Rust/Flutter/vcpkg partagé ni
+  export de runtime token.
 - Pas de commit, push, release, signature, MSI, installateur exécuté, lancement du
   client compilé, service lancé/installé, accès VPS/Proxmox ou secrets locaux.
   `git restore` et la modification temporaire du manifeste Dart ont lieu uniquement
   dans les checkouts jetables du runner. Le packer portable produit
-  `KomiRemote-1.5.1-install.exe` ; cet installeur n'est pas exécuté. Pas de
-  patch du manifest DPI.
+  `KomiRemote.exe` (mode normal, sans `--package`) ; cet exécutable n'est pas
+  lancé. Pas de patch du manifest DPI.
 - Les compilateurs, scripts de build des dépendances et actions exécutent du code :
   ceci n'est pas un sandbox hostile. Utiliser uniquement les runners GitHub hébergés
   nommés, jamais un runner de production/self-hosted avec identifiants.
@@ -120,26 +140,26 @@ architectures, les signatures et leurs caches partagés.
 1. Revoir le diff/commit exact et les workflows upstream conservés (risques ci-dessous).
    Rien dans cette tranche n'autorise un push, merge, modification de paramètres
    GitHub ou un lancement effectif. Ne pas utiliser un push de tag pour tester.
-2. Obtenir par revue indépendante les SHA256 approuvés des **deux** archives
-   encore demandées : engine et USB, listées ci-dessous. Les valeurs ne sont pas
-   préremplies ni inventées. Un digest calculé sur un téléchargement du même run
-   ou sur `sha256sums` du même tag mutable ne constitue pas une approbation
-   indépendante. Conserver l'origine et la revue des digests hors de la simple
-   saisie Actions.
-   **Blocage B1, réduit à deux entrées** : selon la revue d'octobre 2026, engine
+2. Obtenir par revue indépendante le SHA256 approuvé de l'archive moteur
+   listée ci-dessous. La valeur n'est pas préremplie ni inventée. Un digest
+   calculé sur un téléchargement du même run ou sur `sha256sums` du même tag
+   mutable ne constitue pas une approbation indépendante. Conserver l'origine
+   et la revue du digest hors de la simple saisie Actions.
+   **Blocage B1, réduit à une entrée** : selon la revue d'octobre 2026, engine
    (asset `210168939`) et USB (`180784412`) ont un digest API `null`. Printer
    (`276730335`) et adapter (`328545268`) avaient des digests officiels, comparés
-   alors, pas une approbation indépendante. Ils ne sont plus utilisés : plus
-   d'input `printer_sha256` ni `adapter_sha256`, plus de téléchargement, plus de
-   payload. Aucun des deux inputs n'est prérempli. Une décision humaine
-   documentée sur engine et USB reste requise. Le préflight 64-hex ne prouve
-   jamais cette décision.
+   alors, pas une approbation indépendante. Printer, adapter et USB ne sont plus
+   utilisés : plus d'input `printer_sha256`, `adapter_sha256` ni
+   `usbmmidd_sha256`, plus de téléchargement de ces archives, plus de payload.
+   L'entrée `engine_sha256` n'est pas préremplie. Une décision humaine documentée
+   sur le moteur reste requise. Le préflight 64-hex ne prouve jamais cette
+   décision.
 3. Après autorisation et mise à disposition du workflow sur la branche par défaut
    (condition GitHub pour la disponibilité de `workflow_dispatch`), choisir
    explicitement une ref revue. Contrôler son SHA dans le run. Ne pas lancer
    `Flutter Tag Build`, `Flutter Nightly Build`, `playground` ni les workflows stock.
-4. Saisir les deux digests de 64 caractères hexadécimaux. Les champs entrent via
-   `env` et ne sont jamais interpolés comme code shell. La validation précède tous
+4. Saisir le digest moteur, 64 caractères hexadécimaux. Le champ entre via
+   `env` et n'est jamais interpolé comme code shell. La validation précède tous
    les jobs de compilation ; la vérification SHA précède toute extraction.
 5. Les artefacts sont des **tests non signés**, potentiellement téléchargeables par
    les lecteurs du dépôt public. Ne pas les présenter comme distribution validée,
@@ -150,7 +170,10 @@ architectures, les signatures et leurs caches partagés.
 | Champ | URL fixe, identique à la recette upstream |
 |---|---|
 | `engine_sha256` | `https://github.com/rustdesk/engine/releases/download/main/windows-x64-release.zip` |
-| `usbmmidd_sha256` | `https://github.com/rustdesk-org/rdev/releases/download/usbmmidd_v2/usbmmidd_v2.zip` |
+
+L'archive USB (`usbmmidd_v2.zip`) n'est plus téléchargée. Son URL historique
+reste dans l'autorisation du 18 octobre 2026 et dans
+`NATIVE-ASSET-BASELINE.json`.
 
 Ces tags/assets restent mutables ; tout changement de contenu provoquera un échec
 avec les digests approuvés. Si l'ancien asset disparaît, le run échouera : pas de
@@ -189,89 +212,87 @@ confiance à auditer. Aucun client ou installateur du payload n'est exécuté.
    `771c238ddb17c98d5736ccaba4ade1d1601d896f09e588489cb43a4f6381bc0ae14d1869f5316fe94f847f54867e65cf12665529b1e7ad88e5e7d3e162719a4f`.
    Source/version/hash et octets de l'archive ont été comparés réellement sous Linux ;
    l'exécution de NASM et l'export du PATH restent à exercer sur Windows.
-   Ce pin d'outil n'est pas une approbation des deux payloads natifs.
-3. Téléchargement des deux assets approuvés ; remplacement du moteur release
+   Ce pin d'outil n'est pas une approbation de l'archive moteur.
+3. Téléchargement de l'archive moteur approuvée ; remplacement du moteur release
    x64 dans le SDK, puis patch SDK upstream
    `flutter_3.24.4_dropdown_menu_enableFilter.diff` avec contrôle `git apply --check`.
-4. Construction `WindowInjection.dll` par MSBuild Release/x64/Windows10 depuis
-   **ecd8d6a139eee76845ea66423fb739af450fda90**. Pas de téléchargement de DLL
-   non épinglée ni appel au workflow tiers upstream. Le projet requiert v142 ; sa
-   disponibilité réelle reste à prouver sur le runner. Aucune réorientation v143
-   ou surcharge `/MT` non validée n'est appliquée. Voir blocage CRT ci-dessous.
+4. `usbmmidd_v2` et `WindowInjection.dll` ne sont pas ajoutés. Le dépôt
+   `RustDeskTempTopMostWindow` n'est pas cloné. Aucun pilote d'imprimante n'est
+   copié.
 5. `flutter pub get --enforce-lockfile` puis commande officielle
    `python build.py --portable --flutter --skip-portable-pack --hwcodec --vram`.
    Le script upstream appelle Cargo `--locked` et Flutter Release. Toute modification
    de `Cargo.lock`, `flutter/pubspec.lock` ou `flutter/pubspec.yaml` échoue après build.
-6. Assemblage vérifié en présence, pas en exécution : EXE/DLL Rust, moteur,
-   affichage virtuel, `data/icudtl.dat`, `data/app.so`, `AssetManifest.bin`, icône
-   Flutter ; chaque fichier du vrai `flutter/build/windows/x64/install_manifest.txt`
-   doit être non vide dans le bundle, dont les plugins/CRT installés par CMake.
-   Un manifeste incomplet, sans plugin ou hors `runner/Release` échoue.
-   L’INF **consommé par le runtime** est requis : `usbmmidd_v2/usbmmIdd.inf`
-   (casse Windows). CatalogFile et SourceDisksFiles doivent référencer des
-   fichiers présents. Komi n’embarque pas l’imprimante : le bundle doit
-   refuser `drivers/RustDeskPrinterDriver` et `printer_driver_adapter.dll`.
-   Le validateur est volontairement conservateur, pas un moteur SetupAPI :
-   formes indirectes/localisées non reconnues, layout modifié ou dépendance après
-   retrait Win32/helpers = échec à revoir, jamais un fallback silencieux.
-7. **Aucun renommage** (révision Phase 2) : `assemble.py` n'est plus appelé par le
-   workflow. Après `build.py`, le dossier `Release` devient `rustdesk/` comme dans
-   `flutter-build.yml` upstream, puis reçoit le payload Komi (usbmmidd_v2 sans
-   Win32/installeurs, `WindowInjection.dll`) depuis les téléchargements vérifiés
-   SHA256. L’imprimante upstream n’est pas copiée. `rustdesk.exe`,
-   `librustdesk.dll` et `%APPDATA%\RustDesk` restent ceux d'upstream. Le ZIP contient
-   `rustdesk/` avec le payload, `LICENCE` et `NOT-STANDALONE.txt`.
-8. `inspect_imports.ps1` trouve dumpbin x64 de VS via vswhere et conserve `/HEADERS`,
-   `/DEPENDENTS`, `/IMPORTS` pour les EXE/DLL/SYS, dont WindowInjection. Tout échec
-   du lecteur empêche l'upload. Le chemin du lecteur et le manifeste CMake sont
-   archivés. **Ce rapport n'est pas un contrôle de fermeture DLL**, ni une preuve
-   d'architecture/ABI compatible ou de chargement des DLL dynamiques.
-9. L'upload contient `KomiRemote-bundle-x64-unsigned-NOT-STANDALONE.zip`, rapports PE,
-   `LICENCE`, inventaire Python/outils/vcpkg, `nasm.json`, commit/gitlink/image/run,
-   URLs/SHA256 vérifiés des deux archives (engine et USB), `sha256.json` des autres fichiers.
-   Printer et adapter ne font plus partie de cet inventaire.
+6. Avant de déplacer `runner/Release` vers `rustdesk/`, les SHA-256 de
+   `target/release/librustdesk.dll` et
+   `flutter/build/windows/x64/runner/Release/librustdesk.dll` sont comparés et
+   enregistrés. Le dossier compilé garde `rustdesk.exe` et `librustdesk.dll`.
+   Il ne contient ni `usbmmidd_v2`, ni `WindowInjection.dll`, ni
+   `printer_driver_adapter.dll`, ni `drivers/RustDeskPrinterDriver`, ni
+   `KomiRemote.exe`.
+7. `assemble.py` n'est pas appelé. `prepare_windows_portable.py` copie le bundle
+   dans un dossier de préparation neuf, y renomme seulement `rustdesk.exe` en
+   `KomiRemote.exe`, et y copie `LICENCE` vers `legal/GNU-AGPL-3.0.txt` ainsi que
+   `docs/komiremote/LEGAL-NOTICES-KOMIREMOTE.md`. Il refuse les fichiers interdits
+   ci-dessus et `NOT-STANDALONE.txt`, puis lance `libs/portable/generate.py` en
+   mode normal (sans `--package`) avec `-e` pointant vers ce `KomiRemote.exe`.
+   Le binaire `rustdesk-portable-packer.exe` est copié vers `KomiRemote.exe`.
+8. `verify_windows_portable.py` relit `libs/portable/data.bin`, contrôle chaque
+   fichier (chemin, doublon, MD5, octets brotli identiques au dossier de
+   préparation), le point d'entrée `./KomiRemote.exe`, les mentions légales,
+   l'absence des fichiers interdits, la présence de `data.bin` une seule fois
+   dans l'EXE et l'absence de ressource PE `RDPKG`. Sur le parcours de build, il
+   compare aussi les SHA-256 des DLL. Il écrit la version PE interne, si elle
+   est lisible, et le SHA-256 de l'EXE. Le parcours SignPath utilise le même
+   script après avoir remplacé `rustdesk/rustdesk.exe` par le binaire signé.
+9. `inspect_imports.ps1` trouve dumpbin x64 de VS via vswhere et conserve
+   `/HEADERS`, `/DEPENDENTS`, `/IMPORTS` pour les EXE/DLL/SYS du dossier compilé.
+   Tout échec du lecteur empêche l'upload. **Ce rapport n'est pas un contrôle de
+   fermeture DLL.**
+10. Hors SignPath, l'artefact `KomiRemote-windows-x64-unsigned-<sha>` contient
+    `KomiRemote.exe`, `sha256.json` et `portable-verification.json`. L'artefact
+    `KomiRemote-windows-x64-diagnostics-<sha>` contient le ZIP
+    `KomiRemote-payload-x64.zip`, les rapports PE, `LICENCE`, l'inventaire
+    Python/outils/vcpkg, `nasm.json`, la provenance et le SHA-256 du moteur.
+    Avec SignPath, l'ordre reste : signature de `rustdesk.exe`, empaquetage,
+    vérification, signature de l'enveloppe `KomiRemote.exe`. Le job
+    `pack-signed-installer` installe Rust **1.75.0** (même action et même SHA
+    que le job `windows`) avant cet empaquetage.
 
-### Blocage CRT / critères avant tout portable autonome
+### Ce que la CI ne prouve pas
 
-Le runner Flutter `/MT` ne rend pas statique WindowInjection, compilée séparément
-avec v142 et runtime implicite du projet épinglé. Faute de compilation et VM Windows,
-aucune solution CRT n'est déclarée sûre : ni copie arbitraire de DLL redistribuables,
-ni changement de toolset/RuntimeLibrary, ni dépendance supposée satisfaite par l'OS.
-Les rapports d'imports sont seulement préparés, **non produits ici**. Il faut ensuite
-revoir les imports normaux/différés et chargements dynamiques du résultat exact,
-choisir une stratégie CRT/licences acceptable (redistribuable externe ou app-local
-revu, ou build statique réellement testé), puis prouver chargement/privacy sur VM
-propre sans environnement VS et coexistence avec RustDesk. Le bundle n'inclut pas
-les CRT tierces par supposition ; il peut nécessiter un redistribuable externe.
-Un simple build réussi ne lève aucun de ces critères.
+`WindowInjection.dll` n'est plus embarquée : le blocage CRT de cette DLL ne
+s'applique plus au portable. La CI ne lance pas `KomiRemote.exe`, n'installe
+rien et ne prouve pas la coexistence avec un RustDesk officiel sur une VM
+propre. Un build réussi et un rapport de charge utile ne remplacent pas cet
+essai.
 
-**Aucun MSI ni exécution du client.** `build.py` est appelé avec
-`--skip-portable-pack` : il prépare le runner sans packer. Une étape suivante
-appelle `generate.py`. Le job échoue si `KomiRemote-1.5.1-install.exe` manque.
-Le ZIP du dossier ne contient pas ce wrapper.
-`Runner.res` n'est plus copié : cette copie ne prouvait pas les ressources du wrapper.
+**Aucun MSI.** `build.py` est appelé avec `--skip-portable-pack`. L'empaquetage
+est fait ensuite par `prepare_windows_portable.py`. Le job échoue si
+`KomiRemote.exe` est absent ou vide. L'ancien nom
+`KomiRemote-1.5.1-install.exe` n'est plus produit.
 
 ## Reproductibilité : amélioration, pas garantie binaire
 
 - Pins upstream conservés, actions SHA, aucun cache partagé, `Cargo.lock` et
-  lock Dart contrôlés, deux digests approuvés requis (engine et USB) et provenance enregistrée.
-  Printer et adapter ne sont plus exigés.
+  lock Dart contrôlés, un digest approuvé requis (engine) et provenance enregistrée.
+  Printer, adapter et USB ne sont plus exigés.
 - Images GitHub, paquets APT/SDK/MSVC/CMake et téléchargements transitifs
   vcpkg ne sont pas tous immuables. La bootstrap vcpkg et les actions requièrent le
   réseau ; l'approvisionnement de leurs outils n'est pas une chaîne hermétique.
 - La génération bridge change temporairement la résolution Dart (upstream) ; le
   lock généré n'est pas réutilisé par Windows. Un conflit réel Rust/MSRV/codegen
   ou lock Dart est un **échec à diagnostiquer**, pas une permission de mettre à jour.
-- Le packer portable est exigé : l'absence de `KomiRemote-1.5.1-install.exe`
-  fait échouer le job. Le ZIP reste le dossier non autonome, sans le wrapper.
+- Le packer portable est exigé : l'absence de `KomiRemote.exe` fait échouer
+  le job. Le ZIP de diagnostic est le dossier de préparation, pas l'EXE.
   Le setup Python et les distributions
   Flutter/LLVM héritent de leurs téléchargements. NASM possède un SHA512 épinglé,
   ce qui vérifie l'identité des octets, pas un audit de l'outil.
 - Le build génère des dates/ressources ; l'ordre des fichiers, les timestamps du ZIP
   et les versions d'outils peuvent varier. Aucun bit-à-bit garanti.
 - Compatibilité serveur/clé, chiffrement, consentement, absence de service runtime,
-  SmartScreen, tray et install/uninstall sont **non testés**. Les composants pilotes
-  et licences tierces restent à auditer avant toute distribution externe.
+  SmartScreen, tray et install/uninstall sont **non testés**. Les mentions légales
+  sont embarquées dans l'EXE ; cela ne remplace pas une revue juridique.
 
 ## Risques des workflows upstream conservés, à remonter avant tout push
 

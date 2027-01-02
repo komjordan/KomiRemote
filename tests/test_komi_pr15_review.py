@@ -97,12 +97,20 @@ class WindowsPackageAndSigning(unittest.TestCase):
         self.assertIn("$signPathReady = -not [string]::IsNullOrWhiteSpace($env:SIGNPATH_API_TOKEN)", workflow)
         self.assertIn("SIGNPATH_ARTIFACT_CONFIGURATION_SLUG", workflow[workflow.index("$signPathReady") :])
         self.assertLess(
-            workflow.index("Sign rustdesk.exe before the portable installer is built"),
-            workflow.index("Pack portable installer after rustdesk.exe signing"),
+            workflow.index("Sign rustdesk.exe before the portable executable is built"),
+            workflow.index("Pack portable KomiRemote.exe after rustdesk.exe signing"),
         )
         self.assertLess(
-            workflow.index("Pack portable installer after rustdesk.exe signing"),
-            workflow.index("Sign the portable installer after it is built"),
+            workflow.index("Pack portable KomiRemote.exe after rustdesk.exe signing"),
+            workflow.index("Verify the portable payload"),
+        )
+        self.assertLess(
+            workflow.index("Verify the portable payload"),
+            workflow.index("Sign KomiRemote.exe after it is built"),
+        )
+        self.assertLess(
+            workflow.index("Verify the SignPath portable payload"),
+            workflow.index("Submit KomiRemote.exe to SignPath Foundation"),
         )
         self.assertIn("signpath-exe:", workflow)
         self.assertIn("pack-signed-installer:", workflow)

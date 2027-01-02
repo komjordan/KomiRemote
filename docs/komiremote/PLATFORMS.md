@@ -10,15 +10,19 @@ Ne pas lancer `flutter-build.yml`, `flutter-tag.yml` ou `flutter-nightly.yml` en
 
 Workflow : `.github/workflows/komiremote-windows-test.yml`.
 
-Le bundle de test reste non autonome. L’exe du bundle est `rustdesk.exe`. Le job échoue si `KomiRemote-1.5.1-install.exe` n’est pas produit. Hors SignPath, cet installeur est dans le répertoire d’artefact `komiremote-test-output/`, à côté du ZIP. Le ZIP lui-même reste le dossier `rustdesk/`, sans le wrapper.
+Le livrable principal est `KomiRemote.exe`. Au double-clic, il ouvre l’application en mode portable : les fichiers sont extraits dans `%LOCALAPPDATA%\komiremote`, pas dans `%LOCALAPPDATA%\rustdesk`. Le nom ne finit pas par `install.exe`, donc le lancement ne force pas `--install`. L’installation se fait ensuite depuis l’application.
+
+Le dossier compilé garde `rustdesk.exe` et `librustdesk.dll`. Seule la copie de préparation, embarquée dans l’EXE, est renommée `KomiRemote.exe`. L’EXE contient aussi `legal/GNU-AGPL-3.0.txt` et `legal/LEGAL-NOTICES-KOMIREMOTE.md`.
+
+Le job échoue si `KomiRemote.exe` n’est pas produit. Hors SignPath, cet exécutable est publié dans l’artefact `KomiRemote-windows-x64-unsigned-<sha>`, avec son SHA-256 et le rapport de vérification. Le ZIP du dossier préparé et les rapports sont dans l’artefact `KomiRemote-windows-x64-diagnostics-<sha>`.
 
 Signature, dans cet ordre :
 
-1. SignPath Foundation, seulement si les cinq secrets existent : `SIGNPATH_API_TOKEN`, `SIGNPATH_ORGANIZATION_ID`, `SIGNPATH_PROJECT_SLUG`, `SIGNPATH_SIGNING_POLICY_SLUG`, `SIGNPATH_ARTIFACT_CONFIGURATION_SLUG`. `rustdesk.exe` est signé d’abord. L’installeur `KomiRemote-1.5.1-install.exe` est construit ensuite à partir de cet exe signé, puis signé à son tour.
-2. Sinon, variante OV/EV seulement si la variable `KOMI_ENABLE_OV_EV_SIGNING` vaut `true` et si `WINDOWS_SIGNING_CERTIFICATE_BASE64` et `WINDOWS_SIGNING_CERTIFICATE_PASSWORD` existent. `rustdesk.exe` est signé avant le packer, puis l’installeur est signé.
+1. SignPath Foundation, seulement si les cinq secrets existent : `SIGNPATH_API_TOKEN`, `SIGNPATH_ORGANIZATION_ID`, `SIGNPATH_PROJECT_SLUG`, `SIGNPATH_SIGNING_POLICY_SLUG`, `SIGNPATH_ARTIFACT_CONFIGURATION_SLUG`. `rustdesk.exe` est signé d’abord. `KomiRemote.exe` est construit ensuite à partir de cet exe signé, vérifié, puis signé à son tour.
+2. Sinon, variante OV/EV seulement si la variable `KOMI_ENABLE_OV_EV_SIGNING` vaut `true` et si `WINDOWS_SIGNING_CERTIFICATE_BASE64` et `WINDOWS_SIGNING_CERTIFICATE_PASSWORD` existent. `rustdesk.exe` est signé avant le packer, puis `KomiRemote.exe` est signé.
 3. Sinon, le build reste non signé et `signing-summary.txt` l’indique.
 
-Le paquet de test n’embarque ni `rustdesk_printer_driver_v4-1.4` ni `printer_driver_adapter.dll`. Komi n’installe pas l’imprimante. `printer_service` charge cette DLL à l’exécution ; si elle manque, l’initialisation échoue, le serveur journalise l’erreur et continue. Le chargement du processus n’exige pas la DLL. Le crate `remote_printer` reste, parce que le code Windows l’appelle encore.
+Le portable n’embarque ni `usbmmidd_v2`, ni `WindowInjection.dll`, ni `rustdesk_printer_driver_v4-1.4`, ni `printer_driver_adapter.dll`. Komi n’installe pas l’imprimante. `printer_service` charge cette DLL à l’exécution ; si elle manque, l’initialisation échoue, le serveur journalise l’erreur et continue. Le chargement du processus n’exige pas la DLL. Le crate `remote_printer` reste, parce que le code Windows l’appelle encore.
 
 SmartScreen peut encore avertir tant que la réputation du fichier ou du certificat ne s’est pas construite.
 
@@ -28,7 +32,7 @@ Aucun compte n’a été créé et aucune demande n’a été envoyée.
 
 1. Demander un certificat Open Source sur https://signpath.org/ pour le dépôt `komjordan/KomiRemote`.
 2. Installer l’application GitHub SignPath sur ce dépôt.
-3. Créer un projet SignPath, une politique de signature avec approbation manuelle, et une configuration d’artefact qui signe un exe. Le workflow soumet `rustdesk.exe`, puis l’installeur, en deux demandes.
+3. Créer un projet SignPath, une politique de signature avec approbation manuelle, et une configuration d’artefact qui signe un exe. Le workflow soumet `rustdesk.exe`, puis `KomiRemote.exe`, en deux demandes.
 4. Publier la politique de signature du projet.
 5. Enregistrer les secrets GitHub nommés ci-dessus. Ne pas committer de certificat ni de jeton.
 6. Relancer le workflow Windows et approuver manuellement la demande de signature.

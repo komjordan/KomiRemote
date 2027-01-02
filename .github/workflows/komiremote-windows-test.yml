@@ -8,10 +8,6 @@ name: Komi Remote Windows x64 unsigned test (manual)
         description: Approved SHA256 of upstream windows-x64-release.zip (main)
         required: true
         type: string
-      usbmmidd_sha256:
-        description: Approved SHA256 of upstream usbmmidd_v2.zip
-        required: true
-        type: string
 
 permissions:
   contents: read
@@ -35,14 +31,13 @@ jobs:
       - name: Validate approved download digests before allocating build jobs
         env:
           ENGINE_SHA256: ${{ inputs.engine_sha256 }}
-          USBMMIDD_SHA256: ${{ inputs.usbmmidd_sha256 }}
         shell: bash
         run: |
           python3 - <<'PY'
           import os, re
-          for key in ('ENGINE_SHA256', 'USBMMIDD_SHA256'):
-              if not re.fullmatch(r'[a-fA-F0-9]{64}', os.environ[key]):
-                  raise SystemExit(f'{key}: require an independently approved 64-hex SHA256')
+          digest = os.environ['ENGINE_SHA256']
+          if not re.fullmatch(r'[a-fA-F0-9]{64}', digest):
+              raise SystemExit('ENGINE_SHA256: require an independently approved 64-hex SHA256')
           PY
 
   bridge:
@@ -112,7 +107,6 @@ jobs:
       VCPKG_ROOT: C:/komi-vcpkg
       VCPKG_DEFAULT_HOST_TRIPLET: x64-windows-static
       ENGINE_SHA256: ${{ inputs.engine_sha256 }}
-      USBMMIDD_SHA256: ${{ inputs.usbmmidd_sha256 }}
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
         with:
@@ -225,34 +219,48 @@ jobs:
             "$VCPKG_ROOT/vcpkg.exe" version
             "$VCPKG_ROOT/vcpkg.exe" list
           } >> komiremote-test-output/tools.txt
-      - name: Build WindowInjection from upstream pinned source
-        run: |
-          set -euo pipefail
-          git clone https://github.com/rustdesk-org/RustDeskTempTopMostWindow .komiremote-topmost
-          git -C .komiremote-topmost checkout --detach ecd8d6a139eee76845ea66423fb739af450fda90
-          MSYS_NO_PATHCONV=1 "$MSBUILD_EXE" .komiremote-topmost/WindowInjection/WindowInjection.vcxproj -p:Configuration=Release -p:Platform=x64 /p:TargetVersion=Windows10
-          test -s .komiremote-topmost/WindowInjection/x64/Release/WindowInjection.dll
-      - name: Build with official build.py and add upstream runtime payload (no rename)
+      - name: Build with official build.py (no rename, no virtual display driver)
         run: |
           set -euo pipefail
           (cd flutter && flutter pub get --enforce-lockfile)
           python build.py --portable --flutter --skip-portable-pack --hwcodec --vram
           git diff --exit-code -- Cargo.lock flutter/pubspec.lock flutter/pubspec.yaml
+          # The Flutter tree is moved to rustdesk/ just below. Record both DLL
+          # digests while flutter/build/.../librustdesk.dll still exists: the
+          # verifier later compares this digest with target/release and staging.
+          mkdir -p komiremote-test-output
+          python - <<'PY'
+          import hashlib
+          from pathlib import Path
+          paths = [
+              Path('target/release/librustdesk.dll'),
+              Path('flutter/build/windows/x64/runner/Release/librustdesk.dll'),
+          ]
+          digests = []
+          for path in paths:
+              data = path.read_bytes()
+              if not data:
+                  raise SystemExit(f'empty {path}')
+              digests.append(hashlib.sha256(data).hexdigest())
+          if len(set(digests)) != 1:
+              raise SystemExit(f'librustdesk.dll mismatch before staging: {digests}')
+          Path('komiremote-test-output/librustdesk-build.sha256').write_text(digests[0] + '\n')
+          print(digests[0])
+          PY
           mv flutter/build/windows/x64/runner/Release rustdesk
-          # Same payload and layout as upstream flutter-build.yml, taken from the
-          # SHA256-verified downloads instead of unverified re-downloads.
-          d=.komiremote-downloads
-          cp -r "$d/usbmmidd/usbmmidd_v2" rustdesk/usbmmidd_v2
-          rm -r rustdesk/usbmmidd_v2/Win32
-          rm rustdesk/usbmmidd_v2/deviceinstaller64.exe rustdesk/usbmmidd_v2/deviceinstaller.exe rustdesk/usbmmidd_v2/usbmmidd.bat
-          cp .komiremote-topmost/WindowInjection/x64/Release/WindowInjection.dll rustdesk/
           for f in rustdesk.exe librustdesk.dll flutter_windows.dll dylib_virtual_display.dll \
-                   WindowInjection.dll data/app.so data/icudtl.dat \
-                   usbmmidd_v2/usbmmIdd.inf; do
+                   data/app.so data/icudtl.dat; do
             test -s "rustdesk/$f" || { echo "missing in bundle: $f" >&2; exit 1; }
           done
+          # The virtual-display driver, the topmost helper and the printer
+          # driver stay out of the portable, as in the v29 builds. The
+          # compilation folder keeps rustdesk.exe; only the staging copy is
+          # renamed later.
+          test ! -e rustdesk/usbmmidd_v2
+          test ! -e rustdesk/WindowInjection.dll
           test ! -e rustdesk/printer_driver_adapter.dll
           test ! -e rustdesk/drivers/RustDeskPrinterDriver
+          test ! -e rustdesk/KomiRemote.exe
           ls -la rustdesk
       - name: Record PE imports without executing payload (not dependency closure proof)
         shell: pwsh
@@ -274,7 +282,7 @@ jobs:
             echo "ready=false" >> "$GITHUB_OUTPUT"
             echo "SignPath secrets absent: submission stays skipped."
           fi
-      - name: Sign rustdesk.exe before the portable installer is built
+      - name: Sign rustdesk.exe before the portable executable is built
         shell: pwsh
         env:
           KOMI_ENABLE_OV_EV_SIGNING: ${{ vars.KOMI_ENABLE_OV_EV_SIGNING }}
@@ -295,7 +303,7 @@ jobs:
             @(
               'signing: pending SignPath Foundation'
               'priority: SignPath Foundation'
-              'pass: rustdesk.exe before installer'
+              'pass: rustdesk.exe before KomiRemote.exe'
               'ov_ev: not used while SignPath is configured'
               'smartscreen: Windows may still warn until reputation is established'
             ) | Set-Content -Encoding utf8 $summary
@@ -322,25 +330,40 @@ jobs:
           }
           @(
             'signing: OV/EV certificate'
-            'pass: rustdesk.exe signed before installer'
+            'pass: rustdesk.exe signed before KomiRemote.exe'
             'timestamp: RFC 3161'
             'verification: signtool verify /pa succeeded'
             'smartscreen: a newly signed binary can still warn until reputation is established'
           ) | Set-Content -Encoding utf8 $summary
-      - name: Pack portable installer after rustdesk.exe signing
+      - name: Pack portable KomiRemote.exe after rustdesk.exe signing
         if: ${{ steps.signpath-ready.outputs.ready != 'true' }}
         run: |
           set -euo pipefail
-          mkdir -p komiremote-test-output
           python -m pip install -r libs/portable/requirements.txt
-          (cd libs/portable && python generate.py -f ../../rustdesk -o . -e ../../rustdesk/rustdesk.exe)
-          if [ -f target/release/rustdesk-portable-packer.exe ]; then
-            cp target/release/rustdesk-portable-packer.exe komiremote-test-output/KomiRemote-1.5.1-install.exe
-          else
-            cp libs/portable/target/release/rustdesk-portable-packer.exe komiremote-test-output/KomiRemote-1.5.1-install.exe
-          fi
-          test -s komiremote-test-output/KomiRemote-1.5.1-install.exe
-      - name: Sign the portable installer after it is built
+          python .github/komiremote/prepare_windows_portable.py \
+            --bundle rustdesk \
+            --staging komiremote-portable-staging \
+            --output komiremote-publish
+          test -s komiremote-publish/KomiRemote.exe
+          test -s rustdesk/rustdesk.exe
+          test ! -e rustdesk/KomiRemote.exe
+          test -s komiremote-portable-staging/KomiRemote.exe
+          test -s komiremote-portable-staging/librustdesk.dll
+          test -s komiremote-portable-staging/legal/GNU-AGPL-3.0.txt
+          test -s komiremote-portable-staging/legal/LEGAL-NOTICES-KOMIREMOTE.md
+      - name: Verify the portable payload
+        if: ${{ steps.signpath-ready.outputs.ready != 'true' }}
+        run: |
+          set -euo pipefail
+          python .github/komiremote/verify_windows_portable.py \
+            --data-bin libs/portable/data.bin \
+            --staging komiremote-portable-staging \
+            --exe komiremote-publish/KomiRemote.exe \
+            --report komiremote-test-output/portable-verification-before-sign.json \
+            --build-dll target/release/librustdesk.dll \
+            --build-dll rustdesk/librustdesk.dll \
+            --dll-sha256 "$(tr -d '[:space:]' < komiremote-test-output/librustdesk-build.sha256)"
+      - name: Sign KomiRemote.exe after it is built
         if: ${{ steps.signpath-ready.outputs.ready != 'true' }}
         shell: pwsh
         env:
@@ -348,7 +371,7 @@ jobs:
           WINDOWS_SIGNING_CERTIFICATE_BASE64: ${{ secrets.WINDOWS_SIGNING_CERTIFICATE_BASE64 }}
           WINDOWS_SIGNING_CERTIFICATE_PASSWORD: ${{ secrets.WINDOWS_SIGNING_CERTIFICATE_PASSWORD }}
         run: |
-          $installer = 'komiremote-test-output/KomiRemote-1.5.1-install.exe'
+          $installer = 'komiremote-publish/KomiRemote.exe'
           if (-not (Test-Path $installer)) { throw "missing $installer" }
           $ovEnabled = $env:KOMI_ENABLE_OV_EV_SIGNING -eq 'true'
           $ovReady = $ovEnabled -and -not [string]::IsNullOrWhiteSpace($env:WINDOWS_SIGNING_CERTIFICATE_BASE64) -and -not [string]::IsNullOrWhiteSpace($env:WINDOWS_SIGNING_CERTIFICATE_PASSWORD)
@@ -363,23 +386,48 @@ jobs:
           } finally {
             Remove-Item -Force $pfx -ErrorAction SilentlyContinue
           }
-          Add-Content -Encoding utf8 'komiremote-test-output/signing-summary.txt' 'pass: installer signed after rustdesk.exe'
-      - name: Archive unsigned non-standalone bundle only (no portable wrapper)
+          Add-Content -Encoding utf8 'komiremote-test-output/signing-summary.txt' 'pass: KomiRemote.exe signed after rustdesk.exe'
+      - name: Record the published portable verification
+        if: ${{ steps.signpath-ready.outputs.ready != 'true' }}
+        run: |
+          set -euo pipefail
+          python .github/komiremote/verify_windows_portable.py \
+            --data-bin libs/portable/data.bin \
+            --staging komiremote-portable-staging \
+            --exe komiremote-publish/KomiRemote.exe \
+            --report komiremote-publish/portable-verification.json \
+            --build-dll target/release/librustdesk.dll \
+            --build-dll rustdesk/librustdesk.dll \
+            --dll-sha256 "$(tr -d '[:space:]' < komiremote-test-output/librustdesk-build.sha256)"
+          python - <<'PY'
+          import hashlib, json
+          from pathlib import Path
+          root = Path('komiremote-publish')
+          files = {}
+          for name in ('KomiRemote.exe', 'portable-verification.json'):
+              files[name] = hashlib.sha256((root / name).read_bytes()).hexdigest()
+          (root / 'sha256.json').write_text(json.dumps(files, indent=2) + '\n')
+          PY
+          test -s komiremote-publish/KomiRemote.exe
+          test -s komiremote-publish/sha256.json
+      - name: Archive diagnostics without the portable executable
         env:
           SIGNPATH_READY: ${{ steps.signpath-ready.outputs.ready }}
         run: |
           set -euo pipefail
-          # SignPath builds the installer in a later job. This unsigned path must
-          # already have copied it beside the folder zip.
+          mkdir -p komiremote-test-output
           if [ "${SIGNPATH_READY}" != "true" ]; then
-            test -s komiremote-test-output/KomiRemote-1.5.1-install.exe
-          fi
-          cp docs/komiremote/NOT-STANDALONE.txt rustdesk/
-          cp LICENCE rustdesk/
-          python - <<'PY'
+            test -s komiremote-publish/KomiRemote.exe
+            test -s komiremote-publish/sha256.json
+            test -s komiremote-publish/portable-verification.json
+            cp komiremote-publish/portable-verification.json komiremote-test-output/
+            cp komiremote-publish/sha256.json komiremote-test-output/komiremote-exe-sha256.json
+            python - <<'PY'
           import shutil
-          shutil.make_archive('komiremote-test-output/KomiRemote-bundle-x64-unsigned-NOT-STANDALONE', 'zip', root_dir='.', base_dir='rustdesk')
+          shutil.make_archive('komiremote-test-output/KomiRemote-payload-x64', 'zip', root_dir='.', base_dir='komiremote-portable-staging')
           PY
+            python -c 'import json; from pathlib import Path; files=json.loads(Path("komiremote-publish/sha256.json").read_text()); assert "KomiRemote.exe" in files, "unsigned artifact is missing KomiRemote.exe"'
+          fi
           cp .komiremote-downloads/verified-sha256.json komiremote-test-output/
           cp LICENCE komiremote-test-output/
           python -m pip freeze > komiremote-test-output/python-packages.txt
@@ -389,16 +437,20 @@ jobs:
           root = Path('komiremote-test-output')
           provenance = {k: os.environ.get(k) for k in ('GITHUB_SHA', 'GITHUB_REF', 'GITHUB_RUN_ID', 'GITHUB_RUN_ATTEMPT', 'ImageOS', 'ImageVersion')}
           (root / 'provenance.json').write_text(json.dumps(provenance, indent=2))
-          files = {p.relative_to(root).as_posix(): hashlib.sha256(p.read_bytes()).hexdigest() for p in sorted(root.rglob('*')) if p.is_file()}
+          files = {p.relative_to(root).as_posix(): hashlib.sha256(p.read_bytes()).hexdigest() for p in sorted(root.rglob('*')) if p.is_file() and p.name != 'sha256.json'}
           (root / 'sha256.json').write_text(json.dumps(files, indent=2))
           PY
-          if [ "${SIGNPATH_READY}" != "true" ]; then
-            python -c 'import json; from pathlib import Path; files=json.loads(Path("komiremote-test-output/sha256.json").read_text()); assert "KomiRemote-1.5.1-install.exe" in files, "unsigned artifact is missing KomiRemote-1.5.1-install.exe"'
-          fi
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        if: ${{ success() && steps.signpath-ready.outputs.ready != 'true' }}
+        with:
+          name: KomiRemote-windows-x64-unsigned-${{ github.sha }}
+          path: komiremote-publish/
+          retention-days: 7
+          if-no-files-found: error
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
         if: success()
         with:
-          name: KomiRemote-bundle-x64-unsigned-NOT-STANDALONE-${{ github.sha }}
+          name: KomiRemote-windows-x64-diagnostics-${{ github.sha }}
           path: komiremote-test-output/
           retention-days: 7
           if-no-files-found: error
@@ -478,27 +530,52 @@ jobs:
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
         with:
           python-version: 3.11.9
-      - name: Pack the installer from the signed rustdesk.exe
+      - name: Install pinned Rust 1.75.0
+        uses: dtolnay/rust-toolchain@e97e2d8cc328f1b50210efc529dca0028893a2d9
+        with:
+          toolchain: 1.75.0
+          targets: x86_64-pc-windows-msvc
+          components: rustfmt
+      - name: Pack KomiRemote.exe from the signed rustdesk.exe
         run: |
           set -euo pipefail
+          rustc --version
+          cargo --version
           signed="$(find signed-exe -name rustdesk.exe -print -quit)"
           test -n "$signed"
+          test -s "$signed"
           cp "$signed" rustdesk/rustdesk.exe
-          mkdir -p komiremote-signpath-installer
+          test -s rustdesk/rustdesk.exe
+          test ! -e rustdesk/KomiRemote.exe
           python -m pip install -r libs/portable/requirements.txt
-          (cd libs/portable && python generate.py -f ../../rustdesk -o . -e ../../rustdesk/rustdesk.exe)
-          if [ -f target/release/rustdesk-portable-packer.exe ]; then
-            cp target/release/rustdesk-portable-packer.exe komiremote-signpath-installer/KomiRemote-1.5.1-install.exe
-          else
-            cp libs/portable/target/release/rustdesk-portable-packer.exe komiremote-signpath-installer/KomiRemote-1.5.1-install.exe
-          fi
-          test -s komiremote-signpath-installer/KomiRemote-1.5.1-install.exe
+          python .github/komiremote/prepare_windows_portable.py \
+            --bundle rustdesk \
+            --staging komiremote-portable-staging \
+            --output komiremote-signpath-installer
+          test -s komiremote-signpath-installer/KomiRemote.exe
+          test ! -e komiremote-signpath-installer/KomiRemote-1.5.1-install.exe
+      - name: Verify the SignPath portable payload
+        run: |
+          set -euo pipefail
+          python .github/komiremote/verify_windows_portable.py \
+            --data-bin libs/portable/data.bin \
+            --staging komiremote-portable-staging \
+            --exe komiremote-signpath-installer/KomiRemote.exe \
+            --report komiremote-signpath-report/portable-verification.json
+          test -s komiremote-signpath-report/portable-verification.json
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
         id: upload-installer
         if: success()
         with:
           name: KomiRemote-windows-signpath-installer-${{ github.sha }}
-          path: komiremote-signpath-installer/
+          path: komiremote-signpath-installer/KomiRemote.exe
+          retention-days: 7
+          if-no-files-found: error
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        if: success()
+        with:
+          name: KomiRemote-windows-signpath-verification-${{ github.sha }}
+          path: komiremote-signpath-report/
           retention-days: 7
           if-no-files-found: error
 
@@ -510,7 +587,7 @@ jobs:
       contents: read
       actions: read
     steps:
-      - name: Submit the installer to SignPath Foundation
+      - name: Submit KomiRemote.exe to SignPath Foundation
         uses: signpath/github-action-submit-signing-request@f6fab66967157cd0cb21458b70a4dcf0d0c273eb
         with:
           api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
@@ -528,7 +605,7 @@ jobs:
           cp -a signed/. komiremote-signed-output/
           {
             echo "signing: SignPath Foundation"
-            echo "pass: rustdesk.exe signed before the installer, then the installer"
+            echo "pass: rustdesk.exe signed before packaging, then the KomiRemote.exe envelope"
             echo "manual approval: required by the Foundation signing policy"
             echo "smartscreen: a newly signed binary can still warn until reputation is established"
           } > komiremote-signed-output/signing-summary.txt

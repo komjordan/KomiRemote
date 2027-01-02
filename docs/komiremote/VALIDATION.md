@@ -6,12 +6,15 @@
   `/home/hermes/projects/komiremote-ci-review.md` lu avant modifications.
   Sources workflow/helpers/packer/FFI/CMake et routes INF relues ; sources publiques
   NASM/vcpkg et WindowInjection consultées au SHA exact (pas de `latest`).
-- **B1 maintenu, deux entrées** : `engine_sha256` et `usbmmidd_sha256` exigés
-  avant téléchargement/extraction. Engine/USB sans digest officiel dans
-  l'instantané de revue : décision humaine documentée indispensable. Les digests
-  officiels printer/adapter, comparés en octobre 2026, ne sont pas une
-  approbation indépendante et ne sont plus utilisés : plus d'input, plus de
-  téléchargement, plus de payload. Aucun input par défaut, checksum inventé ou dérogation.
+- **B1 maintenu, une entrée** : seule `engine_sha256` est exigée avant
+  téléchargement/extraction. `usbmmidd_sha256` n'est plus une entrée du
+  workflow : le portable Windows n'embarque plus `usbmmidd_v2` ni
+  `WindowInjection.dll`. L'autorisation du 18 octobre 2026, qui portait encore
+  sur quatre archives, reste un fait historique et non le contrat actuel.
+  Les digests officiels printer/adapter, comparés en octobre 2026, ne sont pas
+  une approbation indépendante et ne sont plus utilisés : plus d'input, plus de
+  téléchargement, plus de payload. Aucun input par défaut, checksum inventé ou
+  dérogation.
 - **B2 corrigé dans la recette, non exécuté sous Windows** : NASM 3.01 provisionné
   explicitement, SHA512 issu de vcpkg épinglé, extraction après vérification,
   version contrôlée par chemin absolu, export `GITHUB_PATH`, vérification `samefile`
@@ -25,22 +28,27 @@
   SourceDisksFiles avant/après retrait USB helpers. Tests négatifs retirant les
   vrais chemins requis et test anti-traversée INF. Le parseur INF conservateur
   échoue sur layouts inconnus ; ce n'est pas une validation SetupAPI/catalogue signé.
-- **R3 isolé au packaging** : runner assemblé `KomiRemote.exe`, DLL/FFI inchangés,
-  dossier ZIP `KomiRemote/`. Test réel du snippet ZIP en fixture et relecture des
-  membres ; aucun wrapper auto-extractible ni suppression de localappdata par le
-  packaging. Le stem serait `komiremote`, pas `rustdesk`, pour un futur wrapper revu.
-  Coexistence et démarrage Windows encore non testés.
+- **R3 isolé au packaging** : le dossier de compilation garde `rustdesk.exe` et
+  `librustdesk.dll`. Seule la copie de préparation est renommée `KomiRemote.exe`.
+  `libs/portable/generate.py` est lancé sans `--package` et produit le portable
+  du même nom, qui extrait dans `%LOCALAPPDATA%\komiremote`. Le ZIP de
+  diagnostic est le dossier de préparation, pas l'exécutable. DLL/FFI inchangés.
+  Coexistence et démarrage Windows encore non testés sur une machine réelle.
 - **R1 non résolu sans Windows** : aucun `/MT`, retargeting ou CRT redistribué par
-  supposition. v142 et CRT de WindowInjection à vérifier sur le résultat réel.
-  Script de collecte dumpbin préparé (headers, imports normaux/différés), sans
-  exécution du payload ; pas de preuve de fermeture DLL. Le workflow est limité
-  à `KomiRemote-bundle-x64-unsigned-NOT-STANDALONE.zip`, avertissement inclus.
+  supposition. `usbmmidd_v2` et `WindowInjection.dll` ne sont plus compilés ni
+  embarqués, donc leur CRT n'est plus un livrable de ce job. Script de collecte
+  dumpbin préparé (headers, imports normaux/différés), sans exécution du
+  payload ; pas de preuve de fermeture DLL. Le livrable principal est
+  `KomiRemote.exe` ; le ZIP de diagnostic est publié à part.
 - Cycles **RED→GREEN observés** avant corrections : support SHA512/NASM manquant,
   payload incomplet accepté, runner non renommé, validateurs INF/CMake absents,
   contrat ZIP non autonome et dossier ZIP non isolé. Les tests n'ont pas été
   présentés comme un démarrage Windows ou une attestation de sécurité.
 
 ### Vérifications relancées réellement
+
+Les décomptes de cette sous-section décrivent la revue de cette tranche. Ils ne
+sont pas le résultat de la suite actuelle, ni d'un build ou d'un démarrage Windows.
 
 - `PYTHONDONTWRITEBYTECODE=1 python3 -B -m unittest discover -s tests -p 'test_komiremote*.py' -v` :
   **18 tests réussis**, fixtures de données uniquement ; le snippet de création
@@ -54,8 +62,8 @@
   `rustfmt --check` des deux sources de defaults et `git diff --check` : succès.
   Outils scratch existants utilisés, aucun profil/toolchain global modifié.
 - Aucun build Cargo/Flutter/Windows, client/driver/installateur exécuté, dispatch,
-  push/merge/release, accès aux secrets, VPS ou Proxmox. Les deux assets sans
-  digest n'ont pas été téléchargés pour créer un faux feu vert.
+  push/merge/release, accès aux secrets, VPS ou Proxmox. L'archive engine n'est
+  pas téléchargée sans le digest approuvé, pour ne pas créer un faux feu vert.
 
 ### Blocages de sortie
 
