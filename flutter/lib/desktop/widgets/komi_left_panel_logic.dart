@@ -76,6 +76,7 @@ const Map<String, String> _kKomiLeftFrench = {
   'locked': 'Modification du nom désactivée',
   'offline': 'Connexion au serveur requise',
   'create': 'Créer ce nom',
+  'current': 'Nom actuel',
   'copy': 'Copier l’ID',
   'copied': 'ID copié dans le presse-papiers',
   'theme': 'Changer le thème',
@@ -98,6 +99,7 @@ const Map<String, String> _kKomiLeftEnglish = {
   'locked': 'Name changes are disabled',
   'offline': 'Server connection required',
   'create': 'Create this name',
+  'current': 'Current name',
   'copy': 'Copy ID',
   'copied': 'ID copied to the clipboard',
   'theme': 'Switch theme',
@@ -222,6 +224,74 @@ KomiLeftNameView komiLeftNameView({
     return result(KomiLeftNamePhase.unavailable, text('unavailable'));
   }
   return result(KomiLeftNamePhase.idle, '');
+}
+
+double _komiLeftTextWidth(BuildContext context, InlineSpan text) {
+  final painter = TextPainter(
+    text: text,
+    textDirection: Directionality.of(context),
+    textScaler: MediaQuery.textScalerOf(context),
+    maxLines: 1,
+  )..layout(maxWidth: double.infinity);
+  final width = painter.width;
+  painter.dispose();
+  return width;
+}
+
+/// "Nom actuel : …" shown only when no custom connection name is reserved.
+///
+/// The label stays visible. A name that does not fit the card is ellipsized
+/// and the full value is available from the tooltip.
+class KomiCurrentMachineNameLine extends StatelessWidget {
+  final String name;
+  final bool french;
+  final Color labelColor;
+  final Color nameColor;
+
+  const KomiCurrentMachineNameLine({
+    super.key,
+    required this.name,
+    required this.french,
+    required this.labelColor,
+    required this.nameColor,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final label = '${komiLeftCopy('current', french: french)} : ';
+    final labelStyle = TextStyle(
+      fontSize: 12,
+      height: 1.25,
+      fontWeight: FontWeight.w500,
+      color: labelColor,
+    );
+    final nameStyle = labelStyle.copyWith(
+      color: nameColor,
+      fontWeight: FontWeight.w600,
+    );
+    final span = TextSpan(
+      style: labelStyle,
+      children: [
+        TextSpan(text: label),
+        TextSpan(text: name, style: nameStyle),
+      ],
+    );
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final maxWidth = constraints.maxWidth;
+        final overflows =
+            maxWidth.isFinite && _komiLeftTextWidth(context, span) > maxWidth;
+        final line = Text.rich(
+          span,
+          maxLines: 1,
+          softWrap: false,
+          overflow: TextOverflow.ellipsis,
+        );
+        if (!overflows) return line;
+        return Tooltip(message: name, child: line);
+      },
+    );
+  }
 }
 
 /// Name field inside the card. The desktop theme fills every field and draws

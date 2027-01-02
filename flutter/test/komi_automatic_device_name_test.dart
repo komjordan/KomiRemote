@@ -20,4 +20,39 @@ void main() {
     expect(result, List.filled(64, '😀').join());
     expect(result.runes.length, kMaxKomiDeviceNameCharacters);
   });
+
+  test(
+      'visible machine name keeps the real hostname, even if too long for an alias',
+      () {
+    const hostname = 'grok-bot-vm-529538318';
+    expect(hostname.length, greaterThan(16));
+    expect(
+      komiVisibleMachineName(hostname: '  $hostname\n'),
+      hostname,
+    );
+    expect(
+      komiVisibleMachineName(
+        hostname: hostname,
+        configuredDeviceName: ' \n\t',
+      ),
+      hostname,
+    );
+  });
+
+  test('a real configured device name wins over the hostname', () {
+    expect(
+      komiVisibleMachineName(
+        hostname: 'grok-bot-vm-529538318',
+        configuredDeviceName: '  Bureau   Axel \n',
+      ),
+      'Bureau Axel',
+    );
+  });
+
+  test('missing hostname and configured name use the neutral fallback', () {
+    expect(
+      komiVisibleMachineName(hostname: '', configuredDeviceName: ''),
+      'KomiRemote',
+    );
+  });
 }

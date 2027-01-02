@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_hbb/desktop/widgets/komi_left_panel_logic.dart';
 
@@ -44,6 +45,8 @@ void main() {
       );
       expect(komiLeftCopy('address', french: true), 'Votre adresse / ID');
       expect(komiLeftCopy('create', french: true), 'Créer ce nom');
+      expect(komiLeftCopy('current', french: true), 'Nom actuel');
+      expect(komiLeftCopy('current', french: false), 'Current name');
       expect(komiLeftCopy('available', french: true), 'Nom disponible');
       expect(komiLeftCopy('available', french: false), 'Name available');
       expect(
@@ -496,6 +499,128 @@ void main() {
     });
   });
 
+  group('nom actuel du poste', () {
+    const hostname = 'grok-bot-vm-529538318';
+
+    testWidgets('le hostname reste utilisable à 1400 et 900, clair et sombre',
+        (tester) async {
+      // 232 is the text width of the 280 px card (1400). 212 is the 260 px card (900).
+      for (final width in const [232.0, 212.0]) {
+        for (final brightness in const [Brightness.dark, Brightness.light]) {
+          final colors = KomiLeftPalette.of(brightness);
+          await tester.pumpWidget(_machineNameHarness(
+            width: width,
+            brightness: brightness,
+            machineName: hostname,
+          ));
+          expect(tester.takeException(), isNull);
+
+          final line = find.textContaining('Nom actuel : $hostname');
+          expect(line, findsOneWidget);
+          final paragraph = tester.renderObject<RenderParagraph>(line);
+          expect(paragraph.size.width, lessThanOrEqualTo(width));
+          expect(paragraph.size.width, greaterThan(width - 2));
+
+          final nameStyle = _nameSpan(tester, line).style;
+          expect(nameStyle?.color, colors.text);
+          expect(nameStyle?.fontWeight, FontWeight.w600);
+          if (paragraph.didExceedMaxLines) {
+            expect(find.byTooltip(hostname), findsOneWidget);
+          } else {
+            expect(find.byTooltip(hostname), findsNothing);
+          }
+
+          expect(find.byType(TextField), findsOneWidget);
+          expect(find.text('0/16'), findsOneWidget);
+          expect(find.text('Créer ce nom'), findsOneWidget);
+
+          final field = tester.getRect(find.byType(TextField));
+          final button = tester.getRect(find.text('Créer ce nom'));
+          expect(field.top, greaterThan(paragraph.size.height));
+          expect(button.top, greaterThan(field.bottom - 1));
+          expect(button.right, lessThanOrEqualTo(width + 1));
+          await tester.tap(find.byType(OutlinedButton));
+          await tester.pump();
+          expect(tester.takeException(), isNull);
+        }
+      }
+    });
+
+    testWidgets('saisir un nom laisse le hostname affiché et le champ éditable',
+        (tester) async {
+      await tester.pumpWidget(_machineNameHarness(
+        width: 212,
+        brightness: Brightness.light,
+        machineName: hostname,
+      ));
+      await tester.tap(find.byType(TextField));
+      await tester.enterText(find.byType(TextField), 'atelier');
+      await tester.pump();
+      expect(find.text('atelier'), findsOneWidget);
+      expect(find.textContaining('Nom actuel : $hostname'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('un nom trop long est coupé et l’infobulle donne le nom entier',
+        (tester) async {
+      final machineName = List.filled(48, 'a').join();
+      for (final width in const [232.0, 212.0]) {
+        for (final brightness in const [Brightness.dark, Brightness.light]) {
+          await tester.pumpWidget(_machineNameHarness(
+            width: width,
+            brightness: brightness,
+            machineName: machineName,
+          ));
+          expect(tester.takeException(), isNull);
+          final line = find.textContaining('Nom actuel : $machineName');
+          final paragraph = tester.renderObject<RenderParagraph>(line);
+          expect(paragraph.didExceedMaxLines, isTrue);
+          expect(paragraph.size.width, lessThanOrEqualTo(width));
+          expect(find.byTooltip(machineName), findsOneWidget);
+          expect(find.text('Créer ce nom'), findsOneWidget);
+        }
+      }
+    });
+
+    testWidgets('un nom court reste entier, sans infobulle', (tester) async {
+      await tester.pumpWidget(_machineNameHarness(
+        width: 212,
+        brightness: Brightness.dark,
+        machineName: 'pc',
+      ));
+      expect(tester.takeException(), isNull);
+      final line = find.textContaining('Nom actuel : pc');
+      expect(line, findsOneWidget);
+      expect(
+        tester.renderObject<RenderParagraph>(line).didExceedMaxLines,
+        isFalse,
+      );
+      expect(find.byType(Tooltip), findsNothing);
+      expect(find.text('Créer ce nom'), findsOneWidget);
+    });
+
+    testWidgets('le libellé anglais reste lisible en thème clair',
+        (tester) async {
+      await tester.pumpWidget(_machineNameHarness(
+        width: 232,
+        brightness: Brightness.light,
+        machineName: hostname,
+        french: false,
+      ));
+      expect(tester.takeException(), isNull);
+      final line = find.textContaining('Current name : $hostname');
+      expect(line, findsOneWidget);
+      expect(find.text('Create this name'), findsOneWidget);
+      final paragraph = tester.renderObject<RenderParagraph>(line);
+      expect(paragraph.size.width, lessThanOrEqualTo(232));
+      if (paragraph.didExceedMaxLines) {
+        expect(find.byTooltip(hostname), findsOneWidget);
+      } else {
+        expect(find.byTooltip(hostname), findsNothing);
+      }
+    });
+  });
+
   group('garde-fous de source', () {
     late final String panel;
     late final String home;
@@ -606,6 +731,16 @@ void main() {
       expect(home, isNot(contains('_buildKomiIdentityAction')));
       expect(home, isNot(contains('komiAutomaticDeviceName')));
       expect(home, isNot(contains('kOptionKomiDeviceName')));
+      expect(panel, contains('komiVisibleMachineName(hostname: hostname)'));
+      expect(panel, contains('Platform.localHostname'));
+      expect(panel, contains('KomiCurrentMachineNameLine('));
+      expect(panel, contains('if (_confirmedAlias == null)'));
+      expect(panel, isNot(contains('kOptionKomiDeviceName')));
+      expect(panel, isNot(contains('mainSetLocalOption')));
+      expect(panel, isNot(contains('mainSetOption')));
+      expect(panel, isNot(contains('text: _machineName')));
+      expect(panel, isNot(contains('text: hostname')));
+      expect(logic, contains("'current': 'Nom actuel'"));
       expect(home,
           contains('_syncSessionDisplayName(komiActivePublicName.value)'));
       expect(home, contains('_syncSessionDisplayName(confirmed)'));
@@ -615,6 +750,80 @@ void main() {
       expect(home, contains('!isKomiRemote &&'));
     });
   });
+}
+
+Widget _machineNameHarness({
+  required double width,
+  required Brightness brightness,
+  required String machineName,
+  bool french = true,
+}) {
+  final colors = KomiLeftPalette.of(brightness);
+  final create = french ? 'Créer ce nom' : 'Create this name';
+  return MaterialApp(
+    theme: ThemeData(brightness: brightness, useMaterial3: false),
+    home: Scaffold(
+      body: Align(
+        alignment: Alignment.topLeft,
+        child: SizedBox(
+          width: width,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              KomiCurrentMachineNameLine(
+                name: machineName,
+                french: french,
+                labelColor: colors.muted,
+                nameColor: colors.text,
+              ),
+              const SizedBox(height: 12),
+              SizedBox(
+                height: 40,
+                child: Row(
+                  children: [
+                    Icon(Icons.alternate_email, size: 16, color: colors.muted),
+                    const SizedBox(width: 8),
+                    const Expanded(
+                      child: TextField(
+                        decoration: komiLeftFlatFieldDecoration,
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Text(
+                      '0/16',
+                      style: TextStyle(fontSize: 11, color: colors.muted),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 11),
+              Align(
+                alignment: Alignment.centerRight,
+                child: SizedBox(
+                  height: 31,
+                  child: OutlinedButton(
+                    onPressed: () {},
+                    style: OutlinedButton.styleFrom(
+                      minimumSize: const Size(0, 31),
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      padding: const EdgeInsets.symmetric(horizontal: 10),
+                    ),
+                    child: Text(create),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+TextSpan _nameSpan(WidgetTester tester, Finder line) {
+  final text = tester.widget<Text>(line);
+  final span = text.textSpan! as TextSpan;
+  return span.children!.last as TextSpan;
 }
 
 Widget _passwordStatusHarness({
