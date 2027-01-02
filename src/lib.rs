@@ -90,6 +90,7 @@ pub unsafe extern "C" fn komi_ios_directory_context_free(value: *mut std::os::ra
         drop(std::ffi::CString::from_raw(value));
     }
 }
+mod launch_args;
 pub mod komi_device_name;
 pub mod komi_cursor_tag;
 pub mod komi_host_priority;

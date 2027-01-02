@@ -163,7 +163,10 @@ pub fn start(args: &mut [String]) {
         });
         page = "remote.html";
     } else {
-        log::error!("Wrong command: {:?}", args);
+        log::error!(
+            "Wrong command: {:?}",
+            crate::launch_args::redact_launch_args(args)
+        );
         return;
     }
     #[cfg(feature = "inline")]
