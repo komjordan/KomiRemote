@@ -2076,6 +2076,35 @@ pub fn is_installed() -> bool {
     std::fs::metadata(exe).is_ok()
 }
 
+/// Install directory recorded by the installer. Empty when the registry has
+/// no InstallLocation. Unlike [get_install_info], this does not invent the
+/// default Program Files path.
+pub fn registered_install_location() -> String {
+    let subkey = get_valid_subkey();
+    get_reg_of(&subkey, "InstallLocation")
+        .trim()
+        .trim_end_matches(['\\', '/'])
+        .to_owned()
+}
+
+/// Facts the Flutter portable banner uses to compare the running executable
+/// with the installed copy. [is_installed] only checks that some install file
+/// exists, which hides the banner while a portable executable is running.
+pub fn komi_install_facts_json() -> String {
+    let registered = registered_install_location();
+    let (_, path, _, exe) = get_install_info();
+    let install_file_exists = std::fs::metadata(&exe).is_ok();
+    let service_installed = is_installed_daemon();
+    serde_json::json!({
+        "registeredLocation": registered,
+        "installDirectory": path.trim().trim_end_matches(['\\', '/']),
+        "installExe": exe,
+        "installFileExists": install_file_exists,
+        "serviceInstalled": service_installed,
+    })
+    .to_string()
+}
+
 pub fn get_reg(name: &str) -> String {
     let (subkey, _, _, _) = get_install_info();
     get_reg_of(&subkey, name)

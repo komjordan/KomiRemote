@@ -591,6 +591,19 @@ pub fn is_installed() -> bool {
     crate::platform::is_installed()
 }
 
+/// JSON facts for the Windows portable banner. Other platforms return an
+/// empty probe so the banner stays hidden.
+pub fn komi_windows_install_facts() -> String {
+    #[cfg(windows)]
+    {
+        return crate::platform::windows::komi_install_facts_json();
+    }
+    #[cfg(not(windows))]
+    {
+        r#"{"registeredLocation":"","installDirectory":"","installExe":"","installFileExists":false,"serviceInstalled":false}"#.to_owned()
+    }
+}
+
 #[cfg(any(target_os = "android", target_os = "ios"))]
 #[inline]
 pub fn is_installed() -> bool {
