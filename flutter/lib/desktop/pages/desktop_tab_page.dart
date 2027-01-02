@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_hbb/common.dart';
 import 'package:flutter_hbb/consts.dart';
+import 'package:flutter_hbb/desktop/komi_branding.dart';
 import 'package:flutter_hbb/desktop/pages/desktop_home_page.dart';
 import 'package:flutter_hbb/desktop/pages/desktop_setting_page.dart';
 import 'package:flutter_hbb/desktop/widgets/tabbar_widget.dart';
@@ -98,12 +99,29 @@ class _DesktopTabPageState extends State<DesktopTabPage> {
               controller: tabController,
               tail: Offstage(
                 offstage: bind.isIncomingOnly() || bind.isDisableSettings(),
-                child: ActionIcon(
-                  message: 'Settings',
-                  icon: IconFont.menu,
-                  onTap: DesktopTabPage.onAddSetting,
-                  isClose: false,
-                ),
+                child: isKomiRemote
+                    ? Padding(
+                        padding: const EdgeInsets.only(right: 6),
+                        child: OutlinedButton.icon(
+                          onPressed: DesktopTabPage.onAddSetting,
+                          icon: const Icon(Icons.settings_outlined, size: 16),
+                          label: Text(translate('Settings')),
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: KomiPalette.of(context).text,
+                            side: BorderSide(
+                                color: KomiPalette.of(context).border),
+                            visualDensity: VisualDensity.compact,
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 10, vertical: 8),
+                          ),
+                        ),
+                      )
+                    : ActionIcon(
+                        message: 'Settings',
+                        icon: IconFont.menu,
+                        onTap: DesktopTabPage.onAddSetting,
+                        isClose: false,
+                      ),
               ),
             )));
     return isMacOS || kUseCompatibleUiMode

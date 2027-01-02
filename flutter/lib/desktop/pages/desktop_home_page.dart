@@ -14,6 +14,7 @@ import 'package:flutter_hbb/desktop/komi_device_name.dart';
 import 'package:flutter_hbb/common/formatter/id_formatter.dart' show trimID;
 import 'package:flutter_hbb/desktop/komi_public_names.dart';
 import 'package:flutter_hbb/desktop/komi_update.dart';
+import 'package:flutter_hbb/desktop/komi_update_logic.dart';
 import 'package:flutter_hbb/desktop/pages/connection_page.dart';
 import 'package:flutter_hbb/desktop/pages/desktop_setting_page.dart';
 import 'package:flutter_hbb/desktop/pages/desktop_tab_page.dart';
@@ -146,6 +147,7 @@ class _DesktopHomePageState extends State<DesktopHomePage>
 
   final RxBool _editHover = false.obs;
   final RxBool _block = false.obs;
+  bool _revealOneTimePassword = false;
 
   final GlobalKey _childKey = GlobalKey();
 
@@ -153,15 +155,23 @@ class _DesktopHomePageState extends State<DesktopHomePage>
   Widget build(BuildContext context) {
     super.build(context);
     final isIncomingOnly = bind.isIncomingOnly();
+    final home = Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        buildLeftPane(context),
+        if (!isIncomingOnly) const VerticalDivider(width: 1),
+        if (!isIncomingOnly) Expanded(child: buildRightPane(context)),
+      ],
+    );
     return _buildBlock(
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          buildLeftPane(context),
-          if (!isIncomingOnly) const VerticalDivider(width: 1),
-          if (!isIncomingOnly) Expanded(child: buildRightPane(context)),
-        ],
-      ),
+      child: isKomiRemote
+          ? Column(
+              children: [
+                Expanded(child: home),
+                _buildKomiFooter(context),
+              ],
+            )
+          : home,
     );
   }
 
@@ -198,7 +208,7 @@ class _DesktopHomePageState extends State<DesktopHomePage>
       return card;
     });
     final statusChildren = <Widget>[];
-    if (isIncomingOnly) {
+    if (isIncomingOnly && !isKomiRemote) {
       statusChildren.addAll([
         Divider(),
         OnlineStatusWidget(
@@ -276,6 +286,37 @@ class _DesktopHomePageState extends State<DesktopHomePage>
     );
   }
 
+  Widget _buildKomiFooter(BuildContext context) {
+    final palette = KomiPalette.of(context);
+    return Container(
+      height: 32,
+      decoration: BoxDecoration(
+        color: palette.panel,
+        border: Border(top: BorderSide(color: palette.border)),
+      ),
+      child: Row(
+        children: [
+          SizedBox(
+            width: 280,
+            child: Padding(
+              padding: const EdgeInsets.only(left: 16),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  'KomiRemote v${komiProductVersionLabel()}',
+                  style: TextStyle(color: palette.muted, fontSize: 12),
+                ),
+              ),
+            ),
+          ),
+          const Expanded(
+            child: OnlineStatusWidget(compact: true),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildKomiIdentityAction({
     required IconData icon,
     required String tooltip,
@@ -315,6 +356,7 @@ class _DesktopHomePageState extends State<DesktopHomePage>
     String? tapTooltip,
     EdgeInsets? margin,
   }) {
+    final palette = KomiPalette.of(context);
     return Container(
       height: _kKomiIdentityBlockHeight,
       margin: margin ??
@@ -324,6 +366,11 @@ class _DesktopHomePageState extends State<DesktopHomePage>
             top: _kKomiIdentityVerticalGap,
             bottom: _kKomiIdentityVerticalGap,
           ),
+      decoration: BoxDecoration(
+        color: palette.card,
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: palette.border),
+      ),
       child: Row(
         children: [
           Container(
@@ -375,7 +422,8 @@ class _DesktopHomePageState extends State<DesktopHomePage>
                               ),
                       ),
                       SizedBox(
-                        width: _kKomiIdentityActionSize * 2,
+                        width: _kKomiIdentityActionSize *
+                            actions.length.clamp(1, 4).toDouble(),
                         child: Row(
                           mainAxisAlignment: MainAxisAlignment.end,
                           children: actions,
@@ -606,6 +654,16 @@ class _DesktopHomePageState extends State<DesktopHomePage>
       final actions = <Widget>[];
       if (showOneTime) {
         actions.add(_buildKomiIdentityAction(
+          icon: _revealOneTimePassword
+              ? Icons.visibility_off_outlined
+              : Icons.visibility_outlined,
+          tooltip: _revealOneTimePassword
+              ? translate('komi_hide_password')
+              : translate('komi_show_password'),
+          onTap: () => setState(
+              () => _revealOneTimePassword = !_revealOneTimePassword),
+        ));
+        actions.add(_buildKomiIdentityAction(
           icon: Icons.refresh,
           tooltip: translate('Refresh Password'),
           onTap: () => bind.mainUpdateTemporaryPassword(),
@@ -624,6 +682,7 @@ class _DesktopHomePageState extends State<DesktopHomePage>
         value: TextFormField(
           controller: model.serverPasswd,
           readOnly: true,
+          obscureText: !_revealOneTimePassword,
           decoration: const InputDecoration(
             border: InputBorder.none,
             isDense: true,
@@ -1011,7 +1070,7 @@ class _DesktopHomePageState extends State<DesktopHomePage>
                   ? BoxDecoration(
                       color: cardColors.surface,
                       border: Border.all(
-                          color: cardActions.primary.withOpacity(0.55)),
+                          color: const Color(0xFF4FBB85).withOpacity(0.7)),
                       borderRadius: BorderRadius.circular(10),
                     )
                   : const BoxDecoration(
@@ -1044,7 +1103,7 @@ class _DesktopHomePageState extends State<DesktopHomePage>
                         if (isKomiRemote && btnText == 'Install')
                           Center(
                             child: Icon(Icons.install_desktop_outlined,
-                                color: cardActions.primary,
+                                color: const Color(0xFF4FBB85),
                                 size: installIconSize),
                           ).marginOnly(bottom: installIconGap),
                         if (content.isNotEmpty)
@@ -1071,9 +1130,9 @@ class _DesktopHomePageState extends State<DesktopHomePage>
                                         child: ElevatedButton(
                                           style: ElevatedButton.styleFrom(
                                             backgroundColor:
-                                                cardActions.primary,
+                                                const Color(0xFF4FBB85),
                                             foregroundColor:
-                                                cardActions.onPrimary,
+                                                const Color(0xFF10261B),
                                             padding: EdgeInsets.all(
                                                 installButtonPadding),
                                             textStyle: TextStyle(

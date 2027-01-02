@@ -24,7 +24,7 @@ class KomiHarmonization(unittest.TestCase):
     def test_connect_button_uses_komi_installer_palette(self):
         source = CONNECTION.read_text(encoding="utf-8")
         self.assertIn("backgroundColor: MyTheme.accent", source)
-        self.assertIn("foregroundColor: const Color(0xFF111419)", source)
+        self.assertIn("foregroundColor: const Color(0xFF10261B)", source)
         self.assertRegex(
             source,
             r"disabledBackgroundColor:\s*MyTheme\.accent\.withOpacity\(0\.55\)",

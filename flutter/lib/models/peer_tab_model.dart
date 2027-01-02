@@ -127,11 +127,16 @@ class PeerTabModel with ChangeNotifier {
   }
 
   String tabTooltip(int index) {
+    if (appName == 'KomiRemote' && index == PeerTabIndex.lan.index) {
+      return translate('komi_tab_network');
+    }
     if (index >= 0 && index < tabNames.length) {
       return translate(tabNames[index]);
     }
     return index.toString();
   }
+
+  String tabLabel(int index) => tabTooltip(index);
 
   IconData tabIcon(int index) {
     if (index >= 0 && index < icons.length) {
