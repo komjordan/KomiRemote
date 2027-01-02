@@ -44,6 +44,7 @@ void main() {
       copy.columnDuration,
       copy.empty,
       copy.inProgress,
+      copy.interrupted,
     ]);
   });
 
@@ -100,6 +101,19 @@ void main() {
       startedAt: DateTime.utc(2027, 1, 2, 8, 15),
     );
     expect(komiLogDurationLabel(open, copy), 'En cours');
+    final interrupted = KomiConnectionLogEntry(
+      id: 'stopped',
+      direction: KomiConnectionDirection.outgoing,
+      peerId: '3',
+      peerName: 'Atelier',
+      startedAt: DateTime.utc(2027, 1, 2, 10, 24),
+      interrupted: true,
+    );
+    expect(interrupted.inProgress, isFalse);
+    expect(interrupted.endedAt, isNull);
+    expect(interrupted.durationSeconds, isNull);
+    expect(komiLogDurationLabel(interrupted, copy), 'Interrompue');
+    expect(komiLogDurationLabel(interrupted, kKomiLogCopyEn), 'Interrupted');
     final closed = KomiConnectionLogEntry(
       id: 'closed',
       direction: KomiConnectionDirection.outgoing,
@@ -422,8 +436,19 @@ void main() {
   group('journal widgets', () {
     setUp(() async {
       _preparedDir = await Directory.systemTemp.createTemp('komi_log_view_');
-      await _writeJournal(_preparedDir);
-      _preparedLog = KomiConnectionLog(directory: _preparedDir);
+      // The open row belongs to this log. The lock stays held, so a reload
+      // keeps it in progress instead of treating it as an abandoned session.
+      const owner = 'view-test-owner';
+      _preparedLog = KomiConnectionLog(
+        directory: _preparedDir,
+        ownerToken: owner,
+      );
+      await _preparedLog.begin(
+        direction: KomiConnectionDirection.outgoing,
+        peerId: '1',
+        peerName: 'Verrou',
+      );
+      await _writeJournal(_preparedDir, openOwnerToken: owner);
       await _preparedLog.load();
 
       final emptyDir = await Directory.systemTemp.createTemp('komi_log_empty_');
@@ -445,6 +470,9 @@ void main() {
       _preparedLog.stopPolling();
       _emptyLog.stopPolling();
       _pollLog.stopPolling();
+      _preparedLog.dispose();
+      _emptyLog.dispose();
+      _pollLog.dispose();
       if (await _preparedDir.exists()) {
         await _preparedDir.delete(recursive: true);
       }
@@ -752,7 +780,7 @@ KomiInstallFacts _facts({
   );
 }
 
-Future<void> _writeJournal(Directory dir) async {
+Future<void> _writeJournal(Directory dir, {String? openOwnerToken}) async {
   final bureau = DateTime.utc(2027, 1, 2, 8, 42);
   final sarah = DateTime.utc(2027, 1, 2, 8, 15);
   final salon = DateTime.utc(2027, 1, 2, 9, 0);
@@ -786,6 +814,7 @@ Future<void> _writeJournal(Directory dir) async {
         'peerId': '123456703',
         'peerName': 'PC Salon',
         'startedAt': salon.toIso8601String(),
+        if (openOwnerToken != null) 'ownerToken': openOwnerToken,
       },
     ],
   };

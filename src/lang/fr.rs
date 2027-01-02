@@ -14,6 +14,7 @@ pub static ref T: std::collections::HashMap<&'static str, &'static str> =
         ("komi_log_expand", "Afficher le journal"),
         ("komi_log_empty", "Aucune connexion enregistrée"),
         ("komi_log_in_progress", "En cours"),
+        ("komi_log_interrupted", "Interrompue"),
         ("komi_show_password", "Afficher le mot de passe"),
         ("komi_hide_password", "Masquer le mot de passe"),
         ("komi_connection_help_title", "Comment se connecter ?"),

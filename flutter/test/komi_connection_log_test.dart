@@ -229,4 +229,93 @@ void main() {
     expect(listened.debugPollingActive, isFalse);
     listened.dispose();
   });
+
+  test('a normal close records the end and leaves another owner open',
+      () async {
+    final owner = open();
+    final other = open();
+    final mine = await owner.begin(
+      direction: KomiConnectionDirection.outgoing,
+      peerId: '295013346',
+      peerName: 'kj-lab-win2',
+    );
+    final theirs = await other.begin(
+      direction: KomiConnectionDirection.outgoing,
+      peerId: '292829280',
+      peerName: 'lab-win01',
+    );
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+    await owner.endOwnedSessions();
+    final closed = owner.entries.singleWhere((entry) => entry.id == mine!.id);
+    expect(closed.endedAt, isNotNull);
+    expect(closed.interrupted, isFalse);
+    expect(closed.durationSeconds, isNotNull);
+    final stillOpen =
+        owner.entries.singleWhere((entry) => entry.id == theirs!.id);
+    expect(stillOpen.inProgress, isTrue);
+    expect(stillOpen.ownerToken, other.ownerToken);
+  });
+
+  test('restart marks an abandoned session interrupted without a duration',
+      () async {
+    final owner = open();
+    final entry = await owner.begin(
+      direction: KomiConnectionDirection.outgoing,
+      peerId: '295013346',
+      peerName: 'kj-lab-win2',
+    );
+    expect(entry!.ownerToken, owner.ownerToken);
+    owner.dispose();
+
+    final restarted = open();
+    await restarted.load();
+    final abandoned = restarted.entries.single;
+    expect(abandoned.id, entry.id);
+    expect(abandoned.interrupted, isTrue);
+    expect(abandoned.inProgress, isFalse);
+    expect(abandoned.endedAt, isNull);
+    expect(abandoned.durationSeconds, isNull);
+    final raw = jsonDecode(await File('${dir.path}/$kKomiConnectionLogFileName')
+        .readAsString()) as Map<String, dynamic>;
+    final row = (raw['entries'] as List).cast<Map<String, dynamic>>().single;
+    expect(row['interrupted'], isTrue);
+    expect(row.containsKey('endedAt'), isFalse);
+    expect(row.containsKey('durationSeconds'), isFalse);
+    expect(row.containsKey('password'), isFalse);
+  });
+
+  test('a session still owned by another window stays in progress', () async {
+    final window = open();
+    final entry = await window.begin(
+      direction: KomiConnectionDirection.incoming,
+      peerId: '295013346',
+      peerName: 'kj-lab-win2',
+    );
+    final main = open();
+    await main.load();
+    final live = main.entries.single;
+    expect(live.id, entry!.id);
+    expect(live.inProgress, isTrue);
+    expect(live.interrupted, isFalse);
+
+    final legacy = File('${dir.path}/$kKomiConnectionLogFileName');
+    final raw = jsonDecode(await legacy.readAsString()) as Map<String, dynamic>;
+    final rows = (raw['entries'] as List).cast<Map<String, dynamic>>();
+    rows.add(<String, dynamic>{
+      'id': 'old-open',
+      'direction': 'outgoing',
+      'peerId': '295013346',
+      'peerName': 'kj-lab-win2',
+      'startedAt': '2027-01-02T10:24:50.000Z',
+    });
+    await legacy.writeAsString(jsonEncode(raw));
+    await main.load();
+    final kept = main.entries.singleWhere((item) => item.id == entry.id);
+    final old = main.entries.singleWhere((item) => item.id == 'old-open');
+    expect(kept.inProgress, isTrue);
+    expect(old.interrupted, isTrue);
+    expect(old.endedAt, isNull);
+    expect(old.durationSeconds, isNull);
+    window.dispose();
+  });
 }

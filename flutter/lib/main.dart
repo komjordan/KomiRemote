@@ -31,6 +31,7 @@ import 'mobile/pages/server_page.dart';
 import 'mobile/widgets/deploy_dialog.dart';
 import 'models/platform_model.dart';
 import 'desktop/komi_branding.dart';
+import 'desktop/komi_connection_log.dart';
 import 'desktop/widgets/komi_video_call_window.dart';
 import 'desktop/widgets/windows_cm_window_position.dart';
 
@@ -51,6 +52,9 @@ Future<void> main(List<String> args) async {
     runMobileApp();
     return;
   }
+  // A normal stop (window manager, SIGTERM) must close this process's
+  // sessions. Another window keeps its own owner lock.
+  installKomiConnectionLogShutdown();
   // main window
   if (args.isNotEmpty && args.first == 'multi_window') {
     kWindowId = int.parse(args[1]);
