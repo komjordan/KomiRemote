@@ -29,6 +29,76 @@ void main() {
       expect(
           KomiLeftPalette.of(Brightness.light).accent, const Color(0xFF238454));
     });
+
+    test('le dégradé du logo reprend À propos et reste lisible en clair', () {
+      expect(KomiLogoZoneGradient.dark.top, const Color(0xFF25302A));
+      expect(KomiLogoZoneGradient.dark.bottom, const Color(0xFF23262B));
+      expect(
+          KomiLogoZoneGradient.of(Brightness.dark).top, const Color(0xFF25302A));
+      final light = KomiLogoZoneGradient.of(Brightness.light);
+      expect(light.top, const Color(0xFFE7F4ED));
+      expect(light.bottom, KomiLeftPalette.light.panel);
+      final darkGradient = KomiLogoZoneGradient.dark.toLinear();
+      expect(darkGradient.begin, Alignment.topCenter);
+      expect(darkGradient.end, Alignment.bottomCenter);
+      expect(darkGradient.colors, [
+        KomiLogoZoneGradient.dark.top,
+        KomiLogoZoneGradient.dark.bottom,
+      ]);
+      expect(
+        _contrast(KomiLeftPalette.dark.text, KomiLogoZoneGradient.dark.top),
+        greaterThan(4.5),
+      );
+      expect(
+        _contrast(KomiLeftPalette.dark.accent, KomiLogoZoneGradient.dark.top),
+        greaterThan(3),
+      );
+      expect(
+        _contrast(KomiLeftPalette.light.text, light.top),
+        greaterThan(4.5),
+      );
+      expect(
+        _contrast(KomiLeftPalette.light.accent, light.top),
+        greaterThan(3),
+      );
+      expect(light.top.computeLuminance(), greaterThan(0.7));
+    });
+
+    testWidgets('le bandeau du logo suit le thème, pas la section du nom',
+        (tester) async {
+      Future<LinearGradient> pump(Brightness brightness) async {
+        final theme = ThemeData(brightness: brightness);
+        await tester.pumpWidget(MaterialApp(
+          theme: theme,
+          darkTheme: theme,
+          themeMode: brightness == Brightness.dark
+              ? ThemeMode.dark
+              : ThemeMode.light,
+          themeAnimationDuration: Duration.zero,
+          home: const Scaffold(
+            body: KomiLogoZoneBackdrop(
+              child: SizedBox(key: Key('logo-zone'), width: 280, height: 84),
+            ),
+          ),
+        ));
+        final box = tester.widget<DecoratedBox>(
+          find.descendant(
+            of: find.byType(KomiLogoZoneBackdrop),
+            matching: find.byType(DecoratedBox),
+          ),
+        );
+        return (box.decoration as BoxDecoration).gradient! as LinearGradient;
+      }
+
+      final dark = await pump(Brightness.dark);
+      expect(dark.begin, Alignment.topCenter);
+      expect(dark.end, Alignment.bottomCenter);
+      expect(dark.colors, const [Color(0xFF25302A), Color(0xFF23262B)]);
+      expect(tester.getSize(find.byKey(const Key('logo-zone'))).width, 280);
+
+      final light = await pump(Brightness.light);
+      expect(light.colors, const [Color(0xFFE7F4ED), Color(0xFFFFFFFF)]);
+    });
   });
 
   group('libellés locaux', () {
@@ -719,6 +789,11 @@ void main() {
       expect(panel, contains("Image.asset(\n          'assets/icon.png'"));
       expect(panel, contains("const TextSpan(text: 'Komi')"));
       expect(panel, contains("text: 'Remote'"));
+      expect(panel, contains('KomiLogoZoneBackdrop('));
+      expect(panel, contains('child: _KomiBrand()'));
+      final nameSection = panel.split('Widget _nameSection(').last;
+      expect(nameSection.contains('KomiLogoZoneBackdrop'), isFalse);
+      expect(nameSection.contains('KomiLogoZoneGradient'), isFalse);
       expect(home, contains('KomiLeftPanel('));
       expect(home, contains('showIdentity: !isOutgoingOnly'));
       expect(home, contains('SettingsTabKey.safety'));
@@ -748,6 +823,9 @@ void main() {
       expect(home, contains('Widget buildHelpCards('));
       expect(home, contains('Widget buildInstallCard('));
       expect(home, contains('!isKomiRemote &&'));
+      expect(home, contains('komiFooterVersionText()'));
+      expect(home, contains("style: TextStyle(color: palette.muted, fontSize: 12)"));
+      expect(home, isNot(contains('KomiRemote v\$')));
     });
   });
 }
@@ -824,6 +902,14 @@ TextSpan _nameSpan(WidgetTester tester, Finder line) {
   final text = tester.widget<Text>(line);
   final span = text.textSpan! as TextSpan;
   return span.children!.last as TextSpan;
+}
+
+double _contrast(Color a, Color b) {
+  final l1 = a.computeLuminance();
+  final l2 = b.computeLuminance();
+  final lighter = l1 > l2 ? l1 : l2;
+  final darker = l1 > l2 ? l2 : l1;
+  return (lighter + 0.05) / (darker + 0.05);
 }
 
 Widget _passwordStatusHarness({
