@@ -48,6 +48,7 @@ import 'package:flutter_hbb/native/common.dart'
     if (dart.library.html) 'package:flutter_hbb/web/common.dart';
 import 'package:flutter_hbb/utils/http_service.dart' as http;
 
+import 'common/guarded_async.dart';
 import 'common/launch_args.dart';
 
 export 'common/launch_args.dart';
@@ -2838,6 +2839,33 @@ class WakelockManager {
   // calling disable() when not enabled.
   // See: https://github.com/fluttercommunity/wakelock_plus/blob/0c74e5bbc6aefac57b6c96bb7ef987705ed559ec/wakelock_plus/lib/src/wakelock_plus_linux_plugin.dart#L48
   static bool _enabled = false;
+  // Linux desktops without org.freedesktop.ScreenSaver reject enable/disable.
+  // Log that once; repeating it for every session adds nothing.
+  static bool _wakelockFailureLogged = false;
+
+  static void _logWakelockFailure(String action, Object error) {
+    if (_wakelockFailureLogged) {
+      return;
+    }
+    _wakelockFailureLogged = true;
+    debugPrint('Wakelock $action unavailable: $error');
+  }
+
+  static Future<void> _enablePlatformWakelock() async {
+    try {
+      await WakelockPlus.enable();
+    } catch (error) {
+      _logWakelockFailure('enable', error);
+    }
+  }
+
+  static Future<void> _disablePlatformWakelock() async {
+    try {
+      await WakelockPlus.disable();
+    } catch (error) {
+      _logWakelockFailure('disable', error);
+    }
+  }
 
   static void enable(UniqueKey key, {bool isServer = false}) {
     // Check if we should keep awake during outgoing sessions
@@ -2853,7 +2881,12 @@ class WakelockManager {
     }
     if (!_enabled) {
       _enabled = true;
-      WakelockPlus.enable();
+      // The plugin future rejects when ScreenSaver is missing. It must be
+      // awaited inside the guard: a bare call becomes an unhandled exception.
+      scheduleGuardedCall(
+        _enablePlatformWakelock,
+        (error) => _logWakelockFailure('enable', error),
+      );
     }
   }
 
@@ -2865,7 +2898,10 @@ class WakelockManager {
       }
     }
     if (_enabled) {
-      WakelockPlus.disable();
+      scheduleGuardedCall(
+        _disablePlatformWakelock,
+        (error) => _logWakelockFailure('disable', error),
+      );
       _enabled = false;
     }
   }

@@ -678,5 +678,52 @@ class IosControllerCompilePaths(unittest.TestCase):
                 self.assertEqual(ios_visible_lines(source, "crate::ipc"), [], rel)
 
 
+class WakelockDbusGuard(unittest.TestCase):
+    def test_wakelock_plus_calls_are_awaited_and_caught(self):
+        call = re.compile(r"WakelockPlus\.(enable|disable|toggle)\s*\(")
+        found = []
+        for path in (ROOT / "flutter" / "lib").rglob("*.dart"):
+            for lineno, line in enumerate(
+                path.read_text(encoding="utf-8").splitlines(), 1
+            ):
+                if line.strip().startswith("//"):
+                    continue
+                if call.search(line):
+                    found.append((path.relative_to(ROOT), lineno, line))
+                    self.assertIn("await ", line, f"{path}:{lineno}: {line.strip()}")
+        kinds = {call.search(line).group(1) for _, _, line in found}
+        self.assertIn("enable", kinds)
+        self.assertIn("disable", kinds)
+        common = text("flutter/lib/common.dart")
+        start = common.index("class WakelockManager")
+        body = common[start : common.index("/// call this to reload current window.")]
+        self.assertIn("try {", body)
+        self.assertIn("await WakelockPlus.enable();", body)
+        self.assertIn("await WakelockPlus.disable();", body)
+        self.assertIn("catch (error)", body)
+        self.assertIn("scheduleGuardedCall", body)
+        self.assertIn("_wakelockFailureLogged", body)
+        self.assertIn("debugPrint('Wakelock $action unavailable: $error');", body)
+        self.assertNotIn("debugPrintStack", body)
+        self.assertNotIn(
+            "WakelockPlus.enable();",
+            body.replace("await WakelockPlus.enable();", ""),
+        )
+        self.assertNotIn(
+            "WakelockPlus.disable();",
+            body.replace("await WakelockPlus.disable();", ""),
+        )
+        self.assertNotIn("WakelockPlus.toggle(", body)
+        self.assertIn("kOptionKeepAwakeDuringOutgoingSessions", body)
+        self.assertIn("_enabled = true", body)
+        self.assertIn("_enabled = false", body)
+        self.assertIn("_enabledKeys.add(key)", body)
+        self.assertIn("_enabledKeys.remove(key)", body)
+        guard = text("flutter/lib/common/guarded_async.dart")
+        self.assertIn("await call();", guard)
+        self.assertIn("catch (error)", guard)
+        self.assertIn("unawaited(pending.catchError", guard)
+
+
 if __name__ == "__main__":
     unittest.main()
