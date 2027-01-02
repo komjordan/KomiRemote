@@ -126,6 +126,11 @@ jobs:
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          # flutter/android/gradle.properties pins org.gradle.jvmargs=-Xmx1024M.
+          # That daemon heap overrides GRADLE_OPTS and OOMs JetifyTransform
+          # (Java heap space). The step rewrites it to 4g before the build.
+          GRADLE_OPTS: "-Xmx4g -XX:MaxMetaspaceSize=1g"
+          _JAVA_OPTIONS: "-Xmx4g -XX:MaxMetaspaceSize=1g"
         run: |
           set -euo pipefail
           trap 'rm -f flutter/android/key.properties "$RUNNER_TEMP/komi-android.jks"' EXIT
@@ -138,6 +143,8 @@ jobs:
           else
             echo "Android signing secrets absent: APKs stay debug-signed and are named DEBUG-SIGNED."
           fi
+          sed -i 's/org.gradle.jvmargs=-Xmx1024M/org.gradle.jvmargs=-Xmx4g -XX:MaxMetaspaceSize=1g/' flutter/android/gradle.properties
+          grep -q 'org.gradle.jvmargs=-Xmx4g -XX:MaxMetaspaceSize=1g' flutter/android/gradle.properties
           (cd flutter && flutter pub get --enforce-lockfile && flutter build apk --release --split-per-abi && flutter build apk --release)
           cp flutter/build/app/outputs/flutter-apk/app-release.apk "komiremote-android-output/KomiRemote-2.0.0-95-universal-${signed}.apk"
           for abi in arm64-v8a armeabi-v7a x86_64; do
