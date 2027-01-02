@@ -5,6 +5,7 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter_hbb/common/widgets/setting_widgets.dart';
 import 'package:flutter_hbb/desktop/komi_about_logic.dart';
+import 'package:flutter_hbb/desktop/komi_branding.dart' show isKomiRemote;
 import 'package:flutter_hbb/desktop/pages/desktop_setting_page.dart'
     show changeSocks5Proxy;
 import 'package:flutter_hbb/mobile/komi_mobile_chrome.dart';
@@ -273,7 +274,8 @@ class _SettingsState extends State<SettingsPage> with WidgetsBindingObserver {
     final customClientSection = CustomSettingsSection(
         child: Column(
       children: [
-        if (bind.isCustomClient())
+        // KomiRemote: no powered by line. Legal notices stay in About.
+        if (bind.isCustomClient() && !isKomiRemote)
           Align(
             alignment: Alignment.center,
             child: loadPowered(context),
@@ -715,7 +717,8 @@ class _SettingsState extends State<SettingsPage> with WidgetsBindingObserver {
     final settings = KomiMobileSettingsList(
       sections: [
         customClientSection,
-        if (!bind.isDisableAccount())
+        // Same condition as the desktop Account tab.
+        if (!bind.isDisableAccount() && !isKomiRemote)
           SettingsSection(
             title: Text(translate('Account')),
             tiles: [
@@ -762,7 +765,8 @@ class _SettingsState extends State<SettingsPage> with WidgetsBindingObserver {
                 onPressed: (context) {
                   changeSocks5Proxy();
                 }),
-          if (isAndroid && !bind.isOutgoingOnly())
+          // Desktop Komi has no Deploy entry. The dialog asks for a Pro API token.
+          if (isAndroid && !bind.isOutgoingOnly() && !isKomiRemote)
             SettingsTile(
                 title: Text(translate('Deploy')),
                 leading: Icon(Icons.cloud_upload),

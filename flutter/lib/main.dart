@@ -591,7 +591,8 @@ _registerEventHandler() {
       reloadAllWindows();
     });
   }
-  if (isAndroid) {
+  // KomiRemote does not show the Pro deployment prompt.
+  if (isAndroid && !isKomiRemote) {
     platformFFI.registerEventHandler(
         'android_needs_deploy', 'android_needs_deploy', (_) async {
       WidgetsBinding.instance.addPostFrameCallback((_) {
