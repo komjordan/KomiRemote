@@ -437,8 +437,7 @@ class MenuEntrySubRadios<T> extends MenuEntryBase<T> {
           Text(
             text,
             style: const TextStyle(
-                fontSize: MenuConfig.fontSize,
-                fontWeight: FontWeight.normal),
+                fontSize: MenuConfig.fontSize, fontWeight: FontWeight.normal),
           ),
           Expanded(
               child: Align(
@@ -769,13 +768,17 @@ class _PopupSubMenuItem<T> extends mod_menu.PopupMenuEntry<T> {
 class _PopupSubMenuItemState<T> extends State<_PopupSubMenuItem<T>> {
   Timer? _hoverTimer;
   final _submenuController = OverlayPortalController();
+  final MaterialStatesController _triggerStates = MaterialStatesController();
   bool _pointerOnTrigger = false;
   bool get _submenuOpen => _submenuController.isShowing;
 
   @override
   void dispose() {
     _hoverTimer?.cancel();
+    final MaterialStatesController states = _triggerStates;
     super.dispose();
+    // Le bouton retire son écouteur pendant le démontage, après dispose.
+    scheduleMicrotask(states.dispose);
   }
 
   void _hoverTrigger(bool hovered) {
@@ -917,7 +920,16 @@ class _PopupSubMenuItemState<T> extends State<_PopupSubMenuItem<T>> {
     return Colors.transparent;
   }
 
+  /// Foreground for the fill [_triggerFill] paints from the same states.
+  ///
+  /// A null color does not clear the previous one: [DefaultTextStyle.merge]
+  /// keeps the parent color, and the inner [TextButton] only copies
+  /// [ButtonStyle.foregroundColor] when a text style is present. Disabled
+  /// rows therefore return the same grey as [MenuEntryBase.disabledStyle].
   Color? _triggerInk(Set<MaterialState> states, KomiMenuHighlight colors) {
+    if (states.contains(MaterialState.disabled) || !widget.enabled.value) {
+      return Colors.grey;
+    }
     final Color fill = _triggerFill(states, colors);
     if (fill == colors.selected) return colors.onSelected;
     if (fill == colors.hover) return colors.onHover;
@@ -927,7 +939,6 @@ class _PopupSubMenuItemState<T> extends State<_PopupSubMenuItem<T>> {
   @override
   Widget build(BuildContext context) {
     final KomiMenuHighlight colors = KomiMenuHighlight.of(context);
-    final Color? ink = _triggerInk(const <MaterialState>{}, colors);
     final trigger = Obx(() => MouseRegion(
           onEnter: (_) {
             _setPointerOnTrigger(true);
@@ -938,6 +949,7 @@ class _PopupSubMenuItemState<T> extends State<_PopupSubMenuItem<T>> {
             _hoverTrigger(false);
           },
           child: TextButton(
+            statesController: _triggerStates,
             onPressed: widget.enabled.value ? _openSubmenu : null,
             style: ButtonStyle(
               shape: const MaterialStatePropertyAll(RoundedRectangleBorder()),
@@ -949,24 +961,28 @@ class _PopupSubMenuItemState<T> extends State<_PopupSubMenuItem<T>> {
             child: ExcludeFocus(
               child: TextButton(
                 onPressed: widget.enabled.value ? _openSubmenu : null,
-                style: ButtonStyle(
-                  overlayColor:
-                      const MaterialStatePropertyAll(Colors.transparent),
+                style: const ButtonStyle(
+                  overlayColor: MaterialStatePropertyAll(Colors.transparent),
                   splashFactory: NoSplash.splashFactory,
-                  foregroundColor:
-                      ink == null ? null : MaterialStatePropertyAll(ink),
-                  iconColor: ink == null ? null : MaterialStatePropertyAll(ink),
                 ),
-                child: Container(
-                  alignment: AlignmentDirectional.centerStart,
-                  height: widget.height,
-                  padding: widget.padding,
-                  child: DefaultTextStyle.merge(
-                    style: TextStyle(color: ink),
-                    child: IconTheme.merge(
-                      data: IconThemeData(color: ink),
-                      child: widget.child,
-                    ),
+                child: ListenableBuilder(
+                  listenable: _triggerStates,
+                  builder: (context, child) {
+                    final Color? ink =
+                        _triggerInk(_triggerStates.value, colors);
+                    return DefaultTextStyle.merge(
+                      style: TextStyle(color: ink),
+                      child: IconTheme.merge(
+                        data: IconThemeData(color: ink),
+                        child: child!,
+                      ),
+                    );
+                  },
+                  child: Container(
+                    alignment: AlignmentDirectional.centerStart,
+                    height: widget.height,
+                    padding: widget.padding,
+                    child: widget.child,
                   ),
                 ),
               ),
@@ -1074,7 +1090,8 @@ class MenuEntryButton<T> extends MenuEntryBase<T> {
 }
 
 class _MenuEntryButtonItem<T> extends mod_menu.PopupMenuItem<T> {
-  const _MenuEntryButtonItem({super.padding, super.height, required super.child});
+  const _MenuEntryButtonItem(
+      {super.padding, super.height, required super.child});
 
   @override
   _MenuEntryButtonItemState<T> createState() => _MenuEntryButtonItemState<T>();
