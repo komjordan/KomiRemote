@@ -20,6 +20,7 @@ import 'package:get/get.dart';
 import 'package:flex_color_picker/flex_color_picker.dart';
 
 import '../../common.dart';
+import '../../desktop/komi_tool_icon.dart';
 import 'dialog.dart';
 import 'login.dart';
 
@@ -146,7 +147,12 @@ class _AddressBookState extends State<AddressBook> {
       return Tooltip(
           message: translate(tooltip),
           waitDuration: Duration.zero,
-          child: Icon(data, size: 12.0).marginSymmetric(horizontal: 2.0));
+          child: KomiToolIcon(
+            icon: data,
+            size: 12.0,
+            applyTheme: !isMobile,
+            strong: true,
+          ).marginSymmetric(horizontal: 2.0));
     }
 
     return Obx(() {
@@ -591,11 +597,15 @@ class _AddressBookState extends State<AddressBook> {
                                 ? null
                                 : translate('Password'),
                             suffixIcon: IconButton(
-                              icon: Icon(
-                                  passwordVisible
-                                      ? Icons.visibility
-                                      : Icons.visibility_off,
-                                  color: MyTheme.lightTheme.primaryColor),
+                              icon: KomiToolIcon(
+                                icon: passwordVisible
+                                    ? Icons.visibility
+                                    : Icons.visibility_off,
+                                applyTheme: !isMobile,
+                                active: passwordVisible,
+                                hoverable: true,
+                                fallback: MyTheme.lightTheme.primaryColor,
+                              ),
                               onPressed: () {
                                 setState(() {
                                   passwordVisible = !passwordVisible;

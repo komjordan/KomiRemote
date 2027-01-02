@@ -22,6 +22,7 @@ import 'package:flutter_hbb/web/dummy.dart'
 import '../../consts.dart';
 import '../../desktop/widgets/material_mod_popup_menu.dart' as mod_menu;
 import '../../common.dart';
+import '../komi_tool_icon.dart';
 import '../../models/model.dart';
 import '../../models/platform_model.dart';
 import '../widgets/popup_menu.dart';
@@ -294,9 +295,9 @@ class _FileManagerPageState extends State<FileManagerPage>
                                 onPressed: () {
                                   jobController.resumeJob(item.id);
                                 },
-                                child: SvgPicture.asset(
-                                  "assets/refresh.svg",
-                                  colorFilter: svgColor(Colors.white),
+                                child: const KomiToolIcon(
+                                  svgAsset: 'assets/refresh.svg',
+                                  color: Colors.white,
                                 ),
                                 color: MyTheme.accent,
                                 hoverColor: MyTheme.accent80,
@@ -304,9 +305,9 @@ class _FileManagerPageState extends State<FileManagerPage>
                             ),
                             MenuButton(
                               tooltip: translate("Delete"),
-                              child: SvgPicture.asset(
-                                "assets/close.svg",
-                                colorFilter: svgColor(Colors.white),
+                              child: const KomiToolIcon(
+                                svgAsset: 'assets/close.svg',
+                                color: Colors.white,
                               ),
                               onPressed: () {
                                 jobController.jobTable.removeAt(index);
@@ -339,11 +340,10 @@ class _FileManagerPageState extends State<FileManagerPage>
                       child: Column(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          SvgPicture.asset(
-                            "assets/transfer.svg",
-                            colorFilter: svgColor(
-                                Theme.of(context).tabBarTheme.labelColor),
-                            height: 40,
+                          const KomiToolIcon(
+                            svgAsset: 'assets/transfer.svg',
+                            size: 40,
+                            strong: true,
                           ).paddingOnly(bottom: 10),
                           Text(
                             translate("No transfers in progress"),
@@ -564,10 +564,9 @@ class _FileManagerViewState extends State<FileManagerView> {
                     ),
                     child: RotatedBox(
                       quarterTurns: 2,
-                      child: SvgPicture.asset(
-                        "assets/arrow.svg",
-                        colorFilter:
-                            svgColor(Theme.of(context).tabBarTheme.labelColor),
+                      child: const KomiToolIcon(
+                        svgAsset: 'assets/arrow.svg',
+                        strong: true,
                       ),
                     ),
                     color: Theme.of(context).cardColor,
@@ -581,10 +580,9 @@ class _FileManagerViewState extends State<FileManagerView> {
                     tooltip: translate('Parent directory'),
                     child: RotatedBox(
                       quarterTurns: 3,
-                      child: SvgPicture.asset(
-                        "assets/arrow.svg",
-                        colorFilter:
-                            svgColor(Theme.of(context).tabBarTheme.labelColor),
+                      child: const KomiToolIcon(
+                        svgAsset: 'assets/arrow.svg',
+                        strong: true,
                       ),
                     ),
                     color: Theme.of(context).cardColor,
@@ -649,10 +647,9 @@ class _FileManagerViewState extends State<FileManagerView> {
                         Future.delayed(
                             Duration.zero, () => _locationNode.requestFocus());
                       },
-                      child: SvgPicture.asset(
-                        "assets/search.svg",
-                        colorFilter:
-                            svgColor(Theme.of(context).tabBarTheme.labelColor),
+                      child: const KomiToolIcon(
+                        svgAsset: 'assets/search.svg',
+                        strong: true,
                       ),
                       color: Theme.of(context).cardColor,
                       hoverColor: Theme.of(context).hoverColor,
@@ -660,10 +657,10 @@ class _FileManagerViewState extends State<FileManagerView> {
                   case LocationStatus.pathLocation:
                     return MenuButton(
                       onPressed: null,
-                      child: SvgPicture.asset(
-                        "assets/close.svg",
-                        colorFilter:
-                            svgColor(Theme.of(context).tabBarTheme.labelColor),
+                      child: const KomiToolIcon(
+                        svgAsset: 'assets/close.svg',
+                        strong: true,
+                        enabled: false,
                       ),
                       color: Theme.of(context).disabledColor,
                       hoverColor: Theme.of(context).hoverColor,
@@ -675,10 +672,9 @@ class _FileManagerViewState extends State<FileManagerView> {
                         onSearchText("", isLocal);
                         _locationStatus.value = LocationStatus.bread;
                       },
-                      child: SvgPicture.asset(
-                        "assets/close.svg",
-                        colorFilter:
-                            svgColor(Theme.of(context).tabBarTheme.labelColor),
+                      child: const KomiToolIcon(
+                        svgAsset: 'assets/close.svg',
+                        strong: true,
                       ),
                       color: Theme.of(context).cardColor,
                       hoverColor: Theme.of(context).hoverColor,
@@ -693,10 +689,9 @@ class _FileManagerViewState extends State<FileManagerView> {
                 onPressed: () {
                   controller.refresh();
                 },
-                child: SvgPicture.asset(
-                  "assets/refresh.svg",
-                  colorFilter:
-                      svgColor(Theme.of(context).tabBarTheme.labelColor),
+                child: const KomiToolIcon(
+                  svgAsset: 'assets/refresh.svg',
+                  strong: true,
                 ),
                 color: Theme.of(context).cardColor,
                 hoverColor: Theme.of(context).hoverColor,
@@ -719,10 +714,9 @@ class _FileManagerViewState extends State<FileManagerView> {
                       onPressed: () {
                         controller.goToHomeDirectory();
                       },
-                      child: SvgPicture.asset(
-                        "assets/home.svg",
-                        colorFilter:
-                            svgColor(Theme.of(context).tabBarTheme.labelColor),
+                      child: const KomiToolIcon(
+                        svgAsset: 'assets/home.svg',
+                        strong: true,
                       ),
                       color: Theme.of(context).cardColor,
                       hoverColor: Theme.of(context).hoverColor,
@@ -763,8 +757,11 @@ class _FileManagerViewState extends State<FileManagerView> {
                             title: Row(
                               mainAxisAlignment: MainAxisAlignment.center,
                               children: [
-                                SvgPicture.asset("assets/folder_new.svg",
-                                    colorFilter: svgColor(MyTheme.accent)),
+                                KomiToolIcon(
+                                  svgAsset: 'assets/folder_new.svg',
+                                  color: komiToolAccentColor(
+                                      Theme.of(context).brightness),
+                                ),
                                 Text(
                                   translate("Create Folder"),
                                 ).paddingOnly(
@@ -805,10 +802,9 @@ class _FileManagerViewState extends State<FileManagerView> {
                           );
                         });
                       },
-                      child: SvgPicture.asset(
-                        "assets/folder_new.svg",
-                        colorFilter:
-                            svgColor(Theme.of(context).tabBarTheme.labelColor),
+                      child: const KomiToolIcon(
+                        svgAsset: 'assets/folder_new.svg',
+                        strong: true,
                       ),
                       color: Theme.of(context).cardColor,
                       hoverColor: Theme.of(context).hoverColor,
@@ -822,10 +818,10 @@ class _FileManagerViewState extends State<FileManagerView> {
                                   selectedItems.clear();
                                 }
                               : null,
-                          child: SvgPicture.asset(
-                            "assets/trash.svg",
-                            colorFilter: svgColor(
-                                Theme.of(context).tabBarTheme.labelColor),
+                          child: KomiToolIcon(
+                            svgAsset: 'assets/trash.svg',
+                            strong: true,
+                            enabled: SelectedItems.valid(selectedItems.items),
                           ),
                           color: Theme.of(context).cardColor,
                           hoverColor: Theme.of(context).hoverColor,
@@ -933,7 +929,7 @@ class _FileManagerViewState extends State<FileManagerView> {
                                 quarterTurns: 2,
                                 child: SvgPicture.asset(
                                   "assets/arrow.svg",
-                                  colorFilter: svgColor(
+                                  colorFilter: komiSvgTint(
                                       selectedItems.items.isEmpty
                                           ? Theme.of(context).brightness ==
                                                   Brightness.light
@@ -946,7 +942,7 @@ class _FileManagerViewState extends State<FileManagerView> {
                     label: isLocal
                         ? SvgPicture.asset(
                             "assets/arrow.svg",
-                            colorFilter: svgColor(selectedItems.items.isEmpty
+                            colorFilter: komiSvgTint(selectedItems.items.isEmpty
                                 ? Theme.of(context).brightness ==
                                         Brightness.light
                                     ? MyTheme.grayBg
@@ -1027,9 +1023,9 @@ class _FileManagerViewState extends State<FileManagerView> {
               .toList(),
           elevation: 8,
         ),
-        child: SvgPicture.asset(
-          "assets/dots.svg",
-          colorFilter: svgColor(Theme.of(context).tabBarTheme.labelColor),
+        child: const KomiToolIcon(
+          svgAsset: 'assets/dots.svg',
+          strong: true,
         ),
         color: Theme.of(context).cardColor,
         hoverColor: Theme.of(context).hoverColor,
@@ -1188,19 +1184,22 @@ class _FileManagerViewState extends State<FileManagerView> {
                                             ? Image(
                                                     image: iconHardDrive,
                                                     fit: BoxFit.scaleDown,
-                                                    color: Theme.of(context)
-                                                        .iconTheme
-                                                        .color
-                                                        ?.withOpacity(0.7))
+                                                    color: selectedItems.items
+                                                            .contains(entry)
+                                                        ? Colors.white
+                                                        : komiToolInkColor(
+                                                            Theme.of(context)
+                                                                .brightness))
                                                 .paddingAll(4)
-                                            : SvgPicture.asset(
-                                                entry.isFile
-                                                    ? "assets/file.svg"
-                                                    : "assets/folder.svg",
-                                                colorFilter: svgColor(
-                                                    Theme.of(context)
-                                                        .tabBarTheme
-                                                        .labelColor),
+                                            : KomiToolIcon(
+                                                svgAsset: entry.isFile
+                                                    ? 'assets/file.svg'
+                                                    : 'assets/folder.svg',
+                                                strong: true,
+                                                color: selectedItems.items
+                                                        .contains(entry)
+                                                    ? Colors.white
+                                                    : null,
                                               ),
                                         Expanded(
                                             child: Text(entry.name.nonBreaking,
@@ -1748,11 +1747,11 @@ class _FileManagerViewState extends State<FileManagerView> {
       ..selection = TextSelection.collapsed(offset: text.length);
     return Row(
       children: [
-        SvgPicture.asset(
-          _locationStatus.value == LocationStatus.pathLocation
-              ? "assets/folder.svg"
-              : "assets/search.svg",
-          colorFilter: svgColor(Theme.of(context).tabBarTheme.labelColor),
+        KomiToolIcon(
+          svgAsset: _locationStatus.value == LocationStatus.pathLocation
+              ? 'assets/folder.svg'
+              : 'assets/search.svg',
+          strong: true,
         ),
         Expanded(
           child: TextField(
@@ -1813,7 +1812,7 @@ int pageDelta(int lead, int first, int last, bool down) {
 }
 
 Widget buildWindowsThisPC(BuildContext context, [TextStyle? textStyle]) {
-  final color = Theme.of(context).iconTheme.color?.withOpacity(0.7);
+  final color = komiToolInkColor(Theme.of(context).brightness);
   return Row(children: [
     Icon(Icons.computer, size: 20, color: color),
     SizedBox(width: 10),

@@ -10,6 +10,7 @@ import 'package:flutter_hbb/common/widgets/animated_rotation_widget.dart';
 import 'package:flutter_hbb/common/widgets/custom_password.dart';
 import 'package:flutter_hbb/consts.dart';
 import 'package:flutter_hbb/desktop/komi_branding.dart';
+import 'package:flutter_hbb/desktop/komi_tool_icon.dart';
 import 'package:flutter_hbb/desktop/widgets/komi_portable_banner.dart';
 import 'package:flutter_hbb/common/formatter/id_formatter.dart' show trimID;
 import 'package:flutter_hbb/desktop/widgets/komi_left_panel.dart';
@@ -878,7 +879,8 @@ class _DesktopHomePageState extends State<DesktopHomePage>
                         if (isKomiRemote && btnText == 'Install')
                           Center(
                             child: Icon(Icons.install_desktop_outlined,
-                                color: const Color(0xFF4FBB85),
+                                color: komiToolAccentColor(
+                                    Theme.of(context).brightness),
                                 size: installIconSize),
                           ).marginOnly(bottom: installIconGap),
                         if (content.isNotEmpty)
