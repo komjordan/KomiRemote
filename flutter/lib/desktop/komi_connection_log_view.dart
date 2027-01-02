@@ -161,6 +161,29 @@ String _displayId(String peerId) {
   return formatted.isEmpty ? trimmed : formatted;
 }
 
+/// Journal card width of the C-final narrow layout. Under this width the
+/// header shows the entry count and a chevron, and the columns are 23, 29,
+/// 28 and 20 %. The wide layout (1400) starts here.
+const double kKomiLogNarrowCardWidth = 800;
+
+const List<int> kKomiLogColumnFlexNarrow = <int>[23, 29, 28, 20];
+const List<int> kKomiLogColumnFlexWide = <int>[18, 36, 26, 20];
+
+/// Gap before the peer id. Narrow uses 6 px, wide uses 7 px.
+const double kKomiLogPeerIdGapNarrow = 6;
+const double kKomiLogPeerIdGapWide = 7;
+
+bool komiLogCardIsNarrow(double cardWidth) =>
+    cardWidth < kKomiLogNarrowCardWidth;
+
+List<int> komiLogColumnFlex(double cardWidth) => komiLogCardIsNarrow(cardWidth)
+    ? kKomiLogColumnFlexNarrow
+    : kKomiLogColumnFlexWide;
+
+double komiLogPeerIdGap(double cardWidth) => komiLogCardIsNarrow(cardWidth)
+    ? kKomiLogPeerIdGapNarrow
+    : kKomiLogPeerIdGapWide;
+
 /// Document glyph from the C-final journal header (page, two tabs, lines).
 class KomiConnectionLogIcon extends StatelessWidget {
   const KomiConnectionLogIcon({
@@ -307,14 +330,16 @@ class KomiConnectionLogTable extends StatelessWidget {
           borderRadius: BorderRadius.circular(9),
           child: LayoutBuilder(
             builder: (context, constraints) {
-              final narrow = constraints.maxWidth < 800;
+              final narrow = komiLogCardIsNarrow(constraints.maxWidth);
               final cellPad = narrow ? 8.0 : 12.0;
+              final flex = komiLogColumnFlex(constraints.maxWidth);
+              final peerGap = komiLogPeerIdGap(constraints.maxWidth);
               return Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  _header(palette),
-                  if (expanded) _columns(palette, cellPad),
-                  if (expanded) _body(palette, cellPad),
+                  _header(palette, narrow: narrow),
+                  if (expanded) _columns(palette, cellPad, flex),
+                  if (expanded) _body(palette, cellPad, flex, peerGap),
                 ],
               );
             },
@@ -324,7 +349,7 @@ class KomiConnectionLogTable extends StatelessWidget {
     );
   }
 
-  Widget _header(KomiPalette palette) {
+  Widget _header(KomiPalette palette, {required bool narrow}) {
     final title = Text(
       copy.title,
       maxLines: 1,
@@ -334,6 +359,23 @@ class KomiConnectionLogTable extends StatelessWidget {
         fontSize: 14,
         fontWeight: FontWeight.w600,
       ),
+    );
+    final titleRow = Row(
+      children: [
+        Flexible(child: title),
+        if (narrow) ...[
+          const SizedBox(width: 8),
+          Text(
+            '${rows.length}',
+            key: const Key('komi-log-count'),
+            style: TextStyle(
+              color: palette.muted,
+              fontSize: 11,
+              fontWeight: FontWeight.w400,
+            ),
+          ),
+        ],
+      ],
     );
     return DecoratedBox(
       decoration: BoxDecoration(
@@ -350,46 +392,59 @@ class KomiConnectionLogTable extends StatelessWidget {
               const SizedBox(width: 8),
               Expanded(
                 child: expanded
-                    ? title
-                    : InkWell(
-                        onTap: onToggle,
-                        child: Align(
-                            alignment: Alignment.centerLeft, child: title),
-                      ),
+                    ? titleRow
+                    : InkWell(onTap: onToggle, child: titleRow),
               ),
               if (expanded) ...[
                 const SizedBox(width: 8),
                 _filters(palette),
               ],
               const SizedBox(width: 10),
-              InkWell(
-                onTap: onToggle,
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      expanded ? copy.collapse : copy.expand,
-                      style: TextStyle(
-                        color: palette.muted,
-                        fontSize: 12,
-                        fontWeight: FontWeight.w400,
-                      ),
-                    ),
-                    const SizedBox(width: 5),
-                    Icon(
-                      expanded
-                          ? Icons.keyboard_arrow_down
-                          : Icons.keyboard_arrow_up,
-                      size: 16,
-                      color: palette.muted,
-                    ),
-                  ],
-                ),
-              ),
+              _toggle(palette, showLabel: !narrow),
             ],
           ),
         ),
       ),
+    );
+  }
+
+  /// Wide layout shows the word. Narrow layout keeps the chevron and exposes
+  /// the same word as a tooltip and an accessibility label, for both collapse
+  /// and expand.
+  Widget _toggle(KomiPalette palette, {required bool showLabel}) {
+    final action = expanded ? copy.collapse : copy.expand;
+    final button = InkWell(
+      key: const Key('komi-log-toggle'),
+      onTap: onToggle,
+      child: SizedBox(
+        height: 41,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (showLabel)
+              Text(
+                action,
+                style: TextStyle(
+                  color: palette.muted,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w400,
+                ),
+              ),
+            if (showLabel) const SizedBox(width: 5),
+            Icon(
+              expanded ? Icons.keyboard_arrow_down : Icons.keyboard_arrow_up,
+              size: 16,
+              color: palette.muted,
+            ),
+          ],
+        ),
+      ),
+    );
+    if (showLabel) return button;
+    return Semantics(
+      button: true,
+      label: action,
+      child: Tooltip(message: action, child: button),
     );
   }
 
@@ -441,15 +496,15 @@ class KomiConnectionLogTable extends StatelessWidget {
     );
   }
 
-  Widget _columns(KomiPalette palette, double cellPad) {
+  Widget _columns(KomiPalette palette, double cellPad, List<int> flex) {
     return ColoredBox(
       color: palette.card,
       child: Row(
         children: [
-          _columnLabel(palette, copy.columnDirection, 18, cellPad),
-          _columnLabel(palette, copy.columnPeer, 36, cellPad),
-          _columnLabel(palette, copy.columnWhen, 26, cellPad),
-          _columnLabel(palette, copy.columnDuration, 20, cellPad),
+          _columnLabel(palette, copy.columnDirection, flex[0], cellPad),
+          _columnLabel(palette, copy.columnPeer, flex[1], cellPad),
+          _columnLabel(palette, copy.columnWhen, flex[2], cellPad),
+          _columnLabel(palette, copy.columnDuration, flex[3], cellPad),
         ],
       ),
     );
@@ -475,7 +530,8 @@ class KomiConnectionLogTable extends StatelessWidget {
     );
   }
 
-  Widget _body(KomiPalette palette, double cellPad) {
+  Widget _body(
+      KomiPalette palette, double cellPad, List<int> flex, double peerGap) {
     if (rows.isEmpty) {
       return SizedBox(
         height: 32,
@@ -502,6 +558,8 @@ class KomiConnectionLogTable extends StatelessWidget {
           entry: rows[index],
           copy: copy,
           cellPad: cellPad,
+          flex: flex,
+          peerGap: peerGap,
           isLast: index == rows.length - 1,
         ),
       ),
@@ -515,6 +573,8 @@ class _LogRow extends StatelessWidget {
     required this.entry,
     required this.copy,
     required this.cellPad,
+    required this.flex,
+    required this.peerGap,
     required this.isLast,
   });
 
@@ -522,6 +582,8 @@ class _LogRow extends StatelessWidget {
   final KomiConnectionLogEntry entry;
   final KomiLogCopy copy;
   final double cellPad;
+  final List<int> flex;
+  final double peerGap;
   final bool isLast;
 
   @override
@@ -542,7 +604,7 @@ class _LogRow extends StatelessWidget {
         child: Row(
           children: [
             Expanded(
-              flex: 18,
+              flex: flex[0],
               child: Padding(
                 padding: EdgeInsets.symmetric(horizontal: cellPad),
                 child: Row(
@@ -570,7 +632,7 @@ class _LogRow extends StatelessWidget {
               ),
             ),
             Expanded(
-              flex: 36,
+              flex: flex[1],
               child: Padding(
                 padding: EdgeInsets.symmetric(horizontal: cellPad),
                 child: Row(
@@ -588,7 +650,7 @@ class _LogRow extends StatelessWidget {
                       ),
                     ),
                     if (peer.id.isNotEmpty) ...[
-                      const SizedBox(width: 7),
+                      SizedBox(width: peerGap),
                       Flexible(
                         child: Text(
                           peer.id,
@@ -607,7 +669,7 @@ class _LogRow extends StatelessWidget {
               ),
             ),
             Expanded(
-              flex: 26,
+              flex: flex[2],
               child: Padding(
                 padding: EdgeInsets.symmetric(horizontal: cellPad),
                 child: Text(
@@ -619,7 +681,7 @@ class _LogRow extends StatelessWidget {
               ),
             ),
             Expanded(
-              flex: 20,
+              flex: flex[3],
               child: Padding(
                 padding: EdgeInsets.symmetric(horizontal: cellPad),
                 child: Text(
