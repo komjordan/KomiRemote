@@ -90,7 +90,7 @@ jobs:
           DEB_ARCH: ${{ matrix.job.deb_arch }}
         run: |
           set -euo pipefail
-          test "$(sed -n 's/^version: *//p' flutter/pubspec.yaml)" = "2.0.0+94"
+          test "$(sed -n 's/^version: *//p' flutter/pubspec.yaml)" = "2.0.0+95"
           python3 build.py --flutter --hwcodec
           deb="$(ls komi-remote-2.0.0-*.deb | head -n 1)"
           test -s "$deb"

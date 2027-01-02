@@ -102,7 +102,7 @@ jobs:
           JAVA_HOME: /usr/lib/jvm/java-17-openjdk-amd64
         run: |
           set -euo pipefail
-          test "$(sed -n 's/^version: *//p' flutter/pubspec.yaml)" = "2.0.0+94"
+          test "$(sed -n 's/^version: *//p' flutter/pubspec.yaml)" = "2.0.0+95"
           grep -q 'applicationId "fr.komjordan.komiremote"' flutter/android/app/build.gradle
           rustup target add aarch64-linux-android armv7-linux-androideabi x86_64-linux-android
           cargo install cargo-ndk --version 3.1.2 --locked
@@ -138,9 +138,9 @@ jobs:
             echo "Android signing secrets absent: APKs stay debug-signed and are named DEBUG-SIGNED."
           fi
           (cd flutter && flutter pub get --enforce-lockfile && flutter build apk --release --split-per-abi && flutter build apk --release)
-          cp flutter/build/app/outputs/flutter-apk/app-release.apk "komiremote-android-output/KomiRemote-2.0.0-94-universal-${signed}.apk"
+          cp flutter/build/app/outputs/flutter-apk/app-release.apk "komiremote-android-output/KomiRemote-2.0.0-95-universal-${signed}.apk"
           for abi in arm64-v8a armeabi-v7a x86_64; do
-            cp "flutter/build/app/outputs/flutter-apk/app-${abi}-release.apk" "komiremote-android-output/KomiRemote-2.0.0-94-${abi}-${signed}.apk"
+            cp "flutter/build/app/outputs/flutter-apk/app-${abi}-release.apk" "komiremote-android-output/KomiRemote-2.0.0-95-${abi}-${signed}.apk"
           done
           {
             echo "applicationId: fr.komjordan.komiremote"
@@ -153,7 +153,7 @@ jobs:
         run: rm -f flutter/android/key.properties "$RUNNER_TEMP/komi-android.jks"
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
         with:
-          name: KomiRemote-android-2.0.0-94-${{ github.sha }}
+          name: KomiRemote-android-2.0.0-95-${{ github.sha }}
           path: komiremote-android-output/
           retention-days: 7
           if-no-files-found: error

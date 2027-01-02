@@ -119,8 +119,10 @@ class KomiV15Recording(unittest.TestCase):
 class KomiV15Update(unittest.TestCase):
     def test_update_check_is_https_only_and_throttled(self):
         logic = read("flutter/lib/desktop/komi_update_logic.dart")
-        self.assertIn("kKomiUpdateHost = 'komjordan.fr'", logic)
-        self.assertIn("kKomiUpdateManifestUrl = 'https://komjordan.fr/komi-version.json'", logic)
+        self.assertIn("kKomiUpdateApiHost = 'api.github.com'", logic)
+        self.assertIn("kKomiUpdateWebHost = 'github.com'", logic)
+        self.assertIn("kKomiUpdateManifestUrl = 'https://api.github.com/repos/komjordan/KomiRemote/releases/latest'", logic)
+        self.assertIn("komiParseGithubRelease", logic)
         self.assertIn("uri.scheme == 'https'", logic)
         self.assertIn("Duration(hours: 24)", logic)
         upd = read("flutter/lib/desktop/komi_update.dart")
@@ -140,7 +142,7 @@ class KomiV15Update(unittest.TestCase):
         self.assertRegex(read("flutter/pubspec.yaml"), rf"(?m)^version: {re.escape(version)}\+{build}$")
         self.assertEqual(version, "2.0.0")
         self.assertGreater(int(build), 93)
-        self.assertEqual(int(build), 94)
+        self.assertEqual(int(build), 95)
 
 
 class KomiV15Logos(unittest.TestCase):

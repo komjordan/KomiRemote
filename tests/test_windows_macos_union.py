@@ -27,8 +27,8 @@ class DesktopUnion(unittest.TestCase):
         self.assertNotIn('Windows uniquement', source('flutter/lib/desktop/komi_public_names.dart'))
         self.assertIn('KEYCHAIN_SERVICE', source('src/komi_names.rs'))
         self.assertIn('CryptProtectData', source('src/komi_names.rs'))
-        self.assertIn('version: 2.0.0+94', source('flutter/pubspec.yaml'))
-        self.assertIn('kKomiCurrentBuild = 94', source('flutter/lib/desktop/komi_update_logic.dart'))
+        self.assertIn('version: 2.0.0+95', source('flutter/pubspec.yaml'))
+        self.assertIn('kKomiCurrentBuild = 95', source('flutter/lib/desktop/komi_update_logic.dart'))
 
 if __name__ == '__main__':
     unittest.main()

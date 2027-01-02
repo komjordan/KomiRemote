@@ -39,7 +39,7 @@ KomiRemote reprend le moteur de bureau à distance de RustDesk OSS (base upstrea
 - enregistrement de session avec dialogue « enregistrement sauvegardé » ;
 - nom de connexion personnalisé : un appareil peut être joint par son nom en complément de son ID numérique ;
 - page À propos avec licence, code source et mentions légales ;
-- notification de mise à jour basée sur `https://komjordan.fr/komi-version.json` (aucun téléchargement automatique) ;
+- notification de mise à jour basée sur `https://api.github.com/repos/komjordan/KomiRemote/releases/latest` (aucun téléchargement automatique) ;
 - les fonctions présentées s’utilisent sans compte.
 
 ## Téléchargement
@@ -60,7 +60,7 @@ Le code source actuel est à la racine du dépôt : <https://github.com/komjorda
 
 ## État des plateformes
 
-Base upstream : RustDesk **1.5.5**. Numérotation Komi : **2.0.0+94**. Les procédures de build et les noms de secrets sont dans [docs/komiremote/PLATFORMS.md](docs/komiremote/PLATFORMS.md).
+Base upstream : RustDesk **1.5.5**. Numérotation Komi : **2.0.0+95**. Les procédures de build et les noms de secrets sont dans [docs/komiremote/PLATFORMS.md](docs/komiremote/PLATFORMS.md).
 
 - **Windows :** identité KomiRemote, défauts Komi, pastilles, appel vidéo et priorité hôte conservés. Le workflow manuel produit `KomiRemote.exe`, un portable qui s’extrait dans `%LOCALAPPDATA%\komiremote` et s’installe depuis l’application. La signature SignPath Foundation est préparée et reste inactive tant que ses secrets sont absents. La variante OV/EV est secondaire et désactivée.
 - **macOS :** builds de test Apple Silicon et Intel, signature ad hoc, sans notarisation. Les étapes Developer ID et notarisation restent en place et sont ignorées sans secrets Apple.

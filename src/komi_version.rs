@@ -8,7 +8,7 @@
 pub const UPSTREAM_VERSION: &str = "1.5.5";
 pub const PROTOCOL_VERSION: &str = UPSTREAM_VERSION;
 pub const KOMI_VERSION: &str = "2.0.0";
-pub const KOMI_BUILD: i64 = 94;
+pub const KOMI_BUILD: i64 = 95;
 
 /// Komi Remote never offers a stock RustDesk update. The flag is a real
 /// function so the surrounding client code stays compiled and reviewable.
@@ -87,7 +87,7 @@ mod tests {
         assert_eq!(PROTOCOL_VERSION, "1.5.5");
         assert_ne!(PROTOCOL_VERSION, KOMI_VERSION);
         assert!(KOMI_BUILD > 93);
-        assert_eq!(KOMI_BUILD, 94);
+        assert_eq!(KOMI_BUILD, 95);
         assert!(!super::rustdesk_update_check_enabled());
         let product = first_cargo_version(&read_rel("Cargo.toml"));
         assert_eq!(product, KOMI_VERSION);
@@ -113,10 +113,10 @@ mod tests {
             "2.0.0"
         );
         let pubspec = read_rel("flutter/pubspec.yaml");
-        assert!(pubspec.contains("version: 2.0.0+94"));
+        assert!(pubspec.contains("version: 2.0.0+95"));
         let logic = read_rel("flutter/lib/desktop/komi_update_logic.dart");
         assert!(logic.contains("kKomiCurrentVersion = '2.0.0'"));
-        assert!(logic.contains("kKomiCurrentBuild = 94;"));
+        assert!(logic.contains("kKomiCurrentBuild = 95;"));
     }
 
     #[test]
