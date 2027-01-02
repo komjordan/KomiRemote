@@ -29,6 +29,10 @@ pub mod ipc;
     feature = "flutter"
 )))]
 pub mod ui;
+pub(crate) mod update_metadata;
+pub(crate) mod update_hash;
+#[cfg(target_os = "macos")]
+mod manual_update;
 mod version;
 pub use version::*;
 #[cfg(any(target_os = "android", target_os = "ios", feature = "flutter"))]
@@ -39,12 +43,19 @@ pub mod flutter;
 pub mod flutter_ffi;
 use common::*;
 mod auth_2fa;
+mod trusted_devices;
 #[cfg(not(target_os = "ios"))]
 mod clipboard;
 #[cfg(not(any(target_os = "android", target_os = "ios")))]
 pub mod core_main;
 mod custom_server;
-#[cfg(any(windows, target_os = "macos", target_os = "ios"))]
+#[cfg(any(
+    windows,
+    target_os = "macos",
+    target_os = "ios",
+    target_os = "linux",
+    target_os = "android"
+))]
 mod komi_config;
 
 /// Read-only iOS name-dialing context. Uses the engine rendezvous server and
@@ -79,6 +90,7 @@ pub unsafe extern "C" fn komi_ios_directory_context_free(value: *mut std::os::ra
         drop(std::ffi::CString::from_raw(value));
     }
 }
+mod launch_args;
 pub mod komi_device_name;
 pub mod komi_cursor_tag;
 pub mod komi_host_priority;

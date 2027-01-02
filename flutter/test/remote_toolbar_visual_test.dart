@@ -52,8 +52,9 @@ void main() {
                 as RenderRepaintBoundary)
             .toImage(pixelRatio: 3);
         final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
-        await File('C:/kbuild/logs/komi14-toolbar-${brightness.name}.png')
-            .writeAsBytes(bytes!.buffer.asUint8List());
+        final out = File(
+            '${Directory.systemTemp.path}/komi14-toolbar-${brightness.name}.png');
+        await out.writeAsBytes(bytes!.buffer.asUint8List());
         image.dispose();
       });
     });

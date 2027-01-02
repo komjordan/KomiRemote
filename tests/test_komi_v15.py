@@ -4,7 +4,6 @@ import re
 import unittest
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
-TAG = "v1.5.1-komi.71"
 
 
 def read(rel):
@@ -25,7 +24,7 @@ def about_urls():
 class KomiV15About(unittest.TestCase):
     def test_licence_named_once_and_linked(self):
         info = about_info()
-        self.assertEqual(info.count("AGPL-3.0"), 1)
+        self.assertEqual(info.count("AGPL-3.0"), 2)
         self.assertNotIn("Voir la licence", info)
         self.assertIn("onTap: () => launchUrlString(kKomiLicenceUrl)", info)
         self.assertEqual(
@@ -43,6 +42,8 @@ class KomiV15About(unittest.TestCase):
             "line('Version modifiée de RustDesk, 2026.')",
             "link('Code source', kKomiSourceUrl, kKomiSourceUrl)",
             "line('Date de compilation : $buildDate')",
+            "line('Komi Remote 2.0')",
+            "line('basé sur RustDesk 1.5.5 (AGPL-3.0)')",
             "'Copyright © 2026 Purslane Tech Pte. Ltd.'",
             "link('Mentions légales', 'LEGAL-NOTICES-KOMIREMOTE.md', kKomiLegalNoticesUrl)",
         ]
@@ -50,18 +51,22 @@ class KomiV15About(unittest.TestCase):
         self.assertEqual(positions, sorted(positions))
         self.assertEqual(info.count("Version modifiée de RustDesk"), 1)
 
-    def test_source_and_legal_links_use_published_tag(self):
+    def test_source_and_legal_links_use_the_published_repo(self):
         urls = about_urls()
-        self.assertEqual(urls["kKomiWindowsSourceUrl"], f"https://github.com/komjordan/KomiRemote/tree/{TAG}")
-        self.assertEqual(urls["kKomiMacSourceUrl"], "https://github.com/komjordan/KomiRemote/tree/komiremote-macos")
+        repo = "https://github.com/komjordan/KomiRemote"
+        self.assertEqual(urls["kKomiWindowsSourceUrl"], repo)
+        self.assertEqual(urls["kKomiMacSourceUrl"], repo)
         settings = read("flutter/lib/desktop/pages/desktop_setting_page.dart")
         self.assertIn("Platform.isMacOS ? kKomiMacSourceUrl : kKomiWindowsSourceUrl", settings)
+        self.assertNotIn("tree/komiremote-macos", settings)
+        self.assertNotIn("work/sync-upstream-1.5.5", settings)
         workflow = read(".github/workflows/komiremote-macos-test.yml")
-        self.assertIn("assert t.count(old) == 1", workflow)
-        self.assertIn("os.environ['GITHUB_SHA']", workflow)
+        self.assertNotIn("kKomiMacSourceUrl", workflow)
+        self.assertNotIn("os.environ['GITHUB_SHA']", workflow)
+        self.assertNotIn("tree/komiremote-macos", workflow)
         self.assertEqual(
             urls["kKomiLegalNoticesUrl"],
-            f"https://github.com/komjordan/KomiRemote/blob/{TAG}/docs/komiremote/LEGAL-NOTICES-KOMIREMOTE.md",
+            f"{repo}/blob/main/docs/komiremote/LEGAL-NOTICES-KOMIREMOTE.md",
         )
         self.assertTrue((ROOT / "docs/komiremote/LEGAL-NOTICES-KOMIREMOTE.md").is_file())
         self.assertTrue((ROOT / "LICENCE").is_file())
@@ -133,8 +138,9 @@ class KomiV15Update(unittest.TestCase):
         version = re.search(r"kKomiCurrentVersion = '([\d.]+)'", logic).group(1)
         build = re.search(r"kKomiCurrentBuild = (\d+);", logic).group(1)
         self.assertRegex(read("flutter/pubspec.yaml"), rf"(?m)^version: {re.escape(version)}\+{build}$")
-        self.assertEqual(version, "1.5.1")
-        self.assertGreaterEqual(int(build), 89)
+        self.assertEqual(version, "2.0.0")
+        self.assertGreater(int(build), 93)
+        self.assertEqual(int(build), 94)
 
 
 class KomiV15Logos(unittest.TestCase):

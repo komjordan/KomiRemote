@@ -5,9 +5,9 @@ import 'dart:convert';
 const String kKomiUpdateHost = 'komjordan.fr';
 const String kKomiUpdateManifestUrl = 'https://komjordan.fr/komi-version.json';
 
-/// Version of this build. Keep in sync with flutter/pubspec.yaml (1.5.1+92).
-const String kKomiCurrentVersion = '1.5.1';
-const int kKomiCurrentBuild = 92;
+/// Version of this build. Keep in sync with flutter/pubspec.yaml (2.0.0+94).
+const String kKomiCurrentVersion = '2.0.0';
+const int kKomiCurrentBuild = 94;
 
 const Duration kKomiUpdateCheckInterval = Duration(hours: 24);
 const Duration kKomiUpdateTimeout = Duration(seconds: 6);

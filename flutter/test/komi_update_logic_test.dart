@@ -1,7 +1,7 @@
 import 'package:flutter_hbb/desktop/komi_update_logic.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-String manifest({String version = '1.5.1', int build = 70, String url = 'https://komjordan.fr/komi.html'}) =>
+String manifest({String version = '2.0.0', int build = 70, String url = 'https://komjordan.fr/komi.html'}) =>
     '{"version":"$version","build":$build,"url":"$url","sha256":"00","notes":"n"}';
 
 void main() {
@@ -25,15 +25,17 @@ void main() {
   });
 
   test('only a newer valid manifest is announced', () {
-    expect(komiNewerUpdate(manifest()), isNull);
-    expect(komiNewerUpdate(manifest(build: 69)), isNull);
-    final info = komiNewerUpdate(manifest(build: 71));
+    expect(komiNewerUpdate(manifest(build: kKomiCurrentBuild)), isNull);
+    expect(komiNewerUpdate(manifest(build: kKomiCurrentBuild - 1)), isNull);
+    final info = komiNewerUpdate(manifest(build: kKomiCurrentBuild + 1));
     expect(info, isNotNull);
-    expect(info!.version, '1.5.1');
+    expect(info!.version, '2.0.0');
     expect(info.url.toString(), 'https://komjordan.fr/komi.html');
-    expect(komiNewerUpdate(manifest(version: '1.6.0', build: 1))!.version, '1.6.0');
-    expect(komiNewerUpdate(manifest(build: 71, url: 'https://evil.example/x.exe')), isNull);
-    expect(komiNewerUpdate(manifest(build: 71, url: 'http://komjordan.fr/komi.html')), isNull);
+    expect(komiNewerUpdate(manifest(version: '2.1.0', build: 1))!.version, '2.1.0');
+    expect(komiNewerUpdate(manifest(version: '1.6.0', build: 1)), isNull);
+    expect(komiNewerUpdate(manifest(version: '1.6.0', build: 999)), isNull);
+    expect(komiNewerUpdate(manifest(build: kKomiCurrentBuild + 1, url: 'https://evil.example/x.exe')), isNull);
+    expect(komiNewerUpdate(manifest(build: kKomiCurrentBuild + 1, url: 'http://komjordan.fr/komi.html')), isNull);
     expect(komiNewerUpdate('not json'), isNull);
     expect(komiNewerUpdate('[]'), isNull);
     expect(komiNewerUpdate('{"version":"1.6.0","build":"1","url":"https://komjordan.fr/"}'), isNull);
@@ -49,7 +51,7 @@ void main() {
   });
   test('macOS reads optional mac_* fields, Windows ignores them', () {
     const shared =
-        '"version":"1.5.1","build":72,"url":"https://komjordan.fr/KomiRemote.exe","sha256":"00","notes":"w"';
+        '"version":"2.0.0","build":72,"url":"https://komjordan.fr/KomiRemote.exe","sha256":"00","notes":"w"';
     // No mac_url: macOS stays silent, Windows unchanged.
     expect(komiNewerUpdate('{$shared}', currentBuild: 71, mac: true), isNull);
     expect(komiNewerUpdate('{$shared}', currentBuild: 71)!.url.toString(),

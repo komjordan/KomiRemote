@@ -64,8 +64,9 @@ class MacVideoIntegration(unittest.TestCase):
     def test_camera_adapter_and_locked_dependency_closure(self):
         quartz = (ROOT / 'libs/scrap/src/common/quartz.rs').read_text()
         self.assertIn('pub fn from_camera_rgba', quartz)
-        self.assertIn('PixelStorage::Surface(frame)', quartz)
-        self.assertIn('PixelStorage::Camera(_) => Pixfmt::RGBA', quartz)
+        self.assertIn('PixelSource::Screen(frame)', quartz)
+        self.assertIn('Ok(Self::new(bytes, Pixfmt::RGBA, width, height))', quartz)
+        self.assertIn('PixelSource::Bytes { pixfmt, .. } => *pixfmt', quartz)
         manifest = tomllib.loads((ROOT / 'libs/scrap/Cargo.toml').read_text())
         camera = manifest['target']['cfg(target_os = "macos")']['dependencies']['nokhwa']
         self.assertIn('input-avfoundation', camera['features'])
@@ -74,7 +75,7 @@ class MacVideoIntegration(unittest.TestCase):
         for package in packages:
             by_name.setdefault(package['name'], []).append(package)
         nokhwa = by_name['nokhwa'][0]
-        self.assertTrue(nokhwa['source'].endswith('#c2f74662b6ce117f7f94301693fdfadc0b1ec91a'))
+        self.assertTrue(nokhwa['source'].endswith('#f149b074d081004920495f04444503a2379ca795'))
         self.assertIn('nokhwa-bindings-macos', nokhwa['dependencies'])
         seen = set()
         def check(package):

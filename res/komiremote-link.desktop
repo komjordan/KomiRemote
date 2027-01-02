@@ -1,0 +1,11 @@
+[Desktop Entry]
+Name=Komi Remote
+NoDisplay=true
+MimeType=x-scheme-handler/komiremote;x-scheme-handler/rustdesk;
+TryExec=komiremote
+Exec=komiremote %u
+Icon=komiremote
+Terminal=false
+Type=Application
+StartupNotify=false
+StartupWMClass=fr.komjordan.komiremote

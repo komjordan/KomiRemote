@@ -121,7 +121,7 @@ void main() {
         resolveKomiConnectionId('alice1',
             isKomi: true,
             isKnownPeer: (_) => false,
-            registry: const KomiNameRegistry(
+            registry: KomiNameRegistry(
                 Uri.parse('https://noms.komjordan.fr/'), '217.154.20.200'),
             verifyActiveServer: (_) async {
               throw const PublicNameException(

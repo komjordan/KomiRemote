@@ -17,7 +17,7 @@ def require(cond, message):
 
 
 pubspec = text("flutter/pubspec.yaml")
-require(pubspec.count("version: 1.5.1+92") == 1, "pubspec version is not 1.5.1+92")
+require(pubspec.count("version: 2.0.0+94") == 1, "pubspec version is not 2.0.0+94")
 
 info = text("flutter/ios/Runner/Info.plist")
 require("<string>Komi Remote</string>" in info, "display name missing")
@@ -47,7 +47,7 @@ require("fn komi_ios_directory_context" in lib, "read-only name context missing"
 require('#[cfg(target_os = "ios")]\n#[no_mangle]\npub extern "C" fn komi_ios_directory_context' in lib, "iOS context not ios-gated")
 
 common = text("src/common.rs")
-require('#[cfg(any(windows, target_os = "macos", target_os = "ios"))]' in common, "iOS defaults not initialized")
+require('#[cfg(any(windows, target_os = "macos", target_os = "ios", target_os = "linux", target_os = "android"))]' in common, "iOS defaults not initialized")
 
 voice = text("src/client/io_loop.rs")
 require("iOS does not have this server." in voice, "voice emission comment missing")
@@ -73,7 +73,7 @@ require("flutter-build.yml" not in workflow, "must not call the release workflow
 require("komiremote-macos-test" not in workflow, "must not dispatch the Mac workflow")
 require("--no-codesign" in workflow, "unsigned build flag missing")
 require("aarch64-apple-ios" in workflow, "device target missing")
-require("1.5.1+92" in workflow, "workflow version gate missing")
+require("2.0.0+94" in workflow, "workflow version gate missing")
 
 ios_tree = "\n".join(p.read_text(encoding="utf-8", errors="ignore") for p in (root / "flutter/ios").rglob("*") if p.is_file() and p.stat().st_size < 2_000_000)
 require("ReplayKit" not in ios_tree, "ReplayKit host extension present")

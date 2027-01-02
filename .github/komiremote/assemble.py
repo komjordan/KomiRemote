@@ -115,13 +115,9 @@ def assemble(root=Path('.')):
         require(bundle / name)
     validate_install_manifest(bundle, root / 'flutter/build/windows/x64/install_manifest.txt')
     usb = downloads / 'usbmmidd/usbmmidd_v2'
-    printer = downloads / 'printer/rustdesk_printer_driver_v4-1.4'
     validate_driver(usb, 'usbmmIdd.inf')
-    validate_driver(printer, 'RustDeskPrinterDriver.inf')
-    adapter = downloads / 'adapter/printer_driver_adapter.dll'
     topmost = root / '.komiremote-topmost/WindowInjection/x64/Release/WindowInjection.dll'
-    for source in (adapter, topmost):
-        require(source)
+    require(topmost)
     if (bundle / 'KomiRemote.exe').exists():
         raise FileExistsError('Refusing to overwrite KomiRemote.exe')
     # Match upstream removal of 32-bit payload and helper installation entrypoints.
@@ -131,9 +127,9 @@ def assemble(root=Path('.')):
         (bundle / 'usbmmidd_v2' / name).unlink()
     # Verify again after pruning: a declared dependency must not have been removed.
     validate_driver(bundle / 'usbmmidd_v2', 'usbmmIdd.inf')
-    shutil.copytree(printer, bundle / 'drivers/RustDeskPrinterDriver')
-    for source in (adapter, topmost):
-        shutil.copy2(source, bundle / source.name)
+    shutil.copy2(topmost, bundle / topmost.name)
+    if (bundle / 'printer_driver_adapter.dll').exists() or (bundle / 'drivers/RustDeskPrinterDriver').exists():
+        raise FileExistsError('KomiRemote does not ship the remote printer payload')
     # Packaging-only rename: DLL basename/FFI exports and CMake inputs stay upstream.
     # A future reviewed wrapper would derive localappdata/komiremote from this stem.
     (bundle / 'rustdesk.exe').rename(bundle / 'KomiRemote.exe')

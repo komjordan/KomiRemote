@@ -17,11 +17,9 @@ use base::message_proto::{DisplayInfo, Resolution};
 use crate::AdapterDevice;
 
 use crate::common::{bail, ResultType};
-#[cfg(any(target_os = "windows", target_os = "linux", target_os = "macos"))]
-use crate::PixelBuffer;
-#[cfg(any(target_os = "windows", target_os = "linux"))]
-use crate::Pixfmt;
 use crate::{Frame, TraitCapturer};
+#[cfg(any(target_os = "windows", target_os = "linux", target_os = "macos"))]
+use crate::{PixelBuffer, Pixfmt};
 
 pub const PRIMARY_CAMERA_IDX: usize = 0;
 lazy_static::lazy_static! {
@@ -38,6 +36,12 @@ pub fn primary_camera_exists() -> bool {
     Cameras::exists(PRIMARY_CAMERA_IDX)
 }
 
+/// nokhwa's AVFoundation query uses `AVCaptureDeviceDiscoverySession`, which exists only on
+/// macOS 10.15+. Without it `class!` panics, and the release profile aborts the process.
+#[cfg(target_os = "macos")]
+pub fn is_camera_supported() -> bool {
+    objc::runtime::Class::get("AVCaptureDeviceDiscoverySession").is_some()
+}
 #[cfg(any(target_os = "windows", target_os = "linux", target_os = "macos"))]
 impl Cameras {
     /// Enumerate identifiers and labels without opening devices or locking caches.
@@ -77,6 +81,15 @@ impl Cameras {
         Ok(Box::new(CameraCapturer::from_index(index)?))
     }
     pub fn all_info() -> ResultType<Vec<DisplayInfo>> {
+        #[cfg(target_os = "macos")]
+        if !is_camera_supported() {
+            return Ok(Vec::new());
+        }
+        // Permission is requested by the GUI. Discovery must not prompt.
+        #[cfg(target_os = "macos")]
+        if !nokhwa::nokhwa_check() {
+            bail!("Camera permission required: authorize camera access in the local KomiRemote window");
+        }
         match query(ApiBackend::Auto) {
             Ok(cameras) => {
                 let mut camera_displays = SYNC_CAMERA_DISPLAYS.lock().unwrap();
@@ -154,6 +167,10 @@ impl Cameras {
     }
 
     pub fn exists(index: usize) -> bool {
+        #[cfg(target_os = "macos")]
+        if !is_camera_supported() || !nokhwa::nokhwa_check() {
+            return false;
+        }
         match query(ApiBackend::Auto) {
             Ok(cameras) => index < cameras.len(),
             _ => return false,
@@ -163,6 +180,10 @@ impl Cameras {
     fn create_camera(index: &CameraIndex) -> ResultType<Camera> {
         // Permission is requested explicitly by the GUI on the main thread.
         // Never prompt from a capture worker, discovery, or a privileged helper.
+        #[cfg(target_os = "macos")]
+        if !is_camera_supported() {
+            bail!("Camera is not supported on this macOS version");
+        }
         #[cfg(target_os = "macos")]
         if !nokhwa::nokhwa_check() {
             bail!("Camera permission required: authorize camera access in the local KomiRemote window");
@@ -313,7 +334,7 @@ impl TraitCapturer for CameraCapturer {
                         crate::would_block_if_equal(&mut self.last_data, &self.data)?;
                         // Decoder output is tightly packed RGBA, not a Quartz IOSurface.
                         cfg_if::cfg_if! {
-                            if #[cfg(any(target_os = "linux", target_os = "windows"))] {
+                            if #[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))] {
                                 Ok(Frame::PixelBuffer(PixelBuffer::new(
                                     &self.data,
                                     Pixfmt::RGBA,

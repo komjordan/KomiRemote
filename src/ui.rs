@@ -42,16 +42,20 @@ pub fn start(args: &mut [String]) {
     #[cfg(all(target_os = "linux", feature = "inline"))]
     {
         let app_dir = std::env::var("APPDIR").unwrap_or("".to_string());
-        let mut so_path = "/usr/share/rustdesk/libsciter-gtk.so".to_owned();
-        for (prefix, dir) in [
-            ("", "/usr"),
-            ("", "/app"),
-            (&app_dir, "/usr"),
-            (&app_dir, "/app"),
-        ]
-        .iter()
-        {
-            let path = format!("{prefix}{dir}/share/rustdesk/libsciter-gtk.so");
+        // Komi packages install libsciter under komiremote. The RustDesk path stays
+        // as a fallback so an older layout still loads, without installing into it.
+        let mut so_path = "/usr/share/komiremote/libsciter-gtk.so".to_owned();
+        for (prefix, dir, product) in [
+            ("", "/usr", "komiremote"),
+            ("", "/app", "komiremote"),
+            (app_dir.as_str(), "/usr", "komiremote"),
+            (app_dir.as_str(), "/app", "komiremote"),
+            ("", "/usr", "rustdesk"),
+            ("", "/app", "rustdesk"),
+            (app_dir.as_str(), "/usr", "rustdesk"),
+            (app_dir.as_str(), "/app", "rustdesk"),
+        ] {
+            let path = format!("{prefix}{dir}/share/{product}/libsciter-gtk.so");
             if std::path::Path::new(&path).exists() {
                 so_path = path;
                 break;
@@ -159,7 +163,10 @@ pub fn start(args: &mut [String]) {
         });
         page = "remote.html";
     } else {
-        log::error!("Wrong command: {:?}", args);
+        log::error!(
+            "Wrong command: {:?}",
+            crate::launch_args::redact_launch_args(args)
+        );
         return;
     }
     #[cfg(feature = "inline")]

@@ -1,6 +1,6 @@
 # Mentions légales KomiRemote
 
-KomiRemote est un fork indépendant et modifié de RustDesk OSS 1.5.0. Il n’est ni édité, ni approuvé, ni pris en charge par RustDesk ou Purslane Tech Pte. Ltd.
+KomiRemote est un fork indépendant et modifié de RustDesk OSS 1.5.5. Il n’est ni édité, ni approuvé, ni pris en charge par RustDesk ou Purslane Tech Pte. Ltd.
 
 ## Licence et code source correspondant
 

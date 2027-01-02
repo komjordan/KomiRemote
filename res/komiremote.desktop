@@ -1,0 +1,19 @@
+[Desktop Entry]
+Name=Komi Remote
+GenericName=Remote Desktop
+Comment=Remote Desktop
+Exec=komiremote %u
+Icon=komiremote
+Terminal=false
+Type=Application
+StartupNotify=true
+Categories=Network;RemoteAccess;GTK;
+Keywords=internet;linux;dart;rust;remote-control;p2p;remote-desktop;
+Actions=new-window;
+StartupWMClass=fr.komjordan.komiremote
+
+X-Desktop-File-Install-Version=0.23
+
+[Desktop Action new-window]
+Name=Open a New Window
+Exec=komiremote %u
