@@ -219,11 +219,11 @@ jobs:
             find "$VCPKG_ROOT/buildtrees" -name '*.log' -newer "$VCPKG_ROOT/vcpkg" -exec tail -n 60 {} + || true
             exit 1
           fi
-      - name: Unit tests (macOS update manifest)
+      - name: Unit tests (GitHub Releases updater)
         working-directory: flutter
         run: |
           flutter pub get --enforce-lockfile
-          flutter test --timeout 60s test/komi_update_logic_test.dart --plain-name "macOS reads optional mac_* fields"
+          flutter test --timeout 60s test/komi_update_logic_test.dart
       - name: Record whether Apple signing is configured
         id: apple-ready
         env:
