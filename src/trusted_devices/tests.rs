@@ -17,12 +17,52 @@ mod recovery;
 const PASSWORD: &str = "permanent-test-password";
 
 pub(crate) fn initialize_config() {
+    // A release link drops an unreferenced .CRT$XCU slot. Keep the startup
+    // switch, or Windows tests can still rename the directory after a store.
+    std::hint::black_box(ISOLATE_TEST_CONFIG);
     static INITIALIZED: std::sync::Once = std::sync::Once::new();
+    // Peer files, passwords included, are addressed by this process-wide name.
+    // Parallel tests must observe one directory for the whole process. A rename
+    // between store and load reads a different folder and the saved password
+    // comes back empty.
     INITIALIZED.call_once(|| {
+        let nanos = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|duration| duration.as_nanos())
+            .unwrap_or(0);
         *hbb_common::config::APP_NAME.write().unwrap() =
-            format!("RustDeskV2Test{}", uuid::Uuid::new_v4());
+            format!("RustDeskV2Test{}-{nanos}", std::process::id());
     });
 }
+
+// The object file that holds the tests is linked into the harness, so this
+// runs before worker threads start. Later initialize_config calls are no-ops.
+#[used]
+#[cfg_attr(
+    any(
+        target_os = "linux",
+        target_os = "android",
+        target_os = "freebsd",
+        target_os = "netbsd",
+        target_os = "openbsd",
+        target_os = "dragonfly"
+    ),
+    link_section = ".init_array"
+)]
+#[cfg_attr(
+    target_vendor = "apple",
+    link_section = "__DATA,__mod_init_func,mod_init_funcs"
+)]
+#[cfg_attr(
+    all(target_os = "windows", any(target_env = "gnu", target_env = "msvc")),
+    link_section = ".CRT$XCU"
+)]
+static ISOLATE_TEST_CONFIG: extern "C" fn() = {
+    extern "C" fn init() {
+        initialize_config();
+    }
+    init
+};
 
 fn proof(password: &str, token: &[u8]) -> host::LoginProof {
     let salt = Config::get_effective_permanent_password_salt();
@@ -203,6 +243,20 @@ async fn service_operations_share_and_revoke_persisted_grants() {
 
 const NOW: i64 = 1_700_000_000_000;
 const SCOPE: [u8; TOKEN_BYTES] = [7; TOKEN_BYTES];
+
+#[test]
+fn saved_peer_password_survives_a_later_config_initialization() {
+    initialize_config();
+    let id = format!("saved-password-init-{}", uuid::Uuid::new_v4());
+    let mut config = PeerConfig::default();
+    config.password = vec![3; 32];
+    config.store(&id);
+    let switched = std::thread::spawn(initialize_config);
+    switched.join().unwrap();
+    let saved = PeerConfig::load(&id).password;
+    PeerConfig::remove(&id);
+    assert_eq!(saved, config.password);
+}
 
 #[test]
 fn only_original_tokens_satisfy_trust_and_use_does_not_refresh_expiry() {

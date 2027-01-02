@@ -224,7 +224,8 @@ jobs:
           set -euo pipefail
           (cd flutter && flutter pub get --enforce-lockfile)
           python build.py --portable --flutter --skip-portable-pack --hwcodec --vram
-          git diff --exit-code -- Cargo.lock flutter/pubspec.lock flutter/pubspec.yaml
+          git diff --exit-code -- Cargo.lock flutter/pubspec.yaml
+          python .github/scripts/verify_pubspec_lock.py flutter/pubspec.lock
           # The Flutter tree is moved to rustdesk/ just below. Record both DLL
           # digests while flutter/build/.../librustdesk.dll still exists: the
           # verifier later compares this digest with target/release and staging.

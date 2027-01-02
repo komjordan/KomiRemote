@@ -137,7 +137,9 @@ jobs:
       fail-fast: false
       matrix:
         job:
-          - { os: macos-15, target: aarch64-apple-darwin, arch: arm64, extra-build-args: "--screencapturekit" }
+          # macos-15 arm64 was cancelled because GitHub could not acquire a runner.
+          # Full Flutter CI builds this arch on macos-26. Intel stays on macos-15-intel.
+          - { os: macos-26, target: aarch64-apple-darwin, arch: arm64, extra-build-args: "--screencapturekit" }
           - { os: macos-15-intel, target: x86_64-apple-darwin, arch: x86_64, extra-build-args: "" }
     defaults:
       run:
@@ -242,10 +244,13 @@ jobs:
             sed -i -e "s/MACOSX_DEPLOYMENT_TARGET = [0-9]*.[0-9]*;/MACOSX_DEPLOYMENT_TARGET = ${MIN_MACOS_VERSION};/" flutter/macos/Runner.xcodeproj/project.pbxproj
           fi
           ./build.py --flutter --hwcodec --unix-file-copy-paste ${{ matrix.job.extra-build-args }}
+          # arm64 applies the Flutter 3.44 lock patch, so pubspec.lock is expected to change.
+          # x86_64 keeps Cargo.lock and pubspec.yaml byte-strict. Pub may quote the same git ref.
           if [ "${{ matrix.job.arch }}" = "arm64" ]; then
             git diff --exit-code -- Cargo.lock
           else
-            git diff --exit-code -- Cargo.lock flutter/pubspec.lock flutter/pubspec.yaml
+            git diff --exit-code -- Cargo.lock flutter/pubspec.yaml
+            python3 .github/scripts/verify_pubspec_lock.py flutter/pubspec.lock
           fi
           app=flutter/build/macos/Build/Products/Release/KomiRemote.app
           test -d "$app"
